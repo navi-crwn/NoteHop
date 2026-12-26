@@ -1696,5 +1696,9 @@
   "dash.sort_opened": "Terakhir dibuka",
   "dash.sort_title": "Judul A–Z",
   "dash.g_private": "Pribadi",
-  "dash.export_skipped_locked": "Catatan terkunci yang tidak ikut di file: {n}. Buka kunci brankas agar ikut tersimpan."
+  "dash.export_skipped_locked": "Catatan terkunci yang tidak ikut di file: {n}. Buka kunci brankas agar ikut tersimpan.",
+  "undo.btn": "Urungkan",
+  "undo.deleted": "Catatan dihapus.",
+  "undo.deleted_named": "“{title}” dihapus.",
+  "undo.kept": "Batal dihapus. Catatan tetap ada."
 }

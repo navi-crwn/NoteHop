@@ -412,7 +412,8 @@
   // ---------- on this device (without an account; signed in, the list is in My notes) ----------
   var recentBox = $('#recent');
   function drawRecent() {
-    var list = NH.recent.all(), ul = $('#recent-list');
+    // A note waiting for its Undo window (app.js) is left out until it is kept again.
+    var waiting = NH.pendingDelete(), list = NH.recent.all().filter(function (n) { return n.token !== waiting; }), ul = $('#recent-list');
     recentBox.classList.toggle('hide', !list.length);
     ul.replaceChildren.apply(ul, list.map(function (n) {
       var gone = n.expires && n.expires < Date.now() / 1000;
@@ -431,6 +432,8 @@
       });
     });
     drawRecent();
+    NH.on('note-restored', drawRecent);
+    NH.on('note-deleted', drawRecent);
   }
 
   // ---------- first visit: a three-step tour (skippable, shown once) ----------

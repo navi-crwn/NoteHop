@@ -1696,5 +1696,9 @@
   "dash.sort_opened": "最近開いた順",
   "dash.sort_title": "タイトル順",
   "dash.g_private": "非公開",
-  "dash.export_skipped_locked": "ファイルに含まれなかったロック中のノート：{n} 件。含めるには保管庫のロックを解除してください。"
+  "dash.export_skipped_locked": "ファイルに含まれなかったロック中のノート：{n} 件。含めるには保管庫のロックを解除してください。",
+  "undo.btn": "元に戻す",
+  "undo.deleted": "ノートを削除しました。",
+  "undo.deleted_named": "「{title}」を削除しました。",
+  "undo.kept": "削除を取り消しました。ノートはそのままです。"
 }

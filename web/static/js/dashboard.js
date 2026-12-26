@@ -206,6 +206,10 @@
     return r.n.encrypted ? null : NH.noteURL(r.n.token, {});
   }
 
+  // A note waiting for its Undo window to end is already gone from the list; Undo (or a failed delete) brings it back.
+  NH.on('note-restored', function () { draw(); });
+  NH.on('note-delete-failed', function () { draw(); });
+  NH.on('note-deleted', function (tok) { rows = rows.filter(function (x) { return x.n.token !== tok; }); allRows = allRows.filter(function (x) { return x.n.token !== tok; }); });
   function draw() {
     if (group === 'device') return drawDevice();
     var q = filter.value.trim().toLowerCase();
@@ -215,8 +219,9 @@
         h('a.btn.primary', { href: '/new' }, NH.icon('plus'), NH.t('dash.write_first'))));
       return;
     }
+    var waiting = NH.pendingDelete();
     var shown = sorted(rows.filter(function (r) {
-      return GROUPS[group](r) && (!q || shownName(r).toLowerCase().indexOf(q) !== -1 || r.n.token.toLowerCase().indexOf(q) !== -1);
+      return r.n.token !== waiting && GROUPS[group](r) && (!q || shownName(r).toLowerCase().indexOf(q) !== -1 || r.n.token.toLowerCase().indexOf(q) !== -1);
     }));
     if (!shown.length) {
       // Never an empty list without a word: what matched nothing, and whether locked titles are the reason.
@@ -265,12 +270,9 @@
         // The question and the red button both name the note: by title, or by its address when it has none here.
         NH.confirm(NH.t('dash.confirm_delete', { title: name(r) || '/' + n.token }), { danger: true, subject: name(r) || '/' + n.token, anchor: del }).then(function (ok) {
           if (!ok) return;
-          NH.api('DELETE', '/api/n/' + encodeURIComponent(n.token), undefined, r.a ? { 'X-Admin': r.a } : {}).then(function () {
-            rows = rows.filter(function (x) { return x !== r; });
-            NH.recent.remove(n.token);
-            NH.toast(NH.t('dash.deleted'), 'ok');
-            draw();
-          }, function (x) { NH.toast(x.message, 'err'); });
+          // Hidden now, deleted once Undo is no longer offered (app.js, NH2-04).
+          NH.deleteLater({ token: n.token, headers: r.a ? { 'X-Admin': r.a } : {}, title: name(r) });
+          draw();
         });
       });
       acts.appendChild(del);

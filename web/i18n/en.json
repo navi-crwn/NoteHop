@@ -1696,5 +1696,9 @@
   "dash.sort_opened": "Recently opened",
   "dash.sort_title": "Title A–Z",
   "dash.g_private": "Private",
-  "dash.export_skipped_locked": "Locked notes left out of the file: {n}. Unlock your vault to include them."
+  "dash.export_skipped_locked": "Locked notes left out of the file: {n}. Unlock your vault to include them.",
+  "undo.btn": "Undo",
+  "undo.deleted": "Note deleted.",
+  "undo.deleted_named": "“{title}” deleted.",
+  "undo.kept": "Kept. Nothing was deleted."
 }

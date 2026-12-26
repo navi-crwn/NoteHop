@@ -1696,5 +1696,9 @@
   "dash.sort_opened": "Ouvertes récemment",
   "dash.sort_title": "Titre A–Z",
   "dash.g_private": "Privées",
-  "dash.export_skipped_locked": "Notes verrouillées absentes du fichier : {n}. Déverrouillez votre coffre pour les inclure."
+  "dash.export_skipped_locked": "Notes verrouillées absentes du fichier : {n}. Déverrouillez votre coffre pour les inclure.",
+  "undo.btn": "Annuler",
+  "undo.deleted": "Note supprimée.",
+  "undo.deleted_named": "« {title} » supprimée.",
+  "undo.kept": "Conservée. Rien n'a été supprimé."
 }

@@ -1696,5 +1696,9 @@
   "dash.sort_opened": "Abiertas hace poco",
   "dash.sort_title": "Título A–Z",
   "dash.g_private": "Privadas",
-  "dash.export_skipped_locked": "Notas bloqueadas que no están en el archivo: {n}. Desbloquea tu bóveda para incluirlas."
+  "dash.export_skipped_locked": "Notas bloqueadas que no están en el archivo: {n}. Desbloquea tu bóveda para incluirlas.",
+  "undo.btn": "Deshacer",
+  "undo.deleted": "Nota eliminada.",
+  "undo.deleted_named": "«{title}» eliminada.",
+  "undo.kept": "Conservada. No se eliminó nada."
 }

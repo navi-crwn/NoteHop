@@ -106,6 +106,61 @@
     });
   };
 
+  // ---------- delete with Undo (NH2-04) ----------
+  // A deleted note is gone for good on the server, so the DELETE waits: the page that asked hands the note over
+  // here and moves on (the note page goes back to My notes), a toast offers Undo for UNDO_MS, and only then the
+  // request is sent. Leaving the page sends it at once (keepalive), so a closed tab never keeps a note alive.
+  var PENDING = 'nh_pending_delete', UNDO_MS = 8000, pendingTimer = null, handingOff = false;
+  function readPending() { try { return JSON.parse(sessionStorage.getItem(PENDING) || 'null'); } catch (e) { return null; } }
+  function writePending(p) { try { if (p) sessionStorage.setItem(PENDING, JSON.stringify(p)); else sessionStorage.removeItem(PENDING); } catch (e) {} }
+  function sendDelete(p, keepalive) {
+    writePending(null);
+    clearTimeout(pendingTimer);
+    var hd = Object.assign({}, p.h || {});
+    if (document.body.dataset.epoch) hd['X-Vault-Epoch'] = document.body.dataset.epoch;
+    var done = function () { NH.recent.remove(p.token); NH.emit && NH.emit('note-deleted', p.token); };
+    if (keepalive) {
+      try { fetch('/api/n/' + encodeURIComponent(p.token), { method: 'DELETE', headers: hd, credentials: 'same-origin', keepalive: true }); } catch (e) {}
+      return done();
+    }
+    NH.api('DELETE', '/api/n/' + encodeURIComponent(p.token), undefined, p.h || {}).then(done, function (x) {
+      if (x.status === 404) return done(); // already gone
+      NH.toast(x.message, 'err');
+      NH.emit && NH.emit('note-delete-failed', p.token);
+    });
+  }
+  // item: {token, headers, title}; then: a page to go to, which shows the Undo toast instead of this one.
+  NH.deleteLater = function (item, then) {
+    // A second delete while one waits: the first one goes out now.
+    var prev = readPending();
+    if (prev && prev.token !== item.token) sendDelete(prev);
+    writePending({ token: item.token, h: item.headers || {}, t: item.title || '', at: Date.now() + UNDO_MS });
+    if (then) { handingOff = true; location.href = then; return; }
+    showPending();
+  };
+  NH.pendingDelete = function () { var p = readPending(); return p ? p.token : ''; };
+  function showPending() {
+    var p = readPending(), box = document.getElementById('toasts');
+    if (!p) return;
+    var left = p.at - Date.now();
+    if (left <= 0 || !box) return sendDelete(p);
+    var undo = NH.h('button.btn.sm', { type: 'button' }, NH.t('undo.btn'));
+    var t = NH.h('div.toast.undo', { role: 'status' }, NH.h('span', p.t ? NH.t('undo.deleted_named', { title: p.t }) : NH.t('undo.deleted')), undo);
+    box.appendChild(t);
+    function close() { t.classList.add('out'); setTimeout(function () { t.remove(); }, 400); }
+    undo.addEventListener('click', function () {
+      clearTimeout(pendingTimer);
+      writePending(null);
+      close();
+      NH.toast(NH.t('undo.kept'), 'ok');
+      NH.emit && NH.emit('note-restored', p.token);
+    });
+    clearTimeout(pendingTimer);
+    pendingTimer = setTimeout(function () { close(); var q = readPending(); if (q && q.token === p.token) sendDelete(q); }, left);
+  }
+  window.addEventListener('pagehide', function () { var p = readPending(); if (p && !handingOff) sendDelete(p, true); });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showPending); else setTimeout(showPending, 0);
+
   NH.copy = function (text, msg) {
     var done = function () { NH.toast(msg || NH.t('js.copied'), 'ok'); };
     if (navigator.clipboard && window.isSecureContext) {
