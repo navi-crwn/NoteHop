@@ -1687,5 +1687,14 @@
   "err.recheck": "Cela exige une connexion que HOP ID a confirmée ces dernières minutes. Déconnectez-vous, reconnectez-vous avec HOP ID, puis réessayez.",
   "err.vault_stale": "Votre clé du coffre est périmée (le coffre a été réinitialisé sur un autre appareil). Rechargez la page et saisissez la nouvelle clé.",
   "vault.unlock_pw_title": "Déverrouiller vos notes",
-  "vault.unlock_pw_lead": "Vous êtes connecté, mais vos notes sont verrouillées dans ce navigateur. Saisissez votre mot de passe NoteHop pour les ouvrir ici. Nous ne le voyons jamais."
+  "vault.unlock_pw_lead": "Vous êtes connecté, mais vos notes sont verrouillées dans ce navigateur. Saisissez votre mot de passe NoteHop pour les ouvrir ici. Nous ne le voyons jamais.",
+  "dash.lead_all": "Toutes vos notes dans une seule liste. Les notes avec un cadenas sont privées : seule votre clé de coffre les ouvre.",
+  "dash.locked_count": "{n} notes privées sont verrouillées dans ce navigateur. Déverrouillez pour voir leurs titres.",
+  "dash.sort": "Trier les notes",
+  "dash.sort_changed": "Modifiées récemment",
+  "dash.sort_created": "Plus récentes d'abord",
+  "dash.sort_opened": "Ouvertes récemment",
+  "dash.sort_title": "Titre A–Z",
+  "dash.g_private": "Privées",
+  "dash.export_skipped_locked": "Notes verrouillées absentes du fichier : {n}. Déverrouillez votre coffre pour les inclure."
 }

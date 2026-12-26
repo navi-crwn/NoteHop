@@ -23,8 +23,8 @@
   var $ = NH.$, h = NH.h;
   var ul = $('#mine'), filter = $('#filter'), rows = [], allRows = [], encCount = 0;
   var vault = NHC.vault();
-  // Two views of the same account: the basic notes (the home of the dashboard, no vault needed) and the Vault
-  // (encrypted notes, which need the vault key).
+  // Two views of the same account: My notes (every note, basic and encrypted, in one list: NH2-01) and the Vault
+  // (only the encrypted notes, with the vault's own tools).
   var dashEl = $('#dash'), basicView = !dashEl || dashEl.dataset.view !== 'vault';
   var unlockHref = '/vault?next=/dashboard'; // the vault page asks a password account for its password (NH2-02)
   function now() { return Date.now() / 1000; }
@@ -33,20 +33,42 @@
   function enterAgain() { NH.store.del('nh_vault'); location.href = unlockHref; }
 
   // ---------- what the page says about the vault ----------
+  // In the Vault view always; in My notes once the account has encrypted notes (after the list has loaded), so a
+  // locked vault reads "6 private notes are locked" instead of an empty list.
   if (!basicView) $('#dash-lead').textContent = NH.t(vault ? 'dash.lead' : 'dash.lead_locked');
-  (function vaultState() {
+  function vaultState() {
     var box = $('#vault-state');
-    if (!box) return;
+    if (!box || (basicView && !encCount)) return;
+    box.hidden = false;
     if (vault) {
       var lock = h('button.btn.sm.ghost', { type: 'button' }, NH.icon('lock'), NH.t('dash.vault_lock'));
       lock.addEventListener('click', lockAgain);
       box.replaceChildren(NH.icon('unlock'), h('span', NH.t('dash.vault_open')), lock);
     } else {
-      box.replaceChildren(NH.icon('lock'), h('span', NH.t('dash.vault_closed')),
+      box.replaceChildren(NH.icon('lock'), h('span', basicView ? NH.t('dash.locked_count', { n: encCount }) : NH.t('dash.vault_closed')),
         h('a.btn.sm.primary', { href: unlockHref }, NH.icon('key'), NH.t('dash.vault_unlock')));
       $('#vault-locked').classList.remove('hide');
     }
-  })();
+  }
+  if (!basicView) vaultState();
+
+  // ---------- sort (kept in this browser) ----------
+  var sortSel = $('#sort'), sortBy = NH.store.get('nh_dash_sort', 'changed');
+  if (sortSel) {
+    if (!sortSel.querySelector('option[value="' + sortBy + '"]')) sortBy = 'changed';
+    sortSel.value = sortBy;
+    sortSel.addEventListener('change', function () { sortBy = sortSel.value; NH.store.set('nh_dash_sort', sortBy); draw(); });
+  }
+  function sorted(list) {
+    var by = {
+      changed: function (a, b) { return b.n.updated - a.n.updated; },
+      created: function (a, b) { return b.n.created - a.n.created; },
+      opened: function (a, b) { return (b.n.last_open || 0) - (a.n.last_open || 0) || b.n.updated - a.n.updated; },
+      // Locked titles sort after named ones: there is nothing to sort them by.
+      title: function (a, b) { return (name(a) ? 0 : 1) - (name(b) ? 0 : 1) || shownName(a).localeCompare(shownName(b), document.documentElement.lang || undefined, { sensitivity: 'base' }); }
+    }[sortBy] || function () { return 0; };
+    return list.slice().sort(by);
+  }
 
   // The name a row is shown and searched by: from the vault, else from the
   // server (basic notes), else nothing.
@@ -188,14 +210,14 @@
     if (group === 'device') return drawDevice();
     var q = filter.value.trim().toLowerCase();
     if (!rows.length) {
-      ul.replaceChildren(h('li.empty', h('p.muted', NH.t(basicView ? 'dash.basic_empty' : 'dash.empty')),
-        basicView && encCount ? h('p.muted.small', NH.t('dash.basic_vault_hint')) : null,
-        h('a.btn.primary', { href: basicView ? '/new?kind=basic' : '/new' }, NH.icon('plus'), NH.t('dash.write_first'))));
+      // Only an account with no notes at all hears "Write the first one": My notes lists encrypted notes too.
+      ul.replaceChildren(h('li.empty', h('p.muted', NH.t('dash.empty')),
+        h('a.btn.primary', { href: '/new' }, NH.icon('plus'), NH.t('dash.write_first'))));
       return;
     }
-    var shown = rows.filter(function (r) {
+    var shown = sorted(rows.filter(function (r) {
       return GROUPS[group](r) && (!q || shownName(r).toLowerCase().indexOf(q) !== -1 || r.n.token.toLowerCase().indexOf(q) !== -1);
-    });
+    }));
     if (!shown.length) {
       // Never an empty list without a word: what matched nothing, and whether locked titles are the reason.
       var kids = [h('p.muted', q ? NH.t('dash.no_results', { q: filter.value.trim() }) : NH.t('dash.group_empty'))], locked = lockedTitles();
@@ -215,7 +237,8 @@
       if (n.max_views) meta.push(NH.t('meta.opened', { n: n.views, max: n.max_views }));
       if (r.locked) meta.push(NH.t('dash.state_' + r.why));
       var href = rowHref(r);
-      var title = h('b' + (r.locked && n.encrypted ? '.locked-title' : ''), shownName(r));
+      // A lock before an encrypted note's title: in the one list it tells private notes from basic ones at a glance.
+      var title = h('b' + (r.locked && n.encrypted ? '.locked-title' : ''), n.encrypted ? NH.icon('lock', 'lock-ico') : null, shownName(r));
       var link = h(href ? 'a.note-link' : 'div.note-link', href ? { href: href } : null, title, h('small.muted', '/' + n.token + ' · ' + meta.join(' · ')));
       if (href && r.p) link.addEventListener('click', function () {
         try { sessionStorage.setItem('nh_pw_' + n.token, r.p); } catch (x) {}
@@ -358,9 +381,8 @@
     allRows = r;
     var enc = r.filter(function (x) { return x.n.encrypted; });
     encCount = enc.length;
-    rows = basicView ? r.filter(function (x) { return !x.n.encrypted; }) : enc;
-    var vb = $('#vault-btn span');
-    if (vb && encCount) vb.textContent += ' · ' + encCount;
+    rows = basicView ? r : enc;
+    if (basicView) vaultState();
     // A vault that opens none of the blobs it should: the key in this browser
     // is not the one these notes were sealed with. Say so instead of staying quiet.
     var sealed = rows.filter(function (x) { return x.n.blob; });
@@ -401,7 +423,7 @@
       a.remove();
       NH.toast(NH.t('dash.exported', { n: notes.length }), 'ok');
       // Never a silent subset: say how many rows the file does not have.
-      if (skipped) NH.toast(NH.t('dash.export_skipped', { n: skipped }));
+      if (skipped) NH.toast(NH.t(vault ? 'dash.export_skipped' : 'dash.export_skipped_locked', { n: skipped }));
     }).finally(function () { btn.disabled = false; });
   });
   $('#import-file').addEventListener('change', function () {

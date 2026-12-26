@@ -39,20 +39,22 @@ func TestDashboardShell(t *testing.T) {
 	}
 	// The vault: its state line, the banners that explain a locked row and offer the way out, the
 	// "On this device" group, and the lock/unlock entry in the account menu.
-	for _, want := range []string{`id="reseal"`, `id="nokey"`, `id="menu-vault"`, `id="dash-lead"`, `data-view="basic"`, `id="vault-btn"`, `href="/new?kind=basic"`} {
+	for _, want := range []string{`id="reseal"`, `id="nokey"`, `id="menu-vault"`, `id="dash-lead"`, `data-view="basic"`, `href="/new"`, `id="sort"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("dashboard lacks %s", want)
 		}
 	}
-	// The home of the dashboard is the basic notes and needs no vault: no vault banners, and only the filters that
-	// mean something for a basic list. The Vault view has the banners and the rest of the filters.
-	for _, gone := range []string{`id="vault-state"`, `id="vault-locked"`, `id="vault-mismatch"`, `data-group="encrypted"`, `data-group="basic"`, `data-group="code"`, `data-group="snapshots"`, `data-group="device"`} {
-		if strings.Contains(body, gone) {
-			t.Errorf("the basic notes view still has %s", gone)
+	// NH2-01: My notes is one list of every note, basic and encrypted. It carries the vault's state line and banners
+	// (dashboard.js shows them once the account has an encrypted note), a Private filter, and every other filter.
+	for _, want := range []string{`id="vault-state"`, `id="vault-locked"`, `id="vault-mismatch"`, `data-group="encrypted"`, `data-group="code"`, `data-group="snapshots"`, `data-group="device"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("My notes lacks %s", want)
 		}
 	}
-	if n := strings.Count(body, `data-group=`); n != 5 {
-		t.Errorf("%d filters on the basic view, want 5 (all, to-dos, links, timed, archived)", n)
+	for _, gone := range []string{`id="vault-btn"`, `href="/new?kind=basic"`} {
+		if strings.Contains(body, gone) {
+			t.Errorf("My notes still splits basic notes from the Vault: %s", gone)
+		}
 	}
 	vbody := get("/dashboard?view=vault")
 	for _, want := range []string{`id="vault-state"`, `id="vault-locked"`, `id="vault-mismatch"`, `data-group="device"`, `data-group="code"`, `data-view="vault"`} {

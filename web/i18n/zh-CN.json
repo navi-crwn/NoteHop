@@ -1687,5 +1687,14 @@
   "err.recheck": "这需要 HOP ID 在最近几分钟内确认过的登录。请退出，用 HOP ID 重新登录，然后再试一次。",
   "err.vault_stale": "你的保险库密钥已过期（保险库已在另一台设备上重置）。请刷新页面并输入新密钥。",
   "vault.unlock_pw_title": "解锁你的笔记",
-  "vault.unlock_pw_lead": "你已登录，但笔记在这个浏览器里是锁着的。输入你的 NoteHop 密码即可在这里打开。我们永远看不到它。"
+  "vault.unlock_pw_lead": "你已登录，但笔记在这个浏览器里是锁着的。输入你的 NoteHop 密码即可在这里打开。我们永远看不到它。",
+  "dash.lead_all": "你的所有笔记都在一个列表里。带锁的笔记是私密的：只有你的保险库密钥能打开。",
+  "dash.locked_count": "此浏览器中有 {n} 条私密笔记被锁定。解锁后即可看到标题。",
+  "dash.sort": "笔记排序",
+  "dash.sort_changed": "最近修改",
+  "dash.sort_created": "最新创建",
+  "dash.sort_opened": "最近打开",
+  "dash.sort_title": "标题 A–Z",
+  "dash.g_private": "私密",
+  "dash.export_skipped_locked": "未包含在文件中的锁定笔记：{n} 条。解锁保险库即可包含它们。"
 }

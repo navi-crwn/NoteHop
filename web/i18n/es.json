@@ -1687,5 +1687,14 @@
   "err.recheck": "Esto necesita un inicio de sesión que HOP ID haya confirmado en los últimos minutos. Cierra sesión, vuelve a entrar con HOP ID e inténtalo de nuevo.",
   "err.vault_stale": "Tu clave de bóveda está desactualizada (la bóveda se restableció en otro dispositivo). Recarga la página e introduce la clave nueva.",
   "vault.unlock_pw_title": "Desbloquea tus notas",
-  "vault.unlock_pw_lead": "Has iniciado sesión, pero tus notas están bloqueadas en este navegador. Escribe tu contraseña de NoteHop para abrirlas aquí. Nunca la vemos."
+  "vault.unlock_pw_lead": "Has iniciado sesión, pero tus notas están bloqueadas en este navegador. Escribe tu contraseña de NoteHop para abrirlas aquí. Nunca la vemos.",
+  "dash.lead_all": "Todas tus notas en una lista. Las notas con candado son privadas: solo tu clave de bóveda las abre.",
+  "dash.locked_count": "{n} notas privadas están bloqueadas en este navegador. Desbloquea para ver sus títulos.",
+  "dash.sort": "Ordenar notas",
+  "dash.sort_changed": "Cambiadas hace poco",
+  "dash.sort_created": "Más nuevas primero",
+  "dash.sort_opened": "Abiertas hace poco",
+  "dash.sort_title": "Título A–Z",
+  "dash.g_private": "Privadas",
+  "dash.export_skipped_locked": "Notas bloqueadas que no están en el archivo: {n}. Desbloquea tu bóveda para incluirlas."
 }

@@ -13,13 +13,14 @@
     <div class="announce-body"><b id="hubnews-h">{{if .URL}}<a href="{{.URL}}" rel="noopener noreferrer">{{.Title}}</a>{{else}}{{.Title}}{{end}}</b>{{if .Body}}<p>{{.Body}}</p>{{end}}</div>
   </section>{{end}}
   <div class="page-head">
-    <div><h1>{{if eq .DashView "vault"}}{{.L.T "dash.vault_btn"}}{{else}}{{.L.T "title.dashboard"}}{{end}}</h1><p class="muted" id="dash-lead">{{if eq .DashView "vault"}}{{.L.T "dash.lead"}}{{else}}{{.L.T "dash.lead_basic"}}{{end}}</p></div>
-    <div class="btn-row">{{if eq .DashView "vault"}}<a class="btn" href="/dashboard"><svg><use href="#i-grid"/></svg>{{.L.T "nav.mine"}}</a>{{else}}<a class="btn" href="/dashboard?view=vault" id="vault-btn"><svg><use href="#i-lock"/></svg><span>{{.L.T "dash.vault_btn"}}</span></a>{{end}}<a class="btn" href="/security"><svg><use href="#i-key"/></svg>{{.L.T "sec.title"}}</a><a class="btn primary" href="{{if eq .DashView "vault"}}/new{{else}}/new?kind=basic{{end}}"><svg><use href="#i-plus"/></svg>{{.L.T "nav.new"}}</a></div>
+    <div><h1>{{if eq .DashView "vault"}}{{.L.T "dash.vault_btn"}}{{else}}{{.L.T "title.dashboard"}}{{end}}</h1><p class="muted" id="dash-lead">{{if eq .DashView "vault"}}{{.L.T "dash.lead"}}{{else}}{{.L.T "dash.lead_all"}}{{end}}</p></div>
+    <div class="btn-row">{{if eq .DashView "vault"}}<a class="btn" href="/dashboard"><svg><use href="#i-grid"/></svg>{{.L.T "nav.mine"}}</a>{{end}}<a class="btn" href="/security"><svg><use href="#i-key"/></svg>{{.L.T "sec.title"}}</a><a class="btn primary" href="/new"><svg><use href="#i-plus"/></svg>{{.L.T "nav.new"}}</a></div>
   </div>
-  <!-- the vault: open or locked in this browser, and the way to change that (dashboard.js fills these) -->
-  {{if eq .DashView "vault"}}<div class="vault-state" id="vault-state" aria-live="polite"></div>
+  <!-- the vault: open or locked in this browser, and the way to change that (dashboard.js fills these). My notes lists
+       encrypted notes too (NH2-01), so the line shows there as soon as the account has one. -->
+  <div class="vault-state" id="vault-state" aria-live="polite" hidden></div>
   <div class="alert info hide" id="vault-locked">{{if .User.SSOID}}{{.L.H "dash.locked_sso"}} <a href="/security#reset">{{.L.T "reset.link"}}</a>{{else}}{{.L.H "dash.locked_password"}}{{end}}</div>
-  <div class="alert warn hide claim" id="vault-mismatch"></div>{{end}}
+  <div class="alert warn hide claim" id="vault-mismatch"></div>
   <!-- a reminder, not a status: it can be hidden for a week (hop-ui.js adds the button) and is gone once the codes exist -->
   {{if index .Reminders "recovery-codes"}}<section class="alert info remind" data-hop-remind="recovery-codes" data-hop-remind-url="/api/me/reminders/dismiss" aria-labelledby="remind-rec-h">
     <svg><use href="#i-key"/></svg>
@@ -30,6 +31,12 @@
   <div class="alert info hide claim" id="nokey"></div>
   <div class="dash-tools">
     <label class="search"><svg><use href="#i-search"/></svg><input type="search" id="filter" class="filter" placeholder="{{.L.T "dash.search"}}" aria-label="{{.L.T "dash.search"}}"></label>
+    <label class="sort"><span class="sr">{{.L.T "dash.sort"}}</span><select id="sort" aria-label="{{.L.T "dash.sort"}}">
+      <option value="changed">{{.L.T "dash.sort_changed"}}</option>
+      <option value="created">{{.L.T "dash.sort_created"}}</option>
+      <option value="opened">{{.L.T "dash.sort_opened"}}</option>
+      <option value="title">{{.L.T "dash.sort_title"}}</option>
+    </select></label>
     <button type="button" class="btn sm" id="graph-btn"><svg><use href="#i-share"/></svg>{{.L.T "dash.graph"}}</button>
     <button type="button" class="btn sm" id="export-btn" title="{{.L.T "dash.export_hint"}}"><svg><use href="#i-download"/></svg>{{.L.T "dash.export"}}</button>
     <label class="btn sm" id="import-btn" title="{{.L.T "dash.import_hint"}}"><svg><use href="#i-plus"/></svg>{{.L.T "dash.import"}}<input type="file" accept=".json,application/json" class="hide" id="import-file"></label>
@@ -37,12 +44,13 @@
   <div class="pills groups" id="groups" role="toolbar" aria-label="{{.L.T "dash.groups"}}">
     <button type="button" class="chip" data-group="all" aria-pressed="true">{{.L.T "dash.g_all"}}</button>
     <button type="button" class="chip" data-group="todo" aria-pressed="false">{{.L.T "dash.g_todo"}}</button>
+    {{if ne .DashView "vault"}}<button type="button" class="chip" data-group="encrypted" aria-pressed="false"><svg class="ico"><use href="#i-lock"/></svg>{{.L.T "dash.g_private"}}</button>{{end}}
     <button type="button" class="chip" data-group="links" aria-pressed="false">{{.L.T "dash.g_links"}}</button>
-    {{if eq .DashView "vault"}}<button type="button" class="chip" data-group="code" aria-pressed="false">{{.L.T "dash.g_code"}}</button>{{end}}
+    <button type="button" class="chip" data-group="code" aria-pressed="false">{{.L.T "dash.g_code"}}</button>
     <button type="button" class="chip" data-group="timed" aria-pressed="false">{{.L.T "dash.g_timed"}}</button>
-    {{if eq .DashView "vault"}}<button type="button" class="chip" data-group="snapshots" aria-pressed="false">{{.L.T "dash.g_snapshots"}}</button>{{end}}
+    <button type="button" class="chip" data-group="snapshots" aria-pressed="false">{{.L.T "dash.g_snapshots"}}</button>
     <button type="button" class="chip" data-group="archived" aria-pressed="false">{{.L.T "dash.g_archived"}}</button>
-    {{if eq .DashView "vault"}}<button type="button" class="chip" data-group="device" aria-pressed="false">{{.L.T "dash.g_device"}}</button>{{end}}
+    <button type="button" class="chip" data-group="device" aria-pressed="false">{{.L.T "dash.g_device"}}</button>
   </div>
   <ul class="note-list" id="mine"><li class="muted">{{.L.T "common.loading"}}</li></ul>
 </section>

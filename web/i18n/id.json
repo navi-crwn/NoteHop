@@ -1687,5 +1687,14 @@
   "err.recheck": "Ini memerlukan masuk yang dikonfirmasi HOP ID dalam beberapa menit terakhir. Keluar, masuk lagi dengan HOP ID, lalu coba sekali lagi.",
   "err.vault_stale": "Kunci brankasmu sudah usang (brankas direset di perangkat lain). Muat ulang halaman dan masukkan kunci baru.",
   "vault.unlock_pw_title": "Buka catatanmu",
-  "vault.unlock_pw_lead": "Kamu sudah masuk, tapi catatanmu masih terkunci di browser ini. Masukkan kata sandi NoteHop untuk membukanya di sini. Kami tidak pernah melihat kata sandimu."
+  "vault.unlock_pw_lead": "Kamu sudah masuk, tapi catatanmu masih terkunci di browser ini. Masukkan kata sandi NoteHop untuk membukanya di sini. Kami tidak pernah melihat kata sandimu.",
+  "dash.lead_all": "Semua catatanmu dalam satu daftar. Catatan bergembok bersifat pribadi: hanya kunci brankasmu yang bisa membukanya.",
+  "dash.locked_count": "{n} catatan pribadi terkunci di browser ini. Buka kunci untuk melihat judulnya.",
+  "dash.sort": "Urutkan catatan",
+  "dash.sort_changed": "Terakhir diubah",
+  "dash.sort_created": "Terbaru dulu",
+  "dash.sort_opened": "Terakhir dibuka",
+  "dash.sort_title": "Judul A–Z",
+  "dash.g_private": "Pribadi",
+  "dash.export_skipped_locked": "Catatan terkunci yang tidak ikut di file: {n}. Buka kunci brankas agar ikut tersimpan."
 }
