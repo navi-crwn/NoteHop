@@ -131,6 +131,8 @@ func TestSessionVerifiedAt(t *testing.T) {
 	d.Exec(`ALTER TABLE users DROP COLUMN vault_epoch`)
 	// and migration 17 (sessions.login_at)
 	d.Exec(`ALTER TABLE sessions DROP COLUMN login_at`)
+	// and migration 18 (admin_seeds)
+	d.Exec(`DROP TABLE admin_seeds`)
 	d.Exec(`PRAGMA user_version = 13`)
 	d.Close()
 

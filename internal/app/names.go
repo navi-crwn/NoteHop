@@ -120,13 +120,15 @@ func (a *App) slugProblem(r *http.Request, slug string) (string, []any) {
 	return "", nil
 }
 
-// usernameProblem is the same idea for usernames; the admins listed in
-// NOTEHOP_ADMINS may register a reserved name (their own).
+// usernameProblem is the same idea for usernames. Being listed in NOTEHOP_ADMINS
+// no longer lets anyone register a reserved name: the list only ever names
+// accounts that already existed (db.SeedAdmins), so the exemption only helped a
+// squatter take the name.
 func (a *App) usernameProblem(name string) string {
 	switch {
 	case blockedName(name):
 		return "err.name_blocked"
-	case a.reservedName(name) && !slices.Contains(a.cfg.Admins, name):
+	case a.reservedName(name):
 		return "err.username_reserved"
 	}
 	return ""
