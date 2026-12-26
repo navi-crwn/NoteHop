@@ -1700,5 +1700,6 @@
   "undo.btn": "撤销",
   "undo.deleted": "笔记已删除。",
   "undo.deleted_named": "“{title}”已删除。",
-  "undo.kept": "已保留，没有删除任何内容。"
+  "undo.kept": "已保留，没有删除任何内容。",
+  "note.edit": "编辑"
 }
