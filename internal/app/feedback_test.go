@@ -59,7 +59,7 @@ func TestSidebarFootHasFeedbackSecondWithAHub(t *testing.T) {
 		t.Fatalf("foot has %d items, want 7", strings.Count(foot, "<li>"))
 	}
 	last := -1
-	for _, href := range []string{`href="/faq"`, `/feedback?app=notehop`, `href="/terms"`, `href="/privacy"`, `href="/changelog"`, `href="https://github.com/navi-crwn/NoteHop"`, `href="https://hel.ink/announcements"`, `class="part-of"`} {
+	for _, href := range []string{`href="/faq"`, `/feedback?app=notehop`, `href="/terms"`, `href="/privacy"`, `href="/changelog"`, `href="https://github.com/navi-crwn/NoteHop"`, `href="` + hub + `/announcements"`, `class="part-of" href="` + hub + `"`} {
 		i := strings.Index(foot, href)
 		if i < 0 || i < last {
 			t.Fatalf("foot item %s missing or out of order", href)
