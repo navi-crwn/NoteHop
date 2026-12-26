@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # NoteHop: update. Run it in the folder where it is installed. --help lists the options.
-APP='NoteHop'; SLUG='notehop'; REPO='NoteHop'; PORT_DEFAULT=8090
+APP='NoteHop'; SLUG='notehop'; HOP_SLUG='notehop'; HUB_KEY='NOTEHOP_SSO_URL'; REPO='NoteHop'; PORT_DEFAULT=8085
 # ---------------------------------------------------------------------------
 # Shared helpers (the same in every HOP installer). Plain bash 3.2+, no extras.
 # ---------------------------------------------------------------------------
@@ -133,6 +133,18 @@ Options:
   -h, --help
 USAGE
 }
+# HOP family: an app that still runs on its own (installed before every app came with the hub) keeps working
+# and updating. Say so, and offer to join a hub (install.sh asks the rest and keeps .env and the data).
+hop_join_offer() {
+  grep -qE "^$HUB_KEY=.+" .env 2>/dev/null && return 0
+  say ""
+  warn "This $APP runs on its own, without a HOP hub. It keeps working and updating."
+  say "  New installs always come with the HOP hub (one HOP ID for every app), and the admin tools of every app are in"
+  say "  Imperium, which needs the hub. To join one:  ./install.sh --hub existing --hub-dir /path/to/the/hub   (or --hub new)"
+  if [ "$YES" = 0 ] && [ "$INTERACTIVE" = 1 ] && [ "$DRY" = 0 ] && [ -z "${NO_FAMILY:-}" ] && confirm "Join a HOP hub now?" n; then
+    exec bash ./install.sh
+  fi
+}
 main() {
 # ---------------------------------------------------------------------------
 # Update NoteHop (Go): backup, new code, rebuild.
@@ -185,5 +197,6 @@ if [ "$DOCKER" = 0 ]; then
   if have systemctl && systemctl is-active --quiet notehop 2>/dev/null; then say "  It runs as a service: sudo systemctl restart notehop"; else say "  Stop it (Ctrl+C) and start it again with ./start.sh"; fi
 fi
 
+hop_join_offer
 }
 main "$@"; exit $?
