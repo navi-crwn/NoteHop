@@ -23,10 +23,10 @@
   var $ = NH.$, h = NH.h;
   var ul = $('#mine'), filter = $('#filter'), rows = [], allRows = [], encCount = 0;
   var vault = NHC.vault();
-  // Two views of the same account: My notes (every note, basic and encrypted, in one list: NH2-01) and the Vault
+  // Two views of the same account: My notes (every note, basic and encrypted, in one list) and the Vault
   // (only the encrypted notes, with the vault's own tools).
   var dashEl = $('#dash'), basicView = !dashEl || dashEl.dataset.view !== 'vault';
-  var unlockHref = '/vault?next=/dashboard'; // the vault page asks a password account for its password (NH2-02)
+  var unlockHref = '/vault?next=/dashboard'; // the vault page asks a password account for its password
   function now() { return Date.now() / 1000; }
   function reload() { setTimeout(function () { location.reload(); }, 800); }
   function lockAgain() { NH.store.del('nh_vault'); location.reload(); }
@@ -270,7 +270,7 @@
         // The question and the red button both name the note: by title, or by its address when it has none here.
         NH.confirm(NH.t('dash.confirm_delete', { title: name(r) || '/' + n.token }), { danger: true, subject: name(r) || '/' + n.token, anchor: del }).then(function (ok) {
           if (!ok) return;
-          // Hidden now, deleted once Undo is no longer offered (app.js, NH2-04).
+          // Hidden now, deleted once Undo is no longer offered (app.js).
           NH.deleteLater({ token: n.token, headers: r.a ? { 'X-Admin': r.a } : {}, title: name(r) });
           draw();
         });

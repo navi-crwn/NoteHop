@@ -44,7 +44,7 @@ func TestDashboardShell(t *testing.T) {
 			t.Errorf("dashboard lacks %s", want)
 		}
 	}
-	// NH2-01: My notes is one list of every note, basic and encrypted. It carries the vault's state line and banners
+	// My notes is one list of every note, basic and encrypted. It carries the vault's state line and banners
 	// (dashboard.js shows them once the account has an encrypted note), a Private filter, and every other filter.
 	for _, want := range []string{`id="vault-state"`, `id="vault-locked"`, `id="vault-mismatch"`, `data-group="encrypted"`, `data-group="code"`, `data-group="snapshots"`, `data-group="device"`} {
 		if !strings.Contains(body, want) {

@@ -43,7 +43,7 @@ func TestDashboardScriptKeepsItsFallbacks(t *testing.T) {
 	}
 }
 
-// NH2-01 and NH2-05: My notes lists encrypted notes too, so an account whose notes are all encrypted is never told to
+// My notes lists encrypted notes too, so an account whose notes are all encrypted is never told to
 // "write the first one", and Export takes the encrypted notes the vault can open.
 func TestDashboardIsOneList(t *testing.T) {
 	b, err := fs.ReadFile(web.Static, "static/js/dashboard.js")
@@ -69,7 +69,7 @@ func TestDashboardIsOneList(t *testing.T) {
 	}
 }
 
-// NH2-04: deleting a note from its page goes back to My notes (or the device list) with Undo, and the server delete
+// Deleting a note from its page goes back to My notes (or the device list) with Undo, and the server delete
 // waits for the Undo window but still goes out if the page is left.
 func TestDeleteOffersUndo(t *testing.T) {
 	read := func(name string) string {
@@ -100,7 +100,7 @@ func TestDeleteOffersUndo(t *testing.T) {
 	}
 }
 
-// NH2-06: Side by side is not offered below 900 px, so a window that becomes narrow after loading drops to Write.
+// Side by side is not offered below 900 px, so a window that becomes narrow after loading drops to Write.
 func TestEditorLeavesSideBySideWhenNarrow(t *testing.T) {
 	b, err := fs.ReadFile(web.Static, "static/js/editor.js")
 	if err != nil {

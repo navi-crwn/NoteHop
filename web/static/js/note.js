@@ -837,7 +837,7 @@
     NH.confirm(NH.t('note.confirm_delete'), { danger: true, subject: currentTitle() || '/' + token }).then(function (ok) {
       if (!ok) return;
       S.dirty = false;
-      // Back to the list the note came from, with Undo there (NH2-04): My notes when signed in, else the
+      // Back to the list the note came from, with Undo there: My notes when signed in, else the
       // "On this device" list of the new-note page. app.js sends the DELETE once Undo is no longer offered.
       NH.deleteLater({ token: token, headers: headers(), title: currentTitle() }, document.body.dataset.user ? '/dashboard' : '/new');
     });

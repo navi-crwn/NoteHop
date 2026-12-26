@@ -17,7 +17,7 @@
     <div class="btn-row">{{if eq .DashView "vault"}}<a class="btn" href="/dashboard"><svg><use href="#i-grid"/></svg>{{.L.T "nav.mine"}}</a>{{end}}<a class="btn" href="/security"><svg><use href="#i-key"/></svg>{{.L.T "sec.title"}}</a><a class="btn primary" href="/new"><svg><use href="#i-plus"/></svg>{{.L.T "nav.new"}}</a></div>
   </div>
   <!-- the vault: open or locked in this browser, and the way to change that (dashboard.js fills these). My notes lists
-       encrypted notes too (NH2-01), so the line shows there as soon as the account has one. -->
+       encrypted notes too, so the line shows there as soon as the account has one. -->
   <div class="vault-state" id="vault-state" aria-live="polite" hidden></div>
   <div class="alert info hide" id="vault-locked">{{if .User.SSOID}}{{.L.H "dash.locked_sso"}} <a href="/security#reset">{{.L.T "reset.link"}}</a>{{else}}{{.L.H "dash.locked_password"}}{{end}}</div>
   <div class="alert warn hide claim" id="vault-mismatch"></div>
