@@ -1687,5 +1687,14 @@
   "err.recheck": "Dafür ist eine Anmeldung nötig, die HOP ID in den letzten Minuten bestätigt hat. Melde dich ab, melde dich erneut mit HOP ID an und versuche es noch einmal.",
   "err.vault_stale": "Dein Tresorschlüssel ist veraltet (der Tresor wurde auf einem anderen Gerät zurückgesetzt). Lade die Seite neu und gib den neuen Schlüssel ein.",
   "vault.unlock_pw_title": "Notizen entsperren",
-  "vault.unlock_pw_lead": "Du bist angemeldet, aber deine Notizen sind in diesem Browser gesperrt. Gib dein NoteHop-Passwort ein, um sie hier zu öffnen. Wir sehen es nie."
+  "vault.unlock_pw_lead": "Du bist angemeldet, aber deine Notizen sind in diesem Browser gesperrt. Gib dein NoteHop-Passwort ein, um sie hier zu öffnen. Wir sehen es nie.",
+  "dash.lead_all": "Alle deine Notizen in einer Liste. Notizen mit Schloss sind privat: Nur dein Tresorschlüssel öffnet sie.",
+  "dash.locked_count": "{n} private Notizen sind in diesem Browser gesperrt. Entsperre sie, um ihre Titel zu sehen.",
+  "dash.sort": "Notizen sortieren",
+  "dash.sort_changed": "Zuletzt geändert",
+  "dash.sort_created": "Neueste zuerst",
+  "dash.sort_opened": "Zuletzt geöffnet",
+  "dash.sort_title": "Titel A–Z",
+  "dash.g_private": "Privat",
+  "dash.export_skipped_locked": "Gesperrte Notizen, die nicht in der Datei sind: {n}. Entsperre deinen Tresor, um sie mitzunehmen."
 }

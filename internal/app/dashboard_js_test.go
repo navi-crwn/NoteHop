@@ -42,3 +42,29 @@ func TestDashboardScriptKeepsItsFallbacks(t *testing.T) {
 		t.Error("dashboard.js: the delete dialog is back to the vault-only title")
 	}
 }
+
+// NH2-01 and NH2-05: My notes lists encrypted notes too, so an account whose notes are all encrypted is never told to
+// "write the first one", and Export takes the encrypted notes the vault can open.
+func TestDashboardIsOneList(t *testing.T) {
+	b, err := fs.ReadFile(web.Static, "static/js/dashboard.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	js := string(b)
+	for what, want := range map[string]string{
+		"My notes keeps every row":                "rows = basicView ? r : enc;",
+		"a locked vault is counted, not hidden":   "dash.locked_count",
+		"encrypted rows carry a lock":             "NH.icon('lock', 'lock-ico')",
+		"the list can be sorted":                  "nh_dash_sort",
+		"export says how to include locked notes": "dash.export_skipped_locked",
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("dashboard.js: %s (missing %q)", what, want)
+		}
+	}
+	for _, gone := range []string{"!x.n.encrypted; }) : enc", "dash.basic_empty", "dash.basic_vault_hint"} {
+		if strings.Contains(js, gone) {
+			t.Errorf("dashboard.js still splits basic notes from encrypted ones (%q)", gone)
+		}
+	}
+}

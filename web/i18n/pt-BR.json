@@ -1687,5 +1687,14 @@
   "err.recheck": "Isso exige uma entrada que o HOP ID confirmou nos últimos minutos. Saia, entre de novo com o HOP ID e tente mais uma vez.",
   "err.vault_stale": "Sua chave do cofre está desatualizada (o cofre foi redefinido em outro dispositivo). Recarregue a página e digite a nova chave.",
   "vault.unlock_pw_title": "Desbloqueie suas notas",
-  "vault.unlock_pw_lead": "Você está conectado, mas suas notas estão trancadas neste navegador. Digite sua senha do NoteHop para abri-las aqui. Nós nunca a vemos."
+  "vault.unlock_pw_lead": "Você está conectado, mas suas notas estão trancadas neste navegador. Digite sua senha do NoteHop para abri-las aqui. Nós nunca a vemos.",
+  "dash.lead_all": "Todas as suas notas em uma lista. Notas com cadeado são privadas: só a sua chave do cofre as abre.",
+  "dash.locked_count": "{n} notas privadas estão trancadas neste navegador. Desbloqueie para ver os títulos.",
+  "dash.sort": "Ordenar notas",
+  "dash.sort_changed": "Alteradas recentemente",
+  "dash.sort_created": "Mais novas primeiro",
+  "dash.sort_opened": "Abertas recentemente",
+  "dash.sort_title": "Título A–Z",
+  "dash.g_private": "Privadas",
+  "dash.export_skipped_locked": "Notas trancadas que ficaram fora do arquivo: {n}. Desbloqueie o cofre para incluí-las."
 }

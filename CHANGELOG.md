@@ -6,6 +6,9 @@ What changed in NoteHop, newest first, written for the people who use it.
 
 ### Changed
 
+- **My notes is one list.** Encrypted notes are now listed together with basic notes, each with a small lock. If your vault is locked in this browser, the page says how many private notes are waiting and offers Unlock, instead of "No basic notes yet. Write the first one". A new Private filter shows only the encrypted ones, and the Code, Snapshots and On this device filters are here too. The Vault page still lists only the encrypted notes.
+- **Sort.** My notes can be sorted by recently changed, newest, recently opened or title. The choice is kept in this browser.
+- **Export.** Export now includes your encrypted notes when the vault is open. When it is locked, the message says how many were left out and that unlocking the vault includes them.
 - **Unlocking with a NoteHop password.** If you signed in with a NoteHop username and your notes are locked in this browser, Unlock now opens a short card that asks only for your password and brings you back. Before, you landed on the same Sign in page a visitor sees, next to your own avatar.
 - **Reserved usernames.** When a username is kept for the site (like admin, help or support), the message now says so and suggests one that works, for example "admin_notes". The settings reference no longer suggests a reserved name as the admin example.
 - **Sign-in button.** When the site owner has not set a name for the account server, the button now says "Continue with HOP ID", like the other HOP apps, instead of "Continue with SSO". The link to the older sign-in now says what it is: "Sign in with a NoteHop username (no HOP ID)".
