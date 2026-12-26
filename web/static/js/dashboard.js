@@ -209,7 +209,12 @@
   // A note waiting for its Undo window to end is already gone from the list; Undo (or a failed delete) brings it back.
   NH.on('note-restored', function () { draw(); });
   NH.on('note-delete-failed', function () { draw(); });
-  NH.on('note-deleted', function (tok) { rows = rows.filter(function (x) { return x.n.token !== tok; }); allRows = allRows.filter(function (x) { return x.n.token !== tok; }); });
+  NH.on('note-deleted', function (tok) {
+    rows = rows.filter(function (x) { return x.n.token !== tok; });
+    allRows = allRows.filter(function (x) { return x.n.token !== tok; });
+    delete selected[tok];
+    drawLabelFilters();
+  });
   function draw() {
     if (group === 'device') return drawDevice();
     var q = filter.value.trim().toLowerCase();
@@ -219,13 +224,16 @@
         h('a.btn.primary', { href: '/new' }, NH.icon('plus'), NH.t('dash.write_first'))));
       return;
     }
-    var waiting = NH.pendingDelete();
+    var waiting = NH.pendingDeletes();
     var shown = sorted(rows.filter(function (r) {
-      return r.n.token !== waiting && GROUPS[group](r) && (!q || shownName(r).toLowerCase().indexOf(q) !== -1 || r.n.token.toLowerCase().indexOf(q) !== -1);
+      return waiting.indexOf(r.n.token) === -1 && GROUPS[group](r) && inFolder(r) && hasTag(r) &&
+        (!q || shownName(r).toLowerCase().indexOf(q) !== -1 || r.n.token.toLowerCase().indexOf(q) !== -1);
     }));
+    lastShown = shown;
+    drawBulk();
     if (!shown.length) {
       // Never an empty list without a word: what matched nothing, and whether locked titles are the reason.
-      var kids = [h('p.muted', q ? NH.t('dash.no_results', { q: filter.value.trim() }) : NH.t('dash.group_empty'))], locked = lockedTitles();
+      var kids = [h('p.muted', q ? NH.t('dash.no_results', { q: filter.value.trim() }) : NH.t(folderF || tagF ? 'dash.label_empty' : 'dash.group_empty'))], locked = lockedTitles();
       if (locked && (q || needsText[group])) {
         kids.push(h('p.muted.small', NH.t(q ? 'dash.search_locked' : 'dash.group_locked', { n: locked })));
         if (!vault) kids.push(h('a.btn.sm', { href: unlockHref }, NH.icon('key'), NH.t('dash.vault_unlock')));
@@ -245,6 +253,7 @@
       // A lock before an encrypted note's title: in the one list it tells private notes from basic ones at a glance.
       var title = h('b' + (r.locked && n.encrypted ? '.locked-title' : ''), n.encrypted ? NH.icon('lock', 'lock-ico') : null, shownName(r));
       var link = h(href ? 'a.note-link' : 'div.note-link', href ? { href: href } : null, title, h('small.muted', '/' + n.token + ' · ' + meta.join(' · ')));
+      var labelRow = labelChips(n);
       if (href && r.p) link.addEventListener('click', function () {
         try { sessionStorage.setItem('nh_pw_' + n.token, r.p); } catch (x) {}
       });
@@ -276,9 +285,166 @@
         });
       });
       acts.appendChild(del);
-      return h('li.note-row', h('span.mode-ico', { title: info.label }, NH.icon(n.frozen ? 'snow' : info.icon)), link, acts);
+      // A tick box to pick the note for the actions on many notes (move, tags, export, delete).
+      var pick = h('input', { type: 'checkbox', 'aria-label': NH.t('bulk.pick', { title: shownName(r) }) });
+      pick.checked = !!selected[n.token];
+      pick.addEventListener('change', function () { if (pick.checked) selected[n.token] = r; else delete selected[n.token]; row.classList.toggle('picked', pick.checked); drawBulk(); });
+      var body = h('div.note-main', link, labelRow);
+      var row = h('li.note-row' + (pick.checked ? '.picked' : ''), h('label.pick', pick), h('span.mode-ico', { title: info.label }, NH.icon(n.frozen ? 'snow' : info.icon)), body, acts);
+      return row;
     }));
   }
+
+
+  // ---------- folders and tags ----------
+  // The owner's own way to sort notes. Kept on the server beside the note as plain text (labels.go), also for
+  // encrypted notes: the dialog says so where the names are typed.
+  var folderSel = $('#folder-filter'), tagSel = $('#tag-filter'), folderF = '', tagF = '', selected = {}, lastShown = [];
+  function inFolder(r) { return !folderF || (folderF === '\u0000' ? !r.n.folder : r.n.folder === folderF); }
+  function hasTag(r) { return !tagF || (r.n.tags || []).some(function (t) { return t.toLowerCase() === tagF.toLowerCase(); }); }
+  function allLabels() {
+    var folders = {}, tags = {};
+    rows.forEach(function (r) {
+      if (r.n.folder) folders[r.n.folder] = (folders[r.n.folder] || 0) + 1;
+      (r.n.tags || []).forEach(function (t) { var k = t.toLowerCase(); tags[k] = tags[k] || { name: t, n: 0 }; tags[k].n++; });
+    });
+    var coll = function (a, b) { return a.localeCompare(b, document.documentElement.lang || undefined, { sensitivity: 'base' }); };
+    return { folders: Object.keys(folders).sort(coll).map(function (f) { return { name: f, n: folders[f] }; }),
+      tags: Object.keys(tags).map(function (k) { return tags[k]; }).sort(function (a, b) { return coll(a.name, b.name); }) };
+  }
+  // The two filters appear once the account has a folder or a tag; a filter whose folder or tag is gone resets.
+  function drawLabelFilters() {
+    var l = allLabels();
+    if (!l.folders.some(function (f) { return f.name === folderF; }) && folderF !== '\u0000') folderF = '';
+    if (!l.tags.some(function (t) { return t.name.toLowerCase() === tagF.toLowerCase(); })) tagF = '';
+    folderSel.replaceChildren.apply(folderSel, [h('option', { value: '' }, NH.t('labels.all_folders'))].concat(
+      l.folders.map(function (f) { return h('option', { value: f.name }, f.name + ' (' + f.n + ')'); }),
+      l.folders.length ? [h('option', { value: '\u0000' }, NH.t('labels.no_folder'))] : []));
+    tagSel.replaceChildren.apply(tagSel, [h('option', { value: '' }, NH.t('labels.all_tags'))].concat(
+      l.tags.map(function (t) { return h('option', { value: t.name }, '#' + t.name + ' (' + t.n + ')'); })));
+    folderSel.value = folderF;
+    tagSel.value = tagF;
+    folderSel.parentNode.hidden = !l.folders.length;
+    tagSel.parentNode.hidden = !l.tags.length;
+  }
+  folderSel.addEventListener('change', function () { folderF = folderSel.value; draw(); });
+  tagSel.addEventListener('change', function () { tagF = tagSel.value; draw(); });
+  // A note's folder and tags under its title; a tag shows the notes with that tag, the folder the notes in it.
+  function labelChips(n) {
+    if (!n.folder && !(n.tags || []).length) return null;
+    var kids = [];
+    if (n.folder) {
+      var f = h('button.label-chip.folder', { type: 'button', title: NH.t('labels.show_folder', { name: n.folder }) }, NH.icon('folder'), n.folder);
+      f.addEventListener('click', function () { folderF = n.folder; folderSel.value = folderF; draw(); });
+      kids.push(f);
+    }
+    (n.tags || []).forEach(function (t) {
+      var c = h('button.label-chip', { type: 'button', title: NH.t('labels.show_tag', { name: t }) }, '#' + t);
+      c.addEventListener('click', function () { tagF = t; tagSel.value = tagF; draw(); });
+      kids.push(c);
+    });
+    return h('div.label-row', kids);
+  }
+
+  // ---------- actions on many notes ----------
+  var bar = $('#bulk-bar');
+  function picked() {
+    var waiting = NH.pendingDeletes();
+    return Object.keys(selected).map(function (t) { return selected[t]; }).filter(function (r) { return rows.indexOf(r) !== -1 && waiting.indexOf(r.n.token) === -1; });
+  }
+  function drawBulk() {
+    var list = picked(), shownPicked = lastShown.filter(function (r) { return selected[r.n.token]; }).length;
+    bar.hidden = !list.length;
+    $('#bulk-count').textContent = NH.t('bulk.count', { n: list.length });
+    var all = $('#bulk-all');
+    all.checked = lastShown.length > 0 && shownPicked === lastShown.length;
+    all.indeterminate = shownPicked > 0 && shownPicked < lastShown.length;
+  }
+  $('#bulk-all').addEventListener('change', function () {
+    var on = this.checked;
+    lastShown.forEach(function (r) { if (on) selected[r.n.token] = r; else delete selected[r.n.token]; });
+    draw();
+  });
+  $('#bulk-clear').addEventListener('click', function () { selected = {}; draw(); });
+  function bulkLabel(body) {
+    var list = picked();
+    body.action = 'label';
+    body.tokens = list.map(function (r) { return r.n.token; });
+    return NH.api('POST', '/api/me/notes/bulk', body).then(function () {
+      // The server answered with the whole change: apply the same rule here, so the list does not have to reload.
+      list.forEach(function (r) {
+        if (body.folder !== undefined) r.n.folder = body.folder;
+        var drop = (body.remove_tags || []).map(function (t) { return t.toLowerCase(); }), tags = (r.n.tags || []).filter(function (t) { return drop.indexOf(t.toLowerCase()) === -1; });
+        (body.add_tags || []).forEach(function (t) { if (!tags.some(function (x) { return x.toLowerCase() === t.toLowerCase(); })) tags.push(t); });
+        r.n.tags = tags;
+      });
+      drawLabelFilters();
+      draw();
+      return list.length;
+    });
+  }
+  // One dialog for both: "Move to folder" (a name, or none) and "Tags" (add some, take some off).
+  var ldlg = $('#label-dlg'), lform = $('#label-form'), lerr = $('#label-err'), lmode = '';
+  function openLabels(mode) {
+    var list = picked();
+    if (!list.length) return;
+    lmode = mode;
+    lform.reset();
+    lerr.classList.add('hide');
+    $('#label-h').textContent = NH.t(mode === 'move' ? 'labels.move_h' : 'labels.tags_h', { n: list.length });
+    $('#label-move').hidden = mode !== 'move';
+    $('#label-tags').hidden = mode === 'move';
+    var l = allLabels();
+    $('#folder-list').replaceChildren.apply($('#folder-list'), l.folders.map(function (f) { return h('option', { value: f.name }); }));
+    $('#tag-list').replaceChildren.apply($('#tag-list'), l.tags.map(function (t) { return h('option', { value: t.name }); }));
+    if (mode === 'move') {
+      var same = list.every(function (r) { return r.n.folder === list[0].n.folder; });
+      $('#label-folder').value = same ? list[0].n.folder || '' : '';
+    } else {
+      // Tags already on the picked notes, each with a box to take it off them.
+      var on = {};
+      list.forEach(function (r) { (r.n.tags || []).forEach(function (t) { var k = t.toLowerCase(); on[k] = on[k] || { name: t, n: 0 }; on[k].n++; }); });
+      var have = Object.keys(on).map(function (k) { return on[k]; });
+      $('#label-have').hidden = !have.length;
+      $('#label-have-list').replaceChildren.apply($('#label-have-list'), have.map(function (t) {
+        return h('label.check-row', h('input', { type: 'checkbox', value: t.name }), NH.t('labels.remove_tag', { name: t.name, n: t.n }));
+      }));
+    }
+    // Plain text on the server, also for private notes: said where the names are typed.
+    $('#label-plain').hidden = !list.some(function (r) { return r.n.encrypted; });
+    ldlg.showModal();
+    (mode === 'move' ? $('#label-folder') : $('#label-add')).focus();
+  }
+  lform.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var body = {};
+    if (lmode === 'move') body.folder = $('#label-folder').value.trim().replace(/\s+/g, ' ');
+    else {
+      body.add_tags = $('#label-add').value.split(',').map(function (t) { return t.trim().replace(/^#+/, ''); }).filter(Boolean);
+      body.remove_tags = NH.$$('#label-have-list input:checked').map(function (c) { return c.value; });
+      if (!body.add_tags.length && !body.remove_tags.length) return ldlg.close();
+    }
+    var go = lform.querySelector('[type=submit]');
+    go.disabled = true;
+    bulkLabel(body).then(function (n) {
+      ldlg.close();
+      NH.toast(lmode === 'move' ? (body.folder ? NH.t('labels.moved', { n: n, name: body.folder }) : NH.t('labels.unfiled', { n: n })) : NH.t('labels.tagged', { n: n }), 'ok');
+    }, function (x) { lerr.textContent = x.message; lerr.classList.remove('hide'); }).finally(function () { go.disabled = false; });
+  });
+  $('#bulk-move').addEventListener('click', function () { openLabels('move'); });
+  $('#bulk-tag').addEventListener('click', function () { openLabels('tags'); });
+  $('#bulk-export').addEventListener('click', function () { exportRows(picked(), this); });
+  $('#bulk-delete').addEventListener('click', function () {
+    var list = picked(), btn = this;
+    if (!list.length) return;
+    NH.confirm(NH.t('bulk.confirm_delete', { n: list.length }), { danger: true, ok: NH.t('bulk.delete_n', { n: list.length }), anchor: btn }).then(function (ok) {
+      if (!ok) return;
+      // Hidden now, deleted together once Undo is no longer offered (app.js).
+      NH.deleteLater({ tokens: list.map(function (r) { return r.n.token; }) });
+      selected = {};
+      draw();
+    });
+  });
 
   // Edit a basic note whose owner link nobody here has (vault closed, or after a reset): after asking, the account's
   // session gives the note new editing keys (takeover.go). Older owner links and edit links given to others stop working.
@@ -385,6 +551,7 @@
     encCount = enc.length;
     rows = basicView ? r : enc;
     if (basicView) vaultState();
+    drawLabelFilters();
     // A vault that opens none of the blobs it should: the key in this browser
     // is not the one these notes were sealed with. Say so instead of staying quiet.
     var sealed = rows.filter(function (x) { return x.n.blob; });
@@ -406,17 +573,20 @@
 
   // ---------- backup: export / import (keep the file in your own storage) ----------
   // Decrypted here; the file holds the notes' text and links, so keep it safe.
-  $('#export-btn').addEventListener('click', function () {
-    var btn = this, list = rows.filter(readable), locked = rows.length - list.length;
+  $('#export-btn').addEventListener('click', function () { exportRows(rows, this); });
+  // The whole list, or the notes picked with their tick boxes.
+  function exportRows(from, btn) {
+    var list = from.filter(readable), locked = from.length - list.length;
     if (!list.length) return NH.toast(locked ? NH.t('dash.export_locked', { n: locked }) : NH.t('dash.export_none'), locked ? 'err' : '');
     btn.disabled = true;
     NH.toast(NH.t('dash.analyzing'));
     loadTexts(list).then(function () {
       var notes = list.filter(function (r) { return r.text != null; }).map(function (r) {
         return { title: name(r), body: r.text, type: r.type || undefined, created: r.n.created, updated: r.n.updated,
+          folder: r.n.folder || undefined, tags: r.n.tags && r.n.tags.length ? r.n.tags : undefined,
           link: r.k ? NH.noteURL(r.n.token, { k: r.k }) : NH.noteURL(r.n.token, {}), admin: r.a ? NH.noteURL(r.n.token, { k: r.k, a: r.a }) : '' };
       });
-      var skipped = rows.length - notes.length;
+      var skipped = from.length - notes.length;
       if (!notes.length) return NH.toast(NH.t('dash.export_locked', { n: skipped }), 'err');
       var blob = new Blob([JSON.stringify({ format: 'notehop-export', version: 1, exported: Math.floor(now()), notes: notes }, null, 1)], { type: 'application/json' });
       var a = h('a', { href: URL.createObjectURL(blob), download: 'notehop-' + new Date().toISOString().slice(0, 10) + '.json' });
@@ -427,7 +597,7 @@
       // Never a silent subset: say how many rows the file does not have.
       if (skipped) NH.toast(NH.t(vault ? 'dash.export_skipped' : 'dash.export_skipped_locked', { n: skipped }));
     }).finally(function () { btn.disabled = false; });
-  });
+  }
   $('#import-file').addEventListener('change', function () {
     var file = this.files[0];
     this.value = '';

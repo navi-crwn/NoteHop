@@ -508,6 +508,26 @@ details.spoiler[open] { padding-bottom: 4px; }
 .note-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
 .note-row { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border: 1px solid var(--line); border-radius: 13px; background: var(--panel); }
 .note-row.gone { opacity: .55; }
+.note-row.picked { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, var(--panel)); }
+.note-row .pick { display: grid; place-items: center; flex: none; margin: -6px -4px -6px -6px; padding: 6px; cursor: pointer; }
+.note-row .pick input, .bulk-bar .pick-all input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.note-main { flex: 1; min-width: 0; display: grid; gap: 5px; }
+.label-row { display: flex; flex-wrap: wrap; gap: 5px; }
+.label-chip { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--bg-2); color: var(--muted); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; max-width: 14em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.label-chip:hover, .label-chip:focus-visible { color: var(--text); border-color: var(--accent); }
+.label-chip.folder { color: var(--text); }
+.label-chip svg { width: 13px; height: 13px; flex: none; }
+.bulk-bar { position: sticky; bottom: 12px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 12px; padding: 10px 14px; border: 1px solid var(--accent); border-radius: 14px; background: var(--panel); box-shadow: 0 8px 28px rgba(0,0,0,.14); }
+.bulk-bar[hidden] { display: none; }
+.bulk-bar .pick-all { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; }
+.bulk-bar .btn-row { margin-inline-start: auto; flex-wrap: wrap; }
+.label-have { border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px 0; margin: 0 0 12px; }
+.label-have legend { font-weight: 600; padding: 0 4px; }
+@media (max-width: 640px) {
+  .bulk-bar { bottom: 8px; padding: 10px; }
+  .bulk-bar .btn-row { margin-inline-start: 0; width: 100%; }
+  .bulk-bar .btn-row .btn { flex: 1 1 auto; }
+}
 .note-link { flex: 1; min-width: 0; display: grid; color: var(--text); }
 .note-link:hover { text-decoration: none; }
 .note-link:hover b { color: var(--accent); }

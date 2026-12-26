@@ -4,6 +4,10 @@ What changed in NoteHop, newest first, written for the people who use it.
 
 ## [Unreleased]
 
+### Added
+
+- **Folders and tags in My notes.** Tick the box in front of notes to pick them, then move them to a folder, add or remove tags, export them or delete them together (with Undo, like a single delete). Two new filters show one folder or one tag, and a note's folder and tags appear under its title; click one to filter by it. Folder and tag names are stored on the server as plain text, also for private notes, and the dialog says so.
+
 ### Changed
 
 - **Plainer words under the editor.** The settings buttons now say what they mean: "Who can read it: only people with the link" (instead of "Type: Encrypted"), "People with the link can: View only" (instead of "Readers"), "Can be opened" and "Deleted automatically". The storage line reads "Attachments: 0 of 20 MB used".
