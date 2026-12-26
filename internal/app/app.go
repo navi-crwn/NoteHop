@@ -313,6 +313,8 @@ func (a *App) routes() {
 	m.HandleFunc("GET /api/v1/me/notes", a.apiMyNotesForApp)             // signed, server to server (mynotes.go)
 	m.HandleFunc("POST /api/vault", a.apiVault)
 	m.HandleFunc("POST /api/me/recovery", a.apiSetRecovery)
+	m.HandleFunc("POST /api/me/link-hopid", a.apiLinkHopID) // "Link my HOP ID" (linkhopid.go)
+	m.HandleFunc("POST /api/me/link-hopid/cancel", a.apiLinkCancel)
 	m.HandleFunc("POST /api/me/secret", a.apiChangeSecret)
 	m.HandleFunc("GET /api/me/vault/reset", a.apiResetPreview) // reset vault (vaultreset.go)
 	m.HandleFunc("POST /api/me/vault/reset", a.apiResetVault)
@@ -335,10 +337,12 @@ type pageData struct {
 	GatePassed    bool
 	Encrypted     bool
 	Site          string
-	Feedback      string // the Feedback link for this screen; empty without a hub address
-	FeedbackHub   string // the hub address behind it, for the Privacy sentence
-	HubHome       string // the HOP ID hub's address (NOTEHOP_SSO_URL), for "Part of HEL.ink" and Announcements; empty without one
-	Preset        string // /secret or /embargo: the new-note form opens with this preset chosen
+	Feedback      string     // the Feedback link for this screen; empty without a hub address
+	FeedbackHub   string     // the hub address behind it, for the Privacy sentence
+	LinkOffer     bool       // security page: a password account that can link a HOP ID (linkhopid.go)
+	LinkPending   *linkClaim // the HOP ID it brought back from the hub, waiting for the password
+	HubHome       string     // the HOP ID hub's address (NOTEHOP_SSO_URL), for "Part of HEL.ink" and Announcements; empty without one
+	Preset        string     // /secret or /embargo: the new-note form opens with this preset chosen
 	Title         string
 	Desc          string
 	Path          string
