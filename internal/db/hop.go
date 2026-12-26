@@ -14,15 +14,30 @@ import (
 // ---------- accounts ----------
 
 // SeedAdmins gives the admin role to the listed usernames, if those accounts
-// exist. Called at start for NOTEHOP_ADMINS; the list grants nothing by
-// itself, so registering a listed name later doesn't make anyone an admin.
-func (d *DB) SeedAdmins(usernames []string) error {
+// exist. Called at start for NOTEHOP_ADMINS. The first time a name is seen in
+// the list, the account that has it then is recorded (or none), and only that
+// account is ever made admin: registering a listed name later, or renaming an
+// account to it, makes nobody an admin. So: create the account, then list it.
+// It returns the listed names that no account had when they were first seen.
+func (d *DB) SeedAdmins(usernames []string) (unclaimed []string, err error) {
 	for _, name := range usernames {
-		if _, err := d.Exec(`UPDATE users SET role = ? WHERE username = ?`, RoleAdmin, name); err != nil {
-			return err
+		if _, err := d.Exec(`INSERT OR IGNORE INTO admin_seeds (username, user_id)
+			VALUES (?, COALESCE((SELECT id FROM users WHERE username = ?), 0))`, name, name); err != nil {
+			return nil, err
+		}
+		var id int64
+		if err := d.QueryRow(`SELECT user_id FROM admin_seeds WHERE username = ?`, name).Scan(&id); err != nil {
+			return nil, err
+		}
+		if id == 0 {
+			unclaimed = append(unclaimed, name)
+			continue
+		}
+		if _, err := d.Exec(`UPDATE users SET role = ? WHERE id = ? AND username = ?`, RoleAdmin, id, name); err != nil {
+			return nil, err
 		}
 	}
-	return nil
+	return unclaimed, nil
 }
 
 func (d *DB) SetRole(userID int64, role string) error {

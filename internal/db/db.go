@@ -207,6 +207,9 @@ var migrations = []string{
 	// 17: when the person last signed in for real at the account server, as that server stamped it (auth_time of a
 	// ticket asked for with max_age). 0 for every session that was not made that way, so a vault reset asks for it.
 	`ALTER TABLE sessions ADD COLUMN login_at INTEGER NOT NULL DEFAULT 0;`,
+	// 18: which account each NOTEHOP_ADMINS name meant when the server first saw it in the list (0: no account had
+	// that name yet). Only that account is ever made admin, so registering a listed name later grants nothing.
+	`CREATE TABLE admin_seeds (username TEXT PRIMARY KEY, user_id INTEGER NOT NULL);`,
 }
 
 // migrate applies pending migrations, each in its own transaction together

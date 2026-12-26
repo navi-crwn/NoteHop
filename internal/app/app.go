@@ -145,7 +145,7 @@ func New(cfg Config, d *db.DB) (*App, error) {
 	}
 	a.asset = assetVersion()
 	a.started = time.Now()
-	if err := d.SeedAdmins(cfg.Admins); err != nil {
+	if err := a.SeedAdmins(); err != nil {
 		return nil, err
 	}
 	a.loadSettings()
@@ -154,9 +154,15 @@ func New(cfg Config, d *db.DB) (*App, error) {
 }
 
 // SeedAdmins gives the NOTEHOP_ADMINS usernames the admin role if their
-// accounts exist. The list grants nothing by itself: an account that
-// registers a listed name later stays an ordinary user.
-func (a *App) SeedAdmins() error { return a.db.SeedAdmins(a.cfg.Admins) }
+// accounts existed when the name was first listed (db.SeedAdmins). An account
+// that registers a listed name later stays an ordinary user.
+func (a *App) SeedAdmins() error {
+	unclaimed, err := a.db.SeedAdmins(a.cfg.Admins)
+	for _, name := range unclaimed {
+		log.Printf("NOTEHOP_ADMINS: no account was named %q when it was first listed, so it grants nothing; create the account first, then list a name nobody has listed before", name)
+	}
+	return err
+}
 
 func (a *App) Handler() http.Handler { return a.secure(a.recoverer(a.shareGate(a.mux))) }
 

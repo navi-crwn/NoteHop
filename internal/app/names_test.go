@@ -66,24 +66,38 @@ func TestSlugRules(t *testing.T) {
 		t.Fatalf("owner couldn't take the name back: %d", code)
 	}
 	// Short and reserved names are fine for a site admin. Being listed in
-	// NOTEHOP_ADMINS grants nothing by itself: the role is seeded at a start
-	// (SeedAdmins) once the account exists, so a squatter who registers the
-	// name first gets no privileges.
+	// NOTEHOP_ADMINS grants nothing by itself: "navi" was listed at start, when no
+	// account had that name, so whoever registers it afterwards (a squatter) is
+	// an ordinary user even after a restart.
 	adm := newClient(t, srv)
 	if code, _, _ := adm.do("POST", "/api/register", map[string]any{"username": "navi", "auth": key()}, nil); code != 201 {
-		t.Fatalf("admin register: %d", code)
-	}
-	if code, got := try(adm, "eid"); code != 400 || got != "err.slug_short" {
-		t.Fatalf("listed name before seeding should be an ordinary user: %d %s", code, got)
+		t.Fatalf("register a listed name: %d", code)
 	}
 	if err := a.SeedAdmins(); err != nil {
 		t.Fatal(err)
 	}
-	if code, got := try(adm, "eid"); code != 201 {
+	if code, got := try(adm, "eid"); code != 400 || got != "err.slug_short" {
+		t.Fatalf("a name registered after it was listed became admin: %d %s", code, got)
+	}
+	// The right order: the account exists, then its name is listed.
+	real := newClient(t, srv)
+	if code, _, _ := real.do("POST", "/api/register", map[string]any{"username": "tegar", "auth": key()}, nil); code != 201 {
+		t.Fatalf("register: %d", code)
+	}
+	a.cfg.Admins = append(a.cfg.Admins, "tegar")
+	if err := a.SeedAdmins(); err != nil {
+		t.Fatal(err)
+	}
+	if code, got := try(real, "eid"); code != 201 {
 		t.Fatalf("admin short name: %d %s", code, got)
 	}
-	if code, got := try(adm, "faq-notes"); code != 201 {
+	if code, got := try(real, "faq-notes"); code != 201 {
 		t.Fatalf("admin reserved name: %d %s", code, got)
+	}
+	// A listed name that is reserved can't be registered by anybody.
+	a.cfg.Admins = append(a.cfg.Admins, "admin")
+	if code, m, _ := newClient(t, srv).do("POST", "/api/register", map[string]any{"username": "admin", "auth": key()}, nil); code != 400 || m["code"] != "err.username_reserved" {
+		t.Fatalf("a listed reserved name was registered: %d %v", code, m)
 	}
 	// Holds end and expired holds are swept.
 	d.Exec(`UPDATE slug_holds SET until = 1`)
