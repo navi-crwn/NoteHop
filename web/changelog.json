@@ -1,9 +1,97 @@
 {
   "schema": 2,
   "sources": {
-    "NoteHop": "1.6.0"
+    "NoteHop": "1.7.0"
   },
   "entries": [
+    {
+      "kind": "tag",
+      "date": "2026-12-27T00:00:00Z",
+      "title": "Folders and tags, a QR code for each note and Undo after deleting",
+      "url": "https://github.com/navi-crwn/NoteHop/releases/tag/v1.7.0",
+      "id": "v1.7.0",
+      "app": "NoteHop",
+      "repo": "NoteHop",
+      "version": "1.7.0",
+      "summary": "You can sort notes into folders and tags, show a note as a QR code, link your HOP ID to an older NoteHop account, and undo a delete for a few seconds.",
+      "items": [
+        {
+          "type": "added",
+          "where": "Folders and tags in My notes",
+          "text": "Tick the box in front of notes to pick them, then move them to a folder, add or remove tags, export them or delete them together (with Undo, like a single delete). Two new filters show one folder or one tag, and a note's folder and tags appear under its title; click one to filter by it. Folder and tag names are stored on the server as plain text, also for private notes, and the dialog says so."
+        },
+        {
+          "type": "added",
+          "where": "QR code on the note bar",
+          "text": "A QR button next to Copy (and in the bottom bar on phones) shows a QR code of the link you opened the note with, so someone next to you can open it on their phone. It holds the note's key when the note has one, never your owner key."
+        },
+        {
+          "type": "added",
+          "where": "Link my HOP ID",
+          "text": "If you have a NoteHop username and password on a NoteHop that belongs to HOP ID, the Security page can now link your HOP ID to that account. You sign in at HOP ID, the page shows which HOP ID came back and asks for your NoteHop password, and nothing changes before you confirm. Afterwards you sign in with HOP ID, your password opens your private notes as the vault key, and your notes, links and recovery codes stay. A HOP ID that already has its own NoteHop account is refused with the reason; accounts are never merged. Signing in with the old username afterwards says to use HOP ID."
+        },
+        {
+          "type": "changed",
+          "where": "\"Part of HEL.ink\"",
+          "text": "The footer and the dashboard menu now say \"Part of HEL.ink\" instead of \"Part of Hop Easy Link\". The name and the Announcements link go to the HOP ID site this NoteHop is connected to; a NoteHop without one shows the name without a link and no Announcements item."
+        },
+        {
+          "type": "changed",
+          "where": "Plainer words under the editor",
+          "text": "The settings buttons now say what they mean: \"Who can read it: only people with the link\" (instead of \"Type: Encrypted\"), \"People with the link can: View only\" (instead of \"Readers\"), \"Can be opened\" and \"Deleted automatically\". The storage line reads \"Attachments: 0 of 20 MB used\"."
+        },
+        {
+          "type": "changed",
+          "where": "Your own notes open for reading",
+          "text": "When you open a note you own, you now see it the way people with the link see it, with an Edit button in the bar (in the bottom bar on phones). A note you just made, an empty note, and a note everyone may edit still open straight in the editor."
+        },
+        {
+          "type": "changed",
+          "where": "Writing on a phone",
+          "text": "When the screen gets narrow after the page has loaded (a phone turned upright, a smaller window), the editor switches from Side by side to Write, so the text box is no longer squeezed next to an empty preview. The row of note kinds above the editor now fades at the edge to show that it scrolls."
+        },
+        {
+          "type": "changed",
+          "where": "Undo after deleting",
+          "text": "Deleting a note from its page now takes you back to My notes (or to the list of notes on this device when you are not signed in) with a \"Note deleted · Undo\" message, instead of the home page. Deleting from My notes offers the same Undo. The note is removed for good after eight seconds, or straight away if you leave the page."
+        },
+        {
+          "type": "changed",
+          "where": "My notes is one list",
+          "text": "Encrypted notes are now listed together with basic notes, each with a small lock. If your vault is locked in this browser, the page says how many private notes are waiting and offers Unlock, instead of \"No basic notes yet. Write the first one\". A new Private filter shows only the encrypted ones, and the Code, Snapshots and On this device filters are here too. The Vault page still lists only the encrypted notes."
+        },
+        {
+          "type": "changed",
+          "where": "Sort",
+          "text": "My notes can be sorted by recently changed, newest, recently opened or title. The choice is kept in this browser."
+        },
+        {
+          "type": "changed",
+          "where": "Export",
+          "text": "Export now includes your encrypted notes when the vault is open. When it is locked, the message says how many were left out and that unlocking the vault includes them."
+        },
+        {
+          "type": "changed",
+          "where": "Unlocking with a NoteHop password",
+          "text": "If you signed in with a NoteHop username and your notes are locked in this browser, Unlock now opens a short card that asks only for your password and brings you back. Before, you landed on the same Sign in page a visitor sees, next to your own avatar."
+        },
+        {
+          "type": "changed",
+          "where": "Reserved usernames",
+          "text": "When a username is kept for the site (like admin, help or support), the message now says so and suggests one that works, for example \"admin_notes\". The settings reference no longer suggests a reserved name as the admin example."
+        },
+        {
+          "type": "changed",
+          "where": "Sign-in button",
+          "text": "When the site owner has not set a name for the account server, the button now says \"Continue with HOP ID\", like the other HOP apps, instead of \"Continue with SSO\". The link to the older sign-in now says what it is: \"Sign in with a NoteHop username (no HOP ID)\"."
+        },
+        {
+          "type": "changed",
+          "where": "Installing on your own server",
+          "text": "The installer now asks whether NoteHop should join a HOP hub you already run or install a new HOP hub together with NoteHop, and you can pick other apps to add. Installing NoteHop on its own (--hub standalone) is no longer offered, and that option now says what to use instead. NoteHop registers itself at the hub with php artisan hop:app-add and joins family.list, so there are no tinker lines to type and no hub .env to edit by hand. When an install that used to run on its own joins a hub, the installer first says what changes for signing in and copies the database. Updating keeps a standalone install running and offers to join a hub, and uninstalling takes NoteHop off the hub."
+        }
+      ]
+    },
     {
       "kind": "tag",
       "date": "2026-11-16T00:00:00Z",

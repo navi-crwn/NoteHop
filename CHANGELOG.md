@@ -4,6 +4,10 @@ What changed in NoteHop, newest first, written for the people who use it.
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-27 - Folders and tags, a QR code for each note and Undo after deleting
+
+You can sort notes into folders and tags, show a note as a QR code, link your HOP ID to an older NoteHop account, and undo a delete for a few seconds.
+
 ### Added
 
 - **Folders and tags in My notes.** Tick the box in front of notes to pick them, then move them to a folder, add or remove tags, export them or delete them together (with Undo, like a single delete). Two new filters show one folder or one tag, and a note's folder and tags appear under its title; click one to filter by it. Folder and tag names are stored on the server as plain text, also for private notes, and the dialog says so.
@@ -23,7 +27,7 @@ What changed in NoteHop, newest first, written for the people who use it.
 - **Unlocking with a NoteHop password.** If you signed in with a NoteHop username and your notes are locked in this browser, Unlock now opens a short card that asks only for your password and brings you back. Before, you landed on the same Sign in page a visitor sees, next to your own avatar.
 - **Reserved usernames.** When a username is kept for the site (like admin, help or support), the message now says so and suggests one that works, for example "admin_notes". The settings reference no longer suggests a reserved name as the admin example.
 - **Sign-in button.** When the site owner has not set a name for the account server, the button now says "Continue with HOP ID", like the other HOP apps, instead of "Continue with SSO". The link to the older sign-in now says what it is: "Sign in with a NoteHop username (no HOP ID)".
-- install.sh: choose "join an existing HOP hub" or "install the HOP hub with NoteHop" (and pick other apps); --hub standalone is not offered any more and says what to use instead. NoteHop adds itself at the hub with php artisan hop:app-add (no more tinker lines or hand-edited hub .env) and joins family.list; before an install that ran on its own joins, it says what changes for sign-in and copies the database. update.sh keeps a standalone install running and offers to join a hub; uninstall.sh takes NoteHop off the hub.
+- **Installing on your own server.** The installer now asks whether NoteHop should join a HOP hub you already run or install a new HOP hub together with NoteHop, and you can pick other apps to add. Installing NoteHop on its own (--hub standalone) is no longer offered, and that option now says what to use instead. NoteHop registers itself at the hub with php artisan hop:app-add and joins family.list, so there are no tinker lines to type and no hub .env to edit by hand. When an install that used to run on its own joins a hub, the installer first says what changes for signing in and copies the database. Updating keeps a standalone install running and offers to join a hub, and uninstalling takes NoteHop off the hub.
 
 ## [1.6.0] - 2026-11-16 - A Feedback link
 
