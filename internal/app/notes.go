@@ -519,7 +519,7 @@ func (a *App) apiOpen(w http.ResponseWriter, r *http.Request) {
 	}
 	if burnable && n.Views >= n.MaxViews {
 		resp.Burned = true
-		if err := a.db.DeleteNote(n.ID); err != nil {
+		if err := a.db.BurnNote(n.ID); err != nil {
 			log.Printf("burn: %v", err)
 		}
 	}

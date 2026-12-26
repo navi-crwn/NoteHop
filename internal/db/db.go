@@ -458,7 +458,17 @@ func (d *DB) SetCheck(id int64, index int, checked bool) (map[string]bool, error
 	return m, tx.Commit()
 }
 
-func (d *DB) DeleteNote(id int64) error {
+func (d *DB) DeleteNote(id int64) error { return d.deleteNote(id, false) }
+
+// BurnGrace is how long the attachments of a note burned on its last view stay downloadable: the reader's browser
+// asks for them only after the text has arrived, so dropping them with the note left the one allowed reader with
+// "attachment expired". The janitor removes them once the time is up.
+const BurnGrace = 10 * 60
+
+// BurnNote deletes a note on its last allowed view, like DeleteNote, but leaves its attachments for BurnGrace.
+func (d *DB) BurnNote(id int64) error { return d.deleteNote(id, true) }
+
+func (d *DB) deleteNote(id int64, burn bool) error {
 	tx, err := d.Begin()
 	if err != nil {
 		return err
@@ -467,7 +477,11 @@ func (d *DB) DeleteNote(id int64) error {
 	if err := holdSlugs(tx, `n.id = ?`, id); err != nil {
 		return err
 	}
-	if err := dropNoteFiles(tx, `n.id = ?`, id); err != nil {
+	if burn {
+		if _, err := tx.Exec(`UPDATE files SET expires = MIN(expires, ?) WHERE scope = 'note:' || ?`, now()+BurnGrace, id); err != nil {
+			return err
+		}
+	} else if err := dropNoteFiles(tx, `n.id = ?`, id); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(`DELETE FROM notes WHERE id = ?`, id); err != nil {
