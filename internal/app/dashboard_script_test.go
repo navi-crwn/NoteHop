@@ -143,3 +143,28 @@ func TestOwnerReadsFirst(t *testing.T) {
 		t.Error("note.html: no Edit button in the bar and the phone dock")
 	}
 }
+
+// The note bar (and the phone dock) has a QR code button for the link the page was opened with. The code carries the
+// note key when there is one, never the owner key, so scanning it gives what the link gives and nothing more.
+func TestNoteBarHasQR(t *testing.T) {
+	tpl, err := fs.ReadFile(web.Templates, "templates/note.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`id="act-qr"`, `data-for="act-qr"`, `aria-label="{{.L.T "note.qr"}}"`, `id="qr-dlg"`, `/static/vendor/qrcode.js`} {
+		if !strings.Contains(string(tpl), want) {
+			t.Errorf("note.html: missing %s", want)
+		}
+	}
+	b, err := fs.ReadFile(web.Static, "static/js/note.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	js := string(b)
+	if !strings.Contains(js, "$('#act-qr').addEventListener('click', function () { showQR(shareURL(token), NH.modeInfo[S.mode].label); });") {
+		t.Error("note.js: the QR button does not show the page's own link")
+	}
+	if !strings.Contains(js, "function shareURL(t) { return NH.noteURL(t, { k: K }); }") {
+		t.Error("note.js: shareURL must carry only the note key")
+	}
+}

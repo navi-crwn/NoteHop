@@ -1738,5 +1738,7 @@
   "err.bulk_failed": "Não foi possível salvar a alteração. Tente de novo.",
   "err.folder_name": "O nome de uma pasta pode ter até {max} caracteres, em uma linha.",
   "err.tag_name": "Uma etiqueta pode ter até {max} caracteres, em uma linha e sem vírgulas.",
-  "err.tags_too_many": "Uma nota pode ter até {max} etiquetas."
+  "err.tags_too_many": "Uma nota pode ter até {max} etiquetas.",
+  "note.qr": "QR code deste link",
+  "dock.qr": "QR"
 }

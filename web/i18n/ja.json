@@ -1738,5 +1738,7 @@
   "err.bulk_failed": "変更を保存できませんでした。もう一度お試しください。",
   "err.folder_name": "フォルダー名は 1 行で {max} 文字までです。",
   "err.tag_name": "タグは 1 行・カンマなしで {max} 文字までです。",
-  "err.tags_too_many": "1 つのノートに付けられるタグは {max} 個までです。"
+  "err.tags_too_many": "1 つのノートに付けられるタグは {max} 個までです。",
+  "note.qr": "このリンクの QR コード",
+  "dock.qr": "QR"
 }

@@ -48,6 +48,7 @@
         <div class="note-actions" id="n-actions">
           <span class="save-state" id="save-state" aria-live="polite"></span>
           <button type="button" class="btn sm icon-only" id="act-copy" title="{{.L.T "note.copy_text"}}" aria-label="{{.L.T "note.copy_text"}}"><svg><use href="#i-copy"/></svg></button>
+          <button type="button" class="btn sm icon-only" id="act-qr" title="{{.L.T "note.qr"}}" aria-label="{{.L.T "note.qr"}}"><svg><use href="#i-qr"/></svg></button>
           <button type="button" class="btn sm hide" id="act-edit"><svg><use href="#i-edit"/></svg>{{.L.T "note.edit"}}</button>
           <button type="button" class="btn sm primary hide" id="act-share" data-admin><svg><use href="#i-share"/></svg>{{.L.T "note.share"}}</button>
           <div class="menu more-menu" id="more-menu">
@@ -145,6 +146,7 @@
     <button type="button" class="primary" data-for="act-share"><svg><use href="#i-share"/></svg><span>{{.L.T "note.share"}}</span></button>
     <button type="button" data-for="act-edit"><svg><use href="#i-edit"/></svg><span>{{.L.T "note.edit"}}</span></button>
     <button type="button" data-for="act-copy"><svg><use href="#i-copy"/></svg><span>{{.L.T "dock.copy"}}</span></button>
+    <button type="button" data-for="act-qr"><svg><use href="#i-qr"/></svg><span>{{.L.T "dock.qr"}}</span></button>
     <button type="button" data-for="live-chat-btn"><svg><use href="#i-chat"/></svg><span>{{.L.T "live.chat"}}</span><span class="dot" hidden></span></button>
     <button type="button" data-for="act-history"><svg><use href="#i-history"/></svg><span>{{.L.T "history.title"}}</span></button>
     <button type="button" data-for="more-menu"><svg><use href="#i-more"/></svg><span>{{.L.T "more.label"}}</span></button>

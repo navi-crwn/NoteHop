@@ -1738,5 +1738,7 @@
   "err.bulk_failed": "The change could not be saved. Please try again.",
   "err.folder_name": "A folder name can be up to {max} characters long, on one line.",
   "err.tag_name": "A tag can be up to {max} characters long, on one line and without commas.",
-  "err.tags_too_many": "A note can have up to {max} tags."
+  "err.tags_too_many": "A note can have up to {max} tags.",
+  "note.qr": "QR code of this link",
+  "dock.qr": "QR"
 }
