@@ -5,7 +5,9 @@ import (
 	"net/http"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/navi-crwn/NoteHop/internal/db"
 )
@@ -132,4 +134,19 @@ func (a *App) usernameProblem(name string) string {
 		return "err.username_reserved"
 	}
 	return ""
+}
+
+// usernameSuggestion is a free-looking name close to a refused one, for the error message ("try ana_notes"), so
+// people are not left guessing which names are allowed. It only checks the name rules, not whether the name is taken.
+func (a *App) usernameSuggestion(name string) string {
+	base := strings.Trim(strings.ToLower(name), "_")
+	if len(base) > 24 {
+		base = base[:24]
+	}
+	for _, s := range []string{base + "_notes", "my_" + base, base + "_" + strconv.Itoa(time.Now().Year())} {
+		if userRe.MatchString(s) && a.usernameProblem(s) == "" {
+			return s
+		}
+	}
+	return "notes_" + strconv.Itoa(time.Now().Year())
 }

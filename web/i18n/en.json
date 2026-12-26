@@ -431,7 +431,7 @@
   "err.sso_ticket": "This sign-in link is no longer valid. Please try again.",
   "err.sso_recheck": "We couldn't confirm your HOP ID sign-in just now. Check that cookies are allowed for this site, then try again in a moment.",
   "err.too_large": "The note is too large.",
-  "err.username_reserved": "That username is reserved. Please choose another.",
+  "err.username_reserved": "“{name}” is kept for the site, like admin, help, support or names starting with notehop-. Try another, for example {example}.",
   "err.username_taken": "That username is taken.",
   "err.vault_check_failed": "Couldn't check the vault key.",
   "err.vault_password_account": "This account unlocks its vault with its password.",

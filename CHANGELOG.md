@@ -6,6 +6,7 @@ What changed in NoteHop, newest first, written for the people who use it.
 
 ### Changed
 
+- **Reserved usernames.** When a username is kept for the site (like admin, help or support), the message now says so and suggests one that works, for example "admin_notes". The settings reference no longer suggests a reserved name as the admin example.
 - **Sign-in button.** When the site owner has not set a name for the account server, the button now says "Continue with HOP ID", like the other HOP apps, instead of "Continue with SSO". The link to the older sign-in now says what it is: "Sign in with a NoteHop username (no HOP ID)".
 
 ## [1.6.0] - 2026-11-16 - A Feedback link

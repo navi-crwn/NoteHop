@@ -431,7 +431,7 @@
   "err.sso_ticket": "Este link de login não é mais válido. Tente de novo.",
   "err.sso_recheck": "Não conseguimos confirmar seu login do HOP ID agora. Veja se os cookies estão permitidos para este site e tente de novo daqui a pouco.",
   "err.too_large": "A nota é grande demais.",
-  "err.username_reserved": "Esse nome de usuário está reservado. Escolha outro.",
+  "err.username_reserved": "“{name}” é reservado para o site, como admin, help, support ou nomes que começam com notehop-. Tente outro, por exemplo {example}.",
   "err.username_taken": "Esse nome de usuário já está em uso.",
   "err.vault_check_failed": "Não foi possível verificar a chave do cofre.",
   "err.vault_password_account": "Esta conta destranca o cofre com a senha.",
