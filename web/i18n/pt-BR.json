@@ -1696,5 +1696,9 @@
   "dash.sort_opened": "Abertas recentemente",
   "dash.sort_title": "Título A–Z",
   "dash.g_private": "Privadas",
-  "dash.export_skipped_locked": "Notas trancadas que ficaram fora do arquivo: {n}. Desbloqueie o cofre para incluí-las."
+  "dash.export_skipped_locked": "Notas trancadas que ficaram fora do arquivo: {n}. Desbloqueie o cofre para incluí-las.",
+  "undo.btn": "Desfazer",
+  "undo.deleted": "Nota excluída.",
+  "undo.deleted_named": "“{title}” excluída.",
+  "undo.kept": "Mantida. Nada foi excluído."
 }

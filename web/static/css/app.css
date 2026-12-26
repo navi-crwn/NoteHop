@@ -548,6 +548,8 @@ details.spoiler[open] { padding-bottom: 4px; }
 .toast.ok { border-color: color-mix(in srgb, var(--green) 50%, transparent); }
 .toast.err { border-color: color-mix(in srgb, var(--red) 50%, transparent); }
 .toast.out { opacity: 0; transform: translateY(6px); }
+/* "Note deleted · Undo": the one toast with a button, so it takes clicks */
+.toast.undo { display: flex; align-items: center; justify-content: space-between; gap: 12px; pointer-events: auto; min-width: min(320px, calc(100vw - 32px)); }
 @keyframes up { from { opacity: 0; transform: translateY(8px); } }
 
 /* single sign-on button */

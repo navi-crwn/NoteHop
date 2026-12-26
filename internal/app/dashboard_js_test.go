@@ -68,3 +68,34 @@ func TestDashboardIsOneList(t *testing.T) {
 		}
 	}
 }
+
+// NH2-04: deleting a note from its page goes back to My notes (or the device list) with Undo, and the server delete
+// waits for the Undo window but still goes out if the page is left.
+func TestDeleteOffersUndo(t *testing.T) {
+	read := func(name string) string {
+		b, err := fs.ReadFile(web.Static, "static/js/"+name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	note, app, dash := read("note.js"), read("app.js"), read("dashboard.js")
+	if strings.Contains(note, "NH.recent.remove(token);\n        location.href = '/';") {
+		t.Error("note.js: deleting still lands on the home page")
+	}
+	if !strings.Contains(note, "NH.deleteLater({ token: token, headers: headers(), title: currentTitle() }, document.body.dataset.user ? '/dashboard' : '/new')") {
+		t.Error("note.js: delete does not hand over to My notes with Undo")
+	}
+	for what, want := range map[string]string{
+		"an Undo button":                           "NH.t('undo.btn')",
+		"leaving the page still deletes":           "keepalive: true",
+		"the note page's own leave is a hand-over": "!handingOff",
+	} {
+		if !strings.Contains(app, want) {
+			t.Errorf("app.js: %s (missing %q)", what, want)
+		}
+	}
+	if !strings.Contains(dash, "r.n.token !== waiting") || !strings.Contains(dash, "NH.deleteLater(") {
+		t.Error("dashboard.js: a deleted row is not hidden while Undo is offered")
+	}
+}

@@ -1696,5 +1696,9 @@
   "dash.sort_opened": "Zuletzt geöffnet",
   "dash.sort_title": "Titel A–Z",
   "dash.g_private": "Privat",
-  "dash.export_skipped_locked": "Gesperrte Notizen, die nicht in der Datei sind: {n}. Entsperre deinen Tresor, um sie mitzunehmen."
+  "dash.export_skipped_locked": "Gesperrte Notizen, die nicht in der Datei sind: {n}. Entsperre deinen Tresor, um sie mitzunehmen.",
+  "undo.btn": "Rückgängig",
+  "undo.deleted": "Notiz gelöscht.",
+  "undo.deleted_named": "„{title}“ gelöscht.",
+  "undo.kept": "Behalten. Es wurde nichts gelöscht."
 }

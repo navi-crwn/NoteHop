@@ -1696,5 +1696,9 @@
   "dash.sort_opened": "最近打开",
   "dash.sort_title": "标题 A–Z",
   "dash.g_private": "私密",
-  "dash.export_skipped_locked": "未包含在文件中的锁定笔记：{n} 条。解锁保险库即可包含它们。"
+  "dash.export_skipped_locked": "未包含在文件中的锁定笔记：{n} 条。解锁保险库即可包含它们。",
+  "undo.btn": "撤销",
+  "undo.deleted": "笔记已删除。",
+  "undo.deleted_named": "“{title}”已删除。",
+  "undo.kept": "已保留，没有删除任何内容。"
 }
