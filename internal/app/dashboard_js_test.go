@@ -118,3 +118,28 @@ func TestEditorLeavesSideBySideWhenNarrow(t *testing.T) {
 		t.Error("app.css: the starters row on phones has no fade to show it scrolls")
 	}
 }
+
+// The owner opens their own note the way readers see it, with an Edit button that reloads into the editor.
+func TestOwnerReadsFirst(t *testing.T) {
+	b, err := fs.ReadFile(web.Static, "static/js/note.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	js := string(b)
+	for what, want := range map[string]string{
+		"the owner starts in the readers' mode": "S.mode = m.mode;\n      $('#act-edit').classList.remove('hide');",
+		"a new note still opens in the editor":  "!isNew && !editNow",
+		"Edit reloads into the editor":          "sessionStorage.setItem('nh_edit', token);",
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("note.js: %s (missing %q)", what, want)
+		}
+	}
+	tpl, err := fs.ReadFile(web.Templates, "templates/note.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(tpl), `id="act-edit"`) || !strings.Contains(string(tpl), `data-for="act-edit"`) {
+		t.Error("note.html: no Edit button in the bar and the phone dock")
+	}
+}

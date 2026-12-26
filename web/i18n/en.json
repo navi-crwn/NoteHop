@@ -1700,5 +1700,6 @@
   "undo.btn": "Undo",
   "undo.deleted": "Note deleted.",
   "undo.deleted_named": "“{title}” deleted.",
-  "undo.kept": "Kept. Nothing was deleted."
+  "undo.kept": "Kept. Nothing was deleted.",
+  "note.edit": "Edit"
 }

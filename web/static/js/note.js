@@ -318,6 +318,18 @@
     S.mode = m.frozen ? 'read' : m.admin ? 'edit' : m.mode;
     if (m.locked && !m.admin) S.mode = 'read';
     if (!S.keys && S.mode !== 'read') S.mode = 'read';
+    // The owner first sees the note as its readers do, with an Edit button (a note just made, an empty one and a
+    // note everyone may edit still open in the editor). Edit reloads this page into the editor.
+    var editNow = false;
+    try { editNow = sessionStorage.getItem('nh_edit') === token; sessionStorage.removeItem('nh_edit'); } catch (x) {}
+    if (S.mode === 'edit' && m.admin && !isNew && !editNow && (S.body || '').trim() && /^(read|check|append)$/.test(m.mode)) {
+      S.mode = m.mode;
+      $('#act-edit').classList.remove('hide');
+      $('#act-edit').addEventListener('click', function () {
+        try { sessionStorage.setItem('nh_edit', token); } catch (x) {}
+        location.reload();
+      });
+    }
     $('#state').classList.add('hide');
     $('#note').classList.remove('hide');
 

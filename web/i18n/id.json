@@ -1700,5 +1700,6 @@
   "undo.btn": "Urungkan",
   "undo.deleted": "Catatan dihapus.",
   "undo.deleted_named": "“{title}” dihapus.",
-  "undo.kept": "Batal dihapus. Catatan tetap ada."
+  "undo.kept": "Batal dihapus. Catatan tetap ada.",
+  "note.edit": "Ubah"
 }

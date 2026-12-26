@@ -1700,5 +1700,6 @@
   "undo.btn": "元に戻す",
   "undo.deleted": "ノートを削除しました。",
   "undo.deleted_named": "「{title}」を削除しました。",
-  "undo.kept": "削除を取り消しました。ノートはそのままです。"
+  "undo.kept": "削除を取り消しました。ノートはそのままです。",
+  "note.edit": "編集"
 }
