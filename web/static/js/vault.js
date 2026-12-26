@@ -4,6 +4,15 @@
   'use strict';
   var $ = NH.$;
   var form = $('#vault-form');
+  // A password account's Unlock card (auth.js signs in with it): nothing to ask when the key is already here.
+  var pw = $('#auth-form[data-unlock]');
+  if (pw) {
+    var to = pw.dataset.next || '/dashboard';
+    if (!/^\/(?![\/\\])[^\x00-\x1f\x7f\\]*$/.test(to)) to = '/dashboard';
+    if (NHC.vault()) return location.replace(to);
+    pw.classList.remove('hide');
+    return;
+  }
   if (!form) return;
   var next = form.dataset.next || '/dashboard', isNew = !!form.dataset.new;
   if (!/^\/(?![\/\\])[^\x00-\x1f\x7f\\]*$/.test(next)) next = '/dashboard';

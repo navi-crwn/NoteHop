@@ -387,14 +387,13 @@ func (a *App) authFail(w http.ResponseWriter, r *http.Request, status int, key s
 // ---------- vault phrase for single sign-on accounts ----------
 
 // vaultPage unlocks (or, the first time, creates) the vault key of a single
-// sign-on account. Password accounts get theirs from the password at login.
+// sign-on account. A password account's key comes from its password, so for it
+// the page is an "Unlock" card that asks only for the password (NH2-02): the key
+// lives in the tab where it was typed, and a new tab used to land on the guest
+// sign-in page next to the person's own avatar.
 func (a *App) vaultPage(w http.ResponseWriter, r *http.Request) {
 	u := a.accountPage(w, r)
 	if u == nil {
-		return
-	}
-	if u.SSOID == "" {
-		http.Redirect(w, r, "/login?next="+url.QueryEscape(safeNext(r.URL.Query().Get("next"))), http.StatusSeeOther)
 		return
 	}
 	a.render(w, r, http.StatusOK, "vault", pageData{Title: a.locale(w, r).T("title.vault"), User: u, NoIndex: true})

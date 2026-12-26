@@ -118,7 +118,7 @@
         <button type="button" class="btn ghost chip-btn" id="adv-btn" aria-haspopup="dialog" aria-controls="adv" aria-expanded="false"><svg class="pick-ico"><use href="#i-sliders"/></svg><span class="pick-val">{{.L.T "new.more"}}</span><em class="count hide" id="adv-count"></em></button>
       </div>
       <div class="share-foot">
-        {{if .User}}<div class="alert warn hide claim" id="vault-note"><svg><use href="#i-key"/></svg><span>{{.L.T "new.vault_closed"}}</span><a class="btn sm" href="{{if .User.SSOID}}/vault{{else}}/login{{end}}?next=/new"><svg><use href="#i-unlock"/></svg>{{.L.T "nav.vault_unlock"}}</a></div>{{end}}
+        {{if .User}}<div class="alert warn hide claim" id="vault-note"><svg><use href="#i-key"/></svg><span>{{.L.T "new.vault_closed"}}</span><a class="btn sm" href="/vault?next=/new"><svg><use href="#i-unlock"/></svg>{{.L.T "nav.vault_unlock"}}</a></div>{{end}}
         <p class="hint warn-text" data-for="encrypt-off">{{.L.H "new.public_note"}}</p>
         <div class="alert err hide" id="compose-err" role="alert"></div>
         <!-- what the link will do, read before the click; the button is fixed to the bottom on phones -->

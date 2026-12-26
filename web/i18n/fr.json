@@ -1685,5 +1685,7 @@
   "web.resize": "Redimensionner l’aperçu",
   "err.files_busy": "Le serveur reçoit d’autres envois. Réessayez dans quelques secondes.",
   "err.recheck": "Cela exige une connexion que HOP ID a confirmée ces dernières minutes. Déconnectez-vous, reconnectez-vous avec HOP ID, puis réessayez.",
-  "err.vault_stale": "Votre clé du coffre est périmée (le coffre a été réinitialisé sur un autre appareil). Rechargez la page et saisissez la nouvelle clé."
+  "err.vault_stale": "Votre clé du coffre est périmée (le coffre a été réinitialisé sur un autre appareil). Rechargez la page et saisissez la nouvelle clé.",
+  "vault.unlock_pw_title": "Déverrouiller vos notes",
+  "vault.unlock_pw_lead": "Vous êtes connecté, mais vos notes sont verrouillées dans ce navigateur. Saisissez votre mot de passe NoteHop pour les ouvrir ici. Nous ne le voyons jamais."
 }
