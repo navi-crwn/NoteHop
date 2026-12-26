@@ -6,12 +6,13 @@
   var form = $('#auth-form');
   if (!form) return;
   var kind = form.dataset.kind, err = $('#auth-err'), btn = form.querySelector('button[type=submit]');
+  var label = btn.querySelector('span').textContent; // "Sign in", or "Unlock" on the vault page
 
   function fail(msg) {
     err.textContent = msg;
     err.classList.remove('hide');
     btn.disabled = false;
-    btn.querySelector('span').textContent = NH.t(kind === 'login' ? 'auth.sign_in' : 'auth.sign_up');
+    btn.querySelector('span').textContent = label;
   }
 
   form.addEventListener('submit', function (e) {

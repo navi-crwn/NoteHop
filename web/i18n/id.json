@@ -1685,5 +1685,7 @@
   "web.resize": "Ubah ukuran pratinjau",
   "err.files_busy": "Server sedang menerima unggahan lain. Coba lagi beberapa detik lagi.",
   "err.recheck": "Ini memerlukan masuk yang dikonfirmasi HOP ID dalam beberapa menit terakhir. Keluar, masuk lagi dengan HOP ID, lalu coba sekali lagi.",
-  "err.vault_stale": "Kunci brankasmu sudah usang (brankas direset di perangkat lain). Muat ulang halaman dan masukkan kunci baru."
+  "err.vault_stale": "Kunci brankasmu sudah usang (brankas direset di perangkat lain). Muat ulang halaman dan masukkan kunci baru.",
+  "vault.unlock_pw_title": "Buka catatanmu",
+  "vault.unlock_pw_lead": "Kamu sudah masuk, tapi catatanmu masih terkunci di browser ini. Masukkan kata sandi NoteHop untuk membukanya di sini. Kami tidak pernah melihat kata sandimu."
 }

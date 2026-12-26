@@ -26,8 +26,7 @@
   // Two views of the same account: the basic notes (the home of the dashboard, no vault needed) and the Vault
   // (encrypted notes, which need the vault key).
   var dashEl = $('#dash'), basicView = !dashEl || dashEl.dataset.view !== 'vault';
-  var sso = document.body.dataset.sso === '1';
-  var unlockHref = (sso ? '/vault' : '/login') + '?next=/dashboard';
+  var unlockHref = '/vault?next=/dashboard'; // the vault page asks a password account for its password (NH2-02)
   function now() { return Date.now() / 1000; }
   function reload() { setTimeout(function () { location.reload(); }, 800); }
   function lockAgain() { NH.store.del('nh_vault'); location.reload(); }

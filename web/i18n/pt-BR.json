@@ -1685,5 +1685,7 @@
   "web.resize": "Redimensionar a visualização",
   "err.files_busy": "O servidor está recebendo outros envios. Tente de novo em alguns segundos.",
   "err.recheck": "Isso exige uma entrada que o HOP ID confirmou nos últimos minutos. Saia, entre de novo com o HOP ID e tente mais uma vez.",
-  "err.vault_stale": "Sua chave do cofre está desatualizada (o cofre foi redefinido em outro dispositivo). Recarregue a página e digite a nova chave."
+  "err.vault_stale": "Sua chave do cofre está desatualizada (o cofre foi redefinido em outro dispositivo). Recarregue a página e digite a nova chave.",
+  "vault.unlock_pw_title": "Desbloqueie suas notas",
+  "vault.unlock_pw_lead": "Você está conectado, mas suas notas estão trancadas neste navegador. Digite sua senha do NoteHop para abri-las aqui. Nós nunca a vemos."
 }

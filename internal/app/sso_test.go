@@ -244,7 +244,9 @@ func TestVaultNeedsSSOAccount(t *testing.T) {
 	if code, _, _ := c.do("POST", "/api/vault", map[string]string{"check": key()}, nil); code != 400 {
 		t.Fatalf("password account: %d", code)
 	}
-	if code, _, _ := c.do("GET", "/vault", nil, nil); code != http.StatusSeeOther {
+	// NH2-02: a signed-in password account gets an Unlock card that asks only for its password, not the guest sign-in page.
+	code, _, body := c.do("GET", "/vault?next=%2Fdashboard", nil, nil)
+	if code != http.StatusOK || !strings.Contains(body, `data-unlock="1"`) || !strings.Contains(body, `value="pw_user" readonly`) || strings.Contains(body, `id="vault-form"`) || strings.Contains(body, "/auth/sso?next") {
 		t.Fatalf("vault page for password account: %d", code)
 	}
 }

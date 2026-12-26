@@ -333,13 +333,13 @@
   // the sign-in page for a local one) and comes back here.
   var mv = document.getElementById('menu-vault');
   if (mv && document.body.dataset.user) {
-    var vaultOpen = !!NH.store.get('nh_vault', null), sso = document.body.dataset.sso === '1';
+    var vaultOpen = !!NH.store.get('nh_vault', null);
     mv.querySelector('span').textContent = NH.t(vaultOpen ? 'nav.vault_lock' : 'nav.vault_unlock');
     mv.querySelector('use').setAttribute('href', vaultOpen ? '#i-lock' : '#i-unlock');
     mv.classList.remove('hide');
     mv.addEventListener('click', function () {
       if (vaultOpen) { NH.store.del('nh_vault'); location.reload(); return; }
-      location.href = (sso ? '/vault' : '/login') + '?next=' + encodeURIComponent(location.pathname);
+      location.href = '/vault?next=' + encodeURIComponent(location.pathname);
     });
   }
   document.addEventListener('click', function (e) {

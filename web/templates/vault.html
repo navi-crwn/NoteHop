@@ -1,6 +1,18 @@
 {{define "page"}}vault{{end}}
 {{define "content"}}
 <section class="wrap auth-wrap">
+  {{if not .User.SSOID}}<!-- a password account: the password is the key; auth.js signs in again and keeps the key in this tab -->
+  <form class="card auth hide" id="auth-form" data-kind="login" data-unlock="1" data-next="{{.Next}}">
+    <h1>{{.L.T "vault.unlock_pw_title"}}</h1>
+    <p class="muted">{{.L.T "vault.unlock_pw_lead"}}</p>
+    <div class="field"><label for="username">{{.L.T "auth.username"}}</label><input type="text" id="username" autocomplete="username" value="{{.User.Username}}" readonly></div>
+    <div class="field"><label for="password">{{.L.T "auth.password"}}</label><input type="password" id="password" autocomplete="current-password" required autofocus></div>
+    <div class="alert err hide" id="auth-err" role="alert"></div>
+    <button class="btn primary lg block" type="submit"><span>{{.L.T "vault.open_btn"}}</span></button>
+    <p class="small center"><a href="/recover">{{.L.T "rec.forgot"}}</a></p>
+    <p class="small muted center"><a href="{{.Next}}">{{.L.T "vault.skip"}}</a></p>
+  </form>
+  {{else}}
   <form class="card auth hide" id="vault-form" data-sub="{{.User.SSOID}}" data-next="{{.Next}}"{{if not .User.VaultCheck}} data-new="1"{{end}}>
     {{if .User.VaultCheck}}
     <h1>{{.L.T "vault.open_title"}}</h1>
@@ -16,9 +28,11 @@
     {{if .User.VaultCheck}}<p class="small center"><a href="/recover">{{.L.T "rec.forgot_phrase"}}</a> · <a href="/security#reset">{{.L.T "reset.link"}}</a></p>{{end}}
     <p class="small muted center"><a href="{{.Next}}">{{.L.T "vault.skip"}}</a></p>
   </form>
+  {{end}}
 </section>
 {{end}}
 {{define "scripts"}}
 <script src="/static/js/crypto.js?v={{.Asset}}"></script>
 <script src="/static/js/vault.js?v={{.Asset}}"></script>
+{{if not .User.SSOID}}<script src="/static/js/auth.js?v={{.Asset}}"></script>{{end}}
 {{end}}
