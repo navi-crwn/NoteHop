@@ -1738,5 +1738,7 @@
   "err.bulk_failed": "无法保存更改，请重试。",
   "err.folder_name": "文件夹名称最多 {max} 个字符，且只能一行。",
   "err.tag_name": "标签最多 {max} 个字符，只能一行且不含逗号。",
-  "err.tags_too_many": "每篇笔记最多可有 {max} 个标签。"
+  "err.tags_too_many": "每篇笔记最多可有 {max} 个标签。",
+  "note.qr": "此链接的二维码",
+  "dock.qr": "二维码"
 }

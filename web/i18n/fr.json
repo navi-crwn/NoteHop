@@ -1738,5 +1738,7 @@
   "err.bulk_failed": "La modification n’a pas pu être enregistrée. Réessayez.",
   "err.folder_name": "Un nom de dossier fait au plus {max} caractères, sur une seule ligne.",
   "err.tag_name": "Une étiquette fait au plus {max} caractères, sur une ligne et sans virgule.",
-  "err.tags_too_many": "Une note peut avoir au plus {max} étiquettes."
+  "err.tags_too_many": "Une note peut avoir au plus {max} étiquettes.",
+  "note.qr": "QR code de ce lien",
+  "dock.qr": "QR"
 }

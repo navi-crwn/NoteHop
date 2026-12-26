@@ -1738,5 +1738,7 @@
   "err.bulk_failed": "Perubahan tidak bisa disimpan. Coba lagi.",
   "err.folder_name": "Nama folder maksimal {max} karakter, dalam satu baris.",
   "err.tag_name": "Tag maksimal {max} karakter, dalam satu baris dan tanpa koma.",
-  "err.tags_too_many": "Satu catatan bisa punya paling banyak {max} tag."
+  "err.tags_too_many": "Satu catatan bisa punya paling banyak {max} tag.",
+  "note.qr": "Kode QR untuk tautan ini",
+  "dock.qr": "QR"
 }

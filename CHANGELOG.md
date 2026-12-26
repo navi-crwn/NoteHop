@@ -7,6 +7,7 @@ What changed in NoteHop, newest first, written for the people who use it.
 ### Added
 
 - **Folders and tags in My notes.** Tick the box in front of notes to pick them, then move them to a folder, add or remove tags, export them or delete them together (with Undo, like a single delete). Two new filters show one folder or one tag, and a note's folder and tags appear under its title; click one to filter by it. Folder and tag names are stored on the server as plain text, also for private notes, and the dialog says so.
+- **QR code on the note bar.** A QR button next to Copy (and in the bottom bar on phones) shows a QR code of the link you opened the note with, so someone next to you can open it on their phone. It holds the note's key when the note has one, never your owner key.
 
 ### Changed
 

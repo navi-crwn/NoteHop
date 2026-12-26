@@ -1738,5 +1738,7 @@
   "err.bulk_failed": "No se pudo guardar el cambio. Inténtalo de nuevo.",
   "err.folder_name": "El nombre de una carpeta puede tener hasta {max} caracteres, en una sola línea.",
   "err.tag_name": "Una etiqueta puede tener hasta {max} caracteres, en una línea y sin comas.",
-  "err.tags_too_many": "Una nota puede tener hasta {max} etiquetas."
+  "err.tags_too_many": "Una nota puede tener hasta {max} etiquetas.",
+  "note.qr": "Código QR de este enlace",
+  "dock.qr": "QR"
 }
