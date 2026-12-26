@@ -44,7 +44,7 @@ func TestDashboardShell(t *testing.T) {
 			t.Errorf("dashboard lacks %s", want)
 		}
 	}
-	// NH2-01: My notes is one list of every note, basic and encrypted. It carries the vault's state line and banners
+	// My notes is one list of every note, basic and encrypted. It carries the vault's state line and banners
 	// (dashboard.js shows them once the account has an encrypted note), a Private filter, and every other filter.
 	for _, want := range []string{`id="vault-state"`, `id="vault-locked"`, `id="vault-mismatch"`, `data-group="encrypted"`, `data-group="code"`, `data-group="snapshots"`, `data-group="device"`} {
 		if !strings.Contains(body, want) {
@@ -139,7 +139,7 @@ func TestSidebarPagesStayInTheFrame(t *testing.T) {
 	}
 	side, rest, _ := strings.Cut(body, "</aside>")
 	foot := side[strings.Index(side, `class="shell-side-foot"`):]
-	if !strings.Contains(foot, `class="part-of" href="https://hel.ink"`) || strings.Index(foot, "GitHub") > strings.Index(foot, `class="part-of"`) {
+	if !strings.Contains(foot, `class="part-of"`) || strings.Index(foot, "GitHub") > strings.Index(foot, `class="part-of"`) {
 		t.Error("the \"Part of\" line is not the last thing in the sidebar foot")
 	}
 	if strings.Contains(rest, `class="part-of"`) {

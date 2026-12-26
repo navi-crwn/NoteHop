@@ -110,7 +110,7 @@ func TestSlugRules(t *testing.T) {
 	}
 }
 
-// NH2-07: refusing a reserved username names the rule and offers a name that passes it.
+// Refusing a reserved username names the rule and offers a name that passes it.
 func TestReservedUsernameSuggestsAnother(t *testing.T) {
 	c := newClient(t, newTestApp(t))
 	code, m, _ := c.do("POST", "/api/register", map[string]any{"username": "admin", "auth": key()}, nil)

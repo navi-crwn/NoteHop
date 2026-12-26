@@ -374,6 +374,9 @@
       // Plain and Code copy just the text; a Document gets its title as a heading.
       NH.copy(noteType().y ? b : (t ? '# ' + t + '\n\n' : '') + b, NH.t('note.text_copied'));
     });
+    // A QR code of the link this page was opened with, as people with the link get it: the note's key when it has
+    // one, never the owner key (#a=), so scanning it gives the same rights as this link and no more.
+    $('#act-qr').addEventListener('click', function () { showQR(shareURL(token), NH.modeInfo[S.mode].label); });
     $('#act-share').addEventListener('click', openShare);
     $('#act-freeze').addEventListener('click', freeze);
     $('#act-delete').addEventListener('click', removeNote);
@@ -837,7 +840,7 @@
     NH.confirm(NH.t('note.confirm_delete'), { danger: true, subject: currentTitle() || '/' + token }).then(function (ok) {
       if (!ok) return;
       S.dirty = false;
-      // Back to the list the note came from, with Undo there (NH2-04): My notes when signed in, else the
+      // Back to the list the note came from, with Undo there: My notes when signed in, else the
       // "On this device" list of the new-note page. app.js sends the DELETE once Undo is no longer offered.
       NH.deleteLater({ token: token, headers: headers(), title: currentTitle() }, document.body.dataset.user ? '/dashboard' : '/new');
     });

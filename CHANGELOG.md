@@ -4,8 +4,15 @@ What changed in NoteHop, newest first, written for the people who use it.
 
 ## [Unreleased]
 
+### Added
+
+- **Folders and tags in My notes.** Tick the box in front of notes to pick them, then move them to a folder, add or remove tags, export them or delete them together (with Undo, like a single delete). Two new filters show one folder or one tag, and a note's folder and tags appear under its title; click one to filter by it. Folder and tag names are stored on the server as plain text, also for private notes, and the dialog says so.
+- **QR code on the note bar.** A QR button next to Copy (and in the bottom bar on phones) shows a QR code of the link you opened the note with, so someone next to you can open it on their phone. It holds the note's key when the note has one, never your owner key.
+- **Link my HOP ID.** If you have a NoteHop username and password on a NoteHop that belongs to HOP ID, the Security page can now link your HOP ID to that account. You sign in at HOP ID, the page shows which HOP ID came back and asks for your NoteHop password, and nothing changes before you confirm. Afterwards you sign in with HOP ID, your password opens your private notes as the vault key, and your notes, links and recovery codes stay. A HOP ID that already has its own NoteHop account is refused with the reason; accounts are never merged. Signing in with the old username afterwards says to use HOP ID.
+
 ### Changed
 
+- **"Part of HEL.ink".** The footer and the dashboard menu now say "Part of HEL.ink" instead of "Part of Hop Easy Link". The name and the Announcements link go to the HOP ID site this NoteHop is connected to; a NoteHop without one shows the name without a link and no Announcements item.
 - **Plainer words under the editor.** The settings buttons now say what they mean: "Who can read it: only people with the link" (instead of "Type: Encrypted"), "People with the link can: View only" (instead of "Readers"), "Can be opened" and "Deleted automatically". The storage line reads "Attachments: 0 of 20 MB used".
 - **Your own notes open for reading.** When you open a note you own, you now see it the way people with the link see it, with an Edit button in the bar (in the bottom bar on phones). A note you just made, an empty note, and a note everyone may edit still open straight in the editor.
 - **Writing on a phone.** When the screen gets narrow after the page has loaded (a phone turned upright, a smaller window), the editor switches from Side by side to Write, so the text box is no longer squeezed next to an empty preview. The row of note kinds above the editor now fades at the edge to show that it scrolls.
@@ -16,7 +23,7 @@ What changed in NoteHop, newest first, written for the people who use it.
 - **Unlocking with a NoteHop password.** If you signed in with a NoteHop username and your notes are locked in this browser, Unlock now opens a short card that asks only for your password and brings you back. Before, you landed on the same Sign in page a visitor sees, next to your own avatar.
 - **Reserved usernames.** When a username is kept for the site (like admin, help or support), the message now says so and suggests one that works, for example "admin_notes". The settings reference no longer suggests a reserved name as the admin example.
 - **Sign-in button.** When the site owner has not set a name for the account server, the button now says "Continue with HOP ID", like the other HOP apps, instead of "Continue with SSO". The link to the older sign-in now says what it is: "Sign in with a NoteHop username (no HOP ID)".
-- install.sh: choose "join an existing HOP hub" or "install the HOP hub with NoteHop" (and pick other apps); --hub standalone is not offered any more and says what to use instead. NoteHop adds itself at the hub with php artisan hop:app-add (no more tinker lines or hand-edited hub .env) and joins family.list; before an install that ran on its own joins, it says what changes for sign-in and copies the database (INST-06, INST-08, INST-09). update.sh keeps a standalone install running and offers to join a hub; uninstall.sh takes NoteHop off the hub (INST-13).
+- install.sh: choose "join an existing HOP hub" or "install the HOP hub with NoteHop" (and pick other apps); --hub standalone is not offered any more and says what to use instead. NoteHop adds itself at the hub with php artisan hop:app-add (no more tinker lines or hand-edited hub .env) and joins family.list; before an install that ran on its own joins, it says what changes for sign-in and copies the database. update.sh keeps a standalone install running and offers to join a hub; uninstall.sh takes NoteHop off the hub.
 
 ## [1.6.0] - 2026-11-16 - A Feedback link
 

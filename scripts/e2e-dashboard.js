@@ -1,6 +1,6 @@
 const { chromium } = require('playwright');
 const crypto = require('crypto');
-// The signed-in frame: the sidebar's pages stay inside it, "Part of Hop Easy Link" is the last line of the
+// The signed-in frame: the sidebar's pages stay inside it, "Part of HEL.ink" is the last line of the
 // sidebar (once, not again in the footer), the notice card sits above the dashboard home and stays closed for a
 // week once closed.
 // Start a server on an empty database, then:
@@ -36,7 +36,7 @@ async function setNotice(text) {
   const state = await ctx0.storageState();
   await ctx0.close();
 
-  // ---------- K-1: "Part of Hop Easy Link" is the last line of the sidebar ----------
+  // ---------- K-1: "Part of HEL.ink" is the last line of the sidebar ----------
   for (const [w, h, label, drawer] of [[1440, 900, 'desktop', false], [390, 844, 'phone, drawer open', true], [1440, 420, 'desktop, short window', false]]) {
     await guard('part of, ' + label, async () => {
       const c = await b.newContext({ viewport: { width: w, height: h }, storageState: state });

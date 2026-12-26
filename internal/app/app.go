@@ -313,9 +313,12 @@ func (a *App) routes() {
 	m.HandleFunc("GET /api/v1/me/notes", a.apiMyNotesForApp)             // signed, server to server (mynotes.go)
 	m.HandleFunc("POST /api/vault", a.apiVault)
 	m.HandleFunc("POST /api/me/recovery", a.apiSetRecovery)
+	m.HandleFunc("POST /api/me/link-hopid", a.apiLinkHopID) // "Link my HOP ID" (linkhopid.go)
+	m.HandleFunc("POST /api/me/link-hopid/cancel", a.apiLinkCancel)
 	m.HandleFunc("POST /api/me/secret", a.apiChangeSecret)
 	m.HandleFunc("GET /api/me/vault/reset", a.apiResetPreview) // reset vault (vaultreset.go)
 	m.HandleFunc("POST /api/me/vault/reset", a.apiResetVault)
+	m.HandleFunc("POST /api/me/notes/bulk", a.apiBulk)                 // folders, tags and bulk delete (labels.go)
 	m.HandleFunc("POST /api/me/notes/{token}/takeover", a.apiTakeover) // new editing keys for a basic note (takeover.go)
 	m.HandleFunc("POST /api/recover", a.apiRecover)
 	m.HandleFunc("POST /api/recover/finish", a.apiRecoverFinish)
@@ -334,9 +337,12 @@ type pageData struct {
 	GatePassed    bool
 	Encrypted     bool
 	Site          string
-	Feedback      string // the Feedback link for this screen; empty without a hub address
-	FeedbackHub   string // the hub address behind it, for the Privacy sentence
-	Preset        string // /secret or /embargo: the new-note form opens with this preset chosen
+	Feedback      string     // the Feedback link for this screen; empty without a hub address
+	FeedbackHub   string     // the hub address behind it, for the Privacy sentence
+	LinkOffer     bool       // security page: a password account that can link a HOP ID (linkhopid.go)
+	LinkPending   *linkClaim // the HOP ID it brought back from the hub, waiting for the password
+	HubHome       string     // the HOP ID hub's address (NOTEHOP_SSO_URL), for "Part of HEL.ink" and Announcements; empty without one
+	Preset        string     // /secret or /embargo: the new-note form opens with this preset chosen
 	Title         string
 	Desc          string
 	Path          string
@@ -431,6 +437,7 @@ func (a *App) render(w http.ResponseWriter, r *http.Request, status int, name st
 		d.Hub = strings.TrimRight(a.cfg.SSOURL, "/")
 	}
 	d.FeedbackHub = a.cfg.SSOURL
+	d.HubHome = strings.TrimRight(a.cfg.SSOURL, "/")
 	d.Feedback = feedbackURL(a.cfg.SSOURL, name, a.cfg.Version)
 	d.Origin = a.origin(r)
 	// Only an indexable page that rendered as itself may be listed; anything else says so twice (header and tag).

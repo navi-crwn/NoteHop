@@ -43,7 +43,7 @@ func TestDashboardScriptKeepsItsFallbacks(t *testing.T) {
 	}
 }
 
-// NH2-01 and NH2-05: My notes lists encrypted notes too, so an account whose notes are all encrypted is never told to
+// My notes lists encrypted notes too, so an account whose notes are all encrypted is never told to
 // "write the first one", and Export takes the encrypted notes the vault can open.
 func TestDashboardIsOneList(t *testing.T) {
 	b, err := fs.ReadFile(web.Static, "static/js/dashboard.js")
@@ -69,7 +69,7 @@ func TestDashboardIsOneList(t *testing.T) {
 	}
 }
 
-// NH2-04: deleting a note from its page goes back to My notes (or the device list) with Undo, and the server delete
+// Deleting a note from its page goes back to My notes (or the device list) with Undo, and the server delete
 // waits for the Undo window but still goes out if the page is left.
 func TestDeleteOffersUndo(t *testing.T) {
 	read := func(name string) string {
@@ -95,12 +95,12 @@ func TestDeleteOffersUndo(t *testing.T) {
 			t.Errorf("app.js: %s (missing %q)", what, want)
 		}
 	}
-	if !strings.Contains(dash, "r.n.token !== waiting") || !strings.Contains(dash, "NH.deleteLater(") {
+	if !strings.Contains(dash, "waiting.indexOf(r.n.token) === -1") || !strings.Contains(dash, "NH.deleteLater(") {
 		t.Error("dashboard.js: a deleted row is not hidden while Undo is offered")
 	}
 }
 
-// NH2-06: Side by side is not offered below 900 px, so a window that becomes narrow after loading drops to Write.
+// Side by side is not offered below 900 px, so a window that becomes narrow after loading drops to Write.
 func TestEditorLeavesSideBySideWhenNarrow(t *testing.T) {
 	b, err := fs.ReadFile(web.Static, "static/js/editor.js")
 	if err != nil {
@@ -141,5 +141,30 @@ func TestOwnerReadsFirst(t *testing.T) {
 	}
 	if !strings.Contains(string(tpl), `id="act-edit"`) || !strings.Contains(string(tpl), `data-for="act-edit"`) {
 		t.Error("note.html: no Edit button in the bar and the phone dock")
+	}
+}
+
+// The note bar (and the phone dock) has a QR code button for the link the page was opened with. The code carries the
+// note key when there is one, never the owner key, so scanning it gives what the link gives and nothing more.
+func TestNoteBarHasQR(t *testing.T) {
+	tpl, err := fs.ReadFile(web.Templates, "templates/note.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`id="act-qr"`, `data-for="act-qr"`, `aria-label="{{.L.T "note.qr"}}"`, `id="qr-dlg"`, `/static/vendor/qrcode.js`} {
+		if !strings.Contains(string(tpl), want) {
+			t.Errorf("note.html: missing %s", want)
+		}
+	}
+	b, err := fs.ReadFile(web.Static, "static/js/note.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	js := string(b)
+	if !strings.Contains(js, "$('#act-qr').addEventListener('click', function () { showQR(shareURL(token), NH.modeInfo[S.mode].label); });") {
+		t.Error("note.js: the QR button does not show the page's own link")
+	}
+	if !strings.Contains(js, "function shareURL(t) { return NH.noteURL(t, { k: K }); }") {
+		t.Error("note.js: shareURL must carry only the note key")
 	}
 }

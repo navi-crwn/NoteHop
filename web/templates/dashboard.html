@@ -17,7 +17,7 @@
     <div class="btn-row">{{if eq .DashView "vault"}}<a class="btn" href="/dashboard"><svg><use href="#i-grid"/></svg>{{.L.T "nav.mine"}}</a>{{end}}<a class="btn" href="/security"><svg><use href="#i-key"/></svg>{{.L.T "sec.title"}}</a><a class="btn primary" href="/new"><svg><use href="#i-plus"/></svg>{{.L.T "nav.new"}}</a></div>
   </div>
   <!-- the vault: open or locked in this browser, and the way to change that (dashboard.js fills these). My notes lists
-       encrypted notes too (NH2-01), so the line shows there as soon as the account has one. -->
+       encrypted notes too, so the line shows there as soon as the account has one. -->
   <div class="vault-state" id="vault-state" aria-live="polite" hidden></div>
   <div class="alert info hide" id="vault-locked">{{if .User.SSOID}}{{.L.H "dash.locked_sso"}} <a href="/security#reset">{{.L.T "reset.link"}}</a>{{else}}{{.L.H "dash.locked_password"}}{{end}}</div>
   <div class="alert warn hide claim" id="vault-mismatch"></div>
@@ -37,6 +37,9 @@
       <option value="opened">{{.L.T "dash.sort_opened"}}</option>
       <option value="title">{{.L.T "dash.sort_title"}}</option>
     </select></label>
+    <!-- folder and tag filters: shown once the account has a folder or a tag (dashboard.js) -->
+    <label class="sort" hidden><span class="sr">{{.L.T "labels.folder"}}</span><select id="folder-filter" aria-label="{{.L.T "labels.folder"}}"></select></label>
+    <label class="sort" hidden><span class="sr">{{.L.T "labels.tag"}}</span><select id="tag-filter" aria-label="{{.L.T "labels.tag"}}"></select></label>
     <button type="button" class="btn sm" id="graph-btn"><svg><use href="#i-share"/></svg>{{.L.T "dash.graph"}}</button>
     <button type="button" class="btn sm" id="export-btn" title="{{.L.T "dash.export_hint"}}"><svg><use href="#i-download"/></svg>{{.L.T "dash.export"}}</button>
     <label class="btn sm" id="import-btn" title="{{.L.T "dash.import_hint"}}"><svg><use href="#i-plus"/></svg>{{.L.T "dash.import"}}<input type="file" accept=".json,application/json" class="hide" id="import-file"></label>
@@ -53,7 +56,32 @@
     <button type="button" class="chip" data-group="device" aria-pressed="false">{{.L.T "dash.g_device"}}</button>
   </div>
   <ul class="note-list" id="mine"><li class="muted">{{.L.T "common.loading"}}</li></ul>
+  <!-- the actions on the notes picked with their tick boxes; it stays at the bottom of the window while notes are picked -->
+  <div class="bulk-bar" id="bulk-bar" role="region" aria-label="{{.L.T "bulk.label"}}" hidden>
+    <label class="pick-all"><input type="checkbox" id="bulk-all"><span>{{.L.T "bulk.all"}}</span></label>
+    <b id="bulk-count" aria-live="polite"></b>
+    <span class="btn-row">
+      <button type="button" class="btn sm" id="bulk-move"><svg><use href="#i-folder"/></svg>{{.L.T "bulk.move"}}</button>
+      <button type="button" class="btn sm" id="bulk-tag"><svg><use href="#i-tag"/></svg>{{.L.T "bulk.tags"}}</button>
+      <button type="button" class="btn sm" id="bulk-export"><svg><use href="#i-download"/></svg>{{.L.T "dash.export"}}</button>
+      <button type="button" class="btn sm danger" id="bulk-delete"><svg><use href="#i-trash"/></svg>{{.L.T "common.delete"}}</button>
+      <button type="button" class="btn sm ghost" id="bulk-clear">{{.L.T "bulk.clear"}}</button>
+    </span>
+  </div>
 </section>
+<dialog class="dlg" id="label-dlg" aria-labelledby="label-h">
+  <div class="dlg-head"><h2 id="label-h"></h2><button type="button" class="icon-btn" data-close aria-label="{{.L.T "common.close"}}"><svg><use href="#i-x"/></svg></button></div>
+  <form id="label-form" autocomplete="off">
+    <div class="field" id="label-move"><label for="label-folder">{{.L.T "labels.folder_name"}}</label><input type="text" id="label-folder" list="folder-list" maxlength="60" dir="auto"><span class="hint">{{.L.T "labels.folder_hint"}}</span><datalist id="folder-list"></datalist></div>
+    <div id="label-tags">
+      <div class="field"><label for="label-add">{{.L.T "labels.add_tags"}}</label><input type="text" id="label-add" list="tag-list" maxlength="400" dir="auto"><span class="hint">{{.L.T "labels.add_hint"}}</span><datalist id="tag-list"></datalist></div>
+      <fieldset class="label-have" id="label-have"><legend>{{.L.T "labels.have"}}</legend><div id="label-have-list"></div></fieldset>
+    </div>
+    <p class="hint" id="label-plain">{{.L.T "labels.plain"}}</p>
+    <div class="alert err hide" id="label-err" role="alert"></div>
+    <div class="btn-row end"><button class="btn primary" type="submit"><span>{{.L.T "common.save"}}</span></button></div>
+  </form>
+</dialog>
 <dialog class="dlg" id="takeover-dlg" aria-labelledby="takeover-dlg-h">
   <div class="dlg-head"><h2 id="takeover-dlg-h">{{.L.T "dash.takeover_pw_h"}}</h2><button type="button" class="icon-btn" data-close aria-label="{{.L.T "common.close"}}"><svg><use href="#i-x"/></svg></button></div>
   <form id="takeover-form" autocomplete="off">

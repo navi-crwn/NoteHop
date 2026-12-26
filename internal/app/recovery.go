@@ -112,7 +112,8 @@ func (a *App) securityPage(w http.ResponseWriter, r *http.Request) {
 	if u == nil {
 		return
 	}
-	a.render(w, r, http.StatusOK, "security", pageData{Title: a.locale(w, r).T("sec.title"), User: u, NoIndex: true})
+	a.render(w, r, http.StatusOK, "security", pageData{Title: a.locale(w, r).T("sec.title"), User: u, NoIndex: true,
+		LinkOffer: a.cfg.SSOEnabled() && u.SSOID == "", LinkPending: a.pendingLink(r, u)})
 }
 
 // apiSetRecovery stores a new set of recovery codes (the old ones stop

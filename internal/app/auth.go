@@ -96,7 +96,7 @@ func (a *App) apiRegister(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if key := a.usernameProblem(q.Username); key != "" {
-		// Name the rule and offer a name that passes it (NH2-07).
+		// Name the rule and offer a name that passes it.
 		apiErr(w, http.StatusBadRequest, key, "name", q.Username, "example", a.usernameSuggestion(q.Username))
 		return
 	}
@@ -131,6 +131,11 @@ func (a *App) apiLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !checkAuth(secret, u.AuthHash) {
+		// An account linked to HOP ID (or made by it) has no password here any more: say where to sign in.
+		if u.SSOID != "" && u.AuthHash == "" && a.cfg.SSOEnabled() {
+			apiErr(w, http.StatusUnauthorized, "err.login_use_hopid", "name", a.cfg.SSOName)
+			return
+		}
 		apiErr(w, http.StatusUnauthorized, "err.bad_login")
 		return
 	}

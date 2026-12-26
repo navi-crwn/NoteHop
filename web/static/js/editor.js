@@ -197,7 +197,7 @@
     }
     NH.$$('.seg [data-view]', root).forEach(function (b) { b.addEventListener('click', function () { setView(b.dataset.view); }); });
     setView(NH.store.get('nh_view', innerWidth >= 1100 ? 'split' : 'write'));
-    // NH2-06: the page can get narrow after it loaded (a phone turned upright, a window made smaller). Side by side
+    // The page can get narrow after it loaded (a phone turned upright, a window made smaller). Side by side
     // is not offered below 900 px, so it must not stay on either: switch to Write without changing the saved choice.
     window.addEventListener('resize', function () {
       if (root.dataset.view !== 'split' || innerWidth >= 900) return;

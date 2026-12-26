@@ -210,6 +210,10 @@ var migrations = []string{
 	// 18: which account each NOTEHOP_ADMINS name meant when the server first saw it in the list (0: no account had
 	// that name yet). Only that account is ever made admin, so registering a listed name later grants nothing.
 	`CREATE TABLE admin_seeds (username TEXT PRIMARY KEY, user_id INTEGER NOT NULL);`,
+	// 19: the owner's folder and tags for a note, for sorting My notes. Kept beside the note, not in it: they are
+	// plain text the server can read, also for an encrypted note (the page says so where they are typed).
+	`CREATE TABLE note_labels (note_id INTEGER PRIMARY KEY REFERENCES notes(id) ON DELETE CASCADE,
+		folder TEXT NOT NULL DEFAULT '', tags TEXT NOT NULL DEFAULT '[]');`,
 }
 
 // migrate applies pending migrations, each in its own transaction together
@@ -902,20 +906,22 @@ func (d *DB) Recover(userID int64, slot int, sso bool, hash, vaultWrap string) e
 // the dashboard can still name the note when the blob is empty or the
 // vault is closed; an encrypted note's title stays empty without the key.
 type OwnedNote struct {
-	Token     string `json:"token"`
-	Mode      string `json:"mode"`
-	Blob      string `json:"blob"`
-	Encrypted bool   `json:"encrypted"`
-	Password  bool   `json:"password"`
-	Title     string `json:"title"`
-	Content   string `json:"-"` // basic notes only, for the title; never sent
-	Frozen    bool   `json:"frozen"`
-	Views     int64  `json:"views"`
-	MaxViews  int64  `json:"max_views"`
-	Expires   int64  `json:"expires"`
-	Created   int64  `json:"created"`
-	Updated   int64  `json:"updated"`
-	LastOpen  int64  `json:"last_open"`
+	Token     string   `json:"token"`
+	Mode      string   `json:"mode"`
+	Blob      string   `json:"blob"`
+	Encrypted bool     `json:"encrypted"`
+	Password  bool     `json:"password"`
+	Title     string   `json:"title"`
+	Content   string   `json:"-"` // basic notes only, for the title; never sent
+	Frozen    bool     `json:"frozen"`
+	Views     int64    `json:"views"`
+	MaxViews  int64    `json:"max_views"`
+	Expires   int64    `json:"expires"`
+	Created   int64    `json:"created"`
+	Updated   int64    `json:"updated"`
+	LastOpen  int64    `json:"last_open"`
+	Folder    string   `json:"folder"`
+	Tags      []string `json:"tags"`
 }
 
 func (d *DB) NotesByOwner(userID int64) ([]OwnedNote, error) {
@@ -923,8 +929,9 @@ func (d *DB) NotesByOwner(userID int64) ([]OwnedNote, error) {
 	// basic note is shown through it without a key, so it must not be a link
 	// that could write. Only when every link can write is the first one used.
 	rows, err := d.Query(`SELECT l.token, l.mode, n.owner_blob, n.encrypted, n.password, CASE WHEN n.encrypted THEN '' ELSE n.content END,
-			n.frozen, n.views, n.max_views, n.expires, n.created, n.updated, n.last_open
+			n.frozen, n.views, n.max_views, n.expires, n.created, n.updated, n.last_open, COALESCE(nl.folder, ''), COALESCE(nl.tags, '[]')
 		FROM notes n JOIN links l ON l.token = (SELECT token FROM links WHERE note_id = n.id ORDER BY (mode <> 'read'), rowid LIMIT 1)
+		LEFT JOIN note_labels nl ON nl.note_id = n.id
 		WHERE n.owner_id = ? AND (n.expires = 0 OR n.expires > ?) ORDER BY n.updated DESC LIMIT 500`, userID, now())
 	if err != nil {
 		return nil, err
@@ -933,9 +940,11 @@ func (d *DB) NotesByOwner(userID int64) ([]OwnedNote, error) {
 	out := []OwnedNote{}
 	for rows.Next() {
 		var o OwnedNote
-		if err := rows.Scan(&o.Token, &o.Mode, &o.Blob, &o.Encrypted, &o.Password, &o.Content, &o.Frozen, &o.Views, &o.MaxViews, &o.Expires, &o.Created, &o.Updated, &o.LastOpen); err != nil {
+		var tags string
+		if err := rows.Scan(&o.Token, &o.Mode, &o.Blob, &o.Encrypted, &o.Password, &o.Content, &o.Frozen, &o.Views, &o.MaxViews, &o.Expires, &o.Created, &o.Updated, &o.LastOpen, &o.Folder, &tags); err != nil {
 			return nil, err
 		}
+		o.Tags = decodeTags(tags)
 		out = append(out, o)
 	}
 	return out, rows.Err()
