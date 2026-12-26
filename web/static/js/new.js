@@ -64,7 +64,7 @@
     if (icon) box.querySelector('.pick-ico use').setAttribute('href', '#i-' + icon);
   }
   function drawChips() {
-    chip('#opt-kind', 'chip.kind', NH.t(on('encrypt') ? 'kind.enc' : 'kind.basic'), false, on('encrypt') ? 'lock' : 'doc');
+    chip('#opt-kind', 'chip.kind', NH.t(on('encrypt') ? 'chip.kind_enc' : 'chip.kind_basic'), false, on('encrypt') ? 'lock' : 'doc');
     chip('#opt-password', 'chip.password', NH.t(!on('password') ? 'chip.none' : on('decoy') ? 'chip.pw_decoy' : 'chip.pw_set'), on('password'));
     chip('#opt-until', 'chip.delete', on('expires') ? $('#expires').selectedOptions[0].textContent : NH.t('chip.never'), on('expires'));
     chip('#opt-opens', 'chip.opens', views() ? NH.t('new.views', { n: views() }) : NH.t('chip.unlimited'), views() > 0);

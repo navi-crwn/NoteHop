@@ -6,6 +6,7 @@ What changed in NoteHop, newest first, written for the people who use it.
 
 ### Changed
 
+- **Plainer words under the editor.** The settings buttons now say what they mean: "Who can read it: only people with the link" (instead of "Type: Encrypted"), "People with the link can: View only" (instead of "Readers"), "Can be opened" and "Deleted automatically". The storage line reads "Attachments: 0 of 20 MB used".
 - **Your own notes open for reading.** When you open a note you own, you now see it the way people with the link see it, with an Edit button in the bar (in the bottom bar on phones). A note you just made, an empty note, and a note everyone may edit still open straight in the editor.
 - **Writing on a phone.** When the screen gets narrow after the page has loaded (a phone turned upright, a smaller window), the editor switches from Side by side to Write, so the text box is no longer squeezed next to an empty preview. The row of note kinds above the editor now fades at the edge to show that it scrolls.
 - **Undo after deleting.** Deleting a note from its page now takes you back to My notes (or to the list of notes on this device when you are not signed in) with a "Note deleted · Undo" message, instead of the home page. Deleting from My notes offers the same Undo. The note is removed for good after eight seconds, or straight away if you leave the page.
