@@ -4,6 +4,10 @@ What changed in NoteHop, newest first, written for the people who use it.
 
 ## [Unreleased]
 
+### Changed
+
+- **Sign-in button.** When the site owner has not set a name for the account server, the button now says "Continue with HOP ID", like the other HOP apps, instead of "Continue with SSO". The link to the older sign-in now says what it is: "Sign in with a NoteHop username (no HOP ID)".
+
 ## [1.6.0] - 2026-11-16 - A Feedback link
 
 You can now send feedback or report a problem from NoteHop, without writing an e-mail.

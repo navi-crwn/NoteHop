@@ -115,6 +115,11 @@ type App struct {
 	hubUp         func() bool // is the account server reachable (cached); replaced in tests
 }
 
+// DefaultSSOName is the account server's name on the sign-in button when NOTEHOP_SSO_NAME is not set. NoteHop signs
+// people in through a HOP ID hub, and the other HOP apps say "Continue with HOP ID" too; the bare word "SSO" meant
+// nothing to people.
+const DefaultSSOName = "HOP ID"
+
 func New(cfg Config, d *db.DB) (*App, error) {
 	if cfg.FilesTotalMB <= 0 || cfg.FilesTotalMB > 10240 {
 		cfg.FilesTotalMB = 10240
@@ -133,6 +138,9 @@ func New(cfg Config, d *db.DB) (*App, error) {
 	}
 	if cfg.Site == "" {
 		cfg.Site = "NoteHop"
+	}
+	if strings.TrimSpace(cfg.SSOName) == "" {
+		cfg.SSOName = DefaultSSOName
 	}
 	if len(cfg.HopClients) == 0 {
 		cfg.HopClients = []string{"imperium", "helink"} // the control center and the account server

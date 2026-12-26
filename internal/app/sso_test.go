@@ -388,3 +388,24 @@ func TestSSOSignOutReturnsToApp(t *testing.T) {
 		t.Fatalf("still signed in: %d", code)
 	}
 }
+
+// NH2-03: with NOTEHOP_SSO_NAME unset the button names the HOP ID hub, never the bare word "SSO".
+func TestSSOButtonDefaultsToHOPID(t *testing.T) {
+	d, err := db.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := New(Config{Registration: true, BaseURL: "https://note.test", SSOURL: "https://accounts.test", SSOSecret: testSecret, SSOClient: "notehop"}, d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(a.Handler())
+	t.Cleanup(func() { srv.Close(); d.Close() })
+	c := noRedirect(t, srv)
+	for _, p := range []string{"/login", "/register"} {
+		code, _, body := c.do("GET", p, nil, nil)
+		if code != 200 || !strings.Contains(body, "Continue with HOP ID") || strings.Contains(body, "Continue with SSO") {
+			t.Errorf("%s: %d, button does not say HOP ID", p, code)
+		}
+	}
+}
