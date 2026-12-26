@@ -71,7 +71,7 @@ func hopFamily(current string) []familyApp {
 	return out
 }
 
-// hubMark is the HOP ID mark from the family manifest (the "Part of Hop Easy Link" row).
+// hubMark is the HOP ID mark from the family manifest (the "Part of HEL.ink" row).
 func hubMark() string {
 	for _, a := range hopManifestOnce().Apps {
 		if a.Slug == "hub" {
@@ -82,9 +82,9 @@ func hubMark() string {
 }
 
 // partOf fills the name into the translated "Part of {name}" sentence; the name
-// stays "Hop Easy Link" in every language.
+// stays "HEL.ink" in every language.
 func partOf(s string) template.HTML {
-	return template.HTML(strings.Replace(template.HTMLEscapeString(s), "{name}", "<b>Hop Easy Link</b>", 1))
+	return template.HTML(strings.Replace(template.HTMLEscapeString(s), "{name}", "<b>HEL.ink</b>", 1))
 }
 
 // hostOf is the host of an app address, shown under its name in the family section.

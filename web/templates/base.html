@@ -75,9 +75,9 @@
         <li><a href="/privacy">{{.L.T "privacy.title"}}</a></li>
         <li><a href="/changelog">{{.L.T "changelog.title"}}</a></li>
         <li><a href="https://github.com/navi-crwn/NoteHop" rel="noopener">GitHub</a></li>
-        <li><a href="https://hel.ink/announcements" rel="noopener">{{.L.T "announce.title"}}</a></li>
+        {{if .HubHome}}<li><a href="{{.HubHome}}/announcements" rel="noopener">{{.L.T "announce.title"}}</a></li>{{end}}
       </ul>
-      <a class="part-of" href="https://hel.ink" rel="noopener">{{with hubMark}}<img src="{{.}}" alt="" width="20" height="20">{{end}}<span>{{partOf (.L.T "footer.part_of")}}</span></a>
+      {{template "partof" .}}
     </div>
   </aside>
   <div class="shell-body">
@@ -168,7 +168,7 @@
 {{if .MiniFoot}}
 <footer class="footer-mini">
   <div class="wrap">
-    <a class="part-of" href="https://hel.ink" rel="noopener">{{with hubMark}}<img src="{{.}}" alt="" width="20" height="20">{{end}}<span>{{partOf (.L.T "footer.part_of")}}</span></a>
+    {{template "partof" .}}
     <p>© 2026 navi-crwn · MIT License</p>
     <nav aria-label="{{.Site}}">
       <a href="/about">{{.L.T "footer.about"}}</a><a href="/faq">{{.L.T "nav.faq"}}</a>{{with .Feedback}}<a href="{{.}}" target="_blank" rel="noopener">{{$.L.T "nav.feedback"}}</a>{{end}}<a href="/privacy">{{.L.T "privacy.title"}}</a><a href="/terms">{{.L.T "terms.title"}}</a><a href="/status">{{.L.T "status.title"}}</a><a href="https://github.com/navi-crwn/NoteHop" rel="noopener">GitHub</a>
@@ -177,7 +177,7 @@
 </footer>
 {{else}}
 <footer class="footer-columns">
-  <div class="wrap"><a class="part-of" href="https://hel.ink" rel="noopener">{{with hubMark}}<img src="{{.}}" alt="" width="20" height="20">{{end}}<span>{{partOf (.L.T "footer.part_of")}}</span></a></div>
+  <div class="wrap">{{template "partof" .}}</div>
   <div class="wrap footer-grid">
     <div class="foot-col foot-brand">
       <b><img src="/static/img/logo.svg" alt="" width="20" height="20"><span class="hop-name hop-name-notehop">{{.Site}}</span></b>
@@ -242,3 +242,5 @@
 {{if .Back}}<div class="wrap back-row"><a class="back" href="{{if .User}}/dashboard{{else}}/{{end}}"><span aria-hidden="true">&larr;</span> {{printf (.L.T "nav.back") .Site}}</a></div>{{end}}
 {{template "content" .}}
 {{end}}
+{{/* "Part of HEL.ink": links to the HOP ID hub this NoteHop is connected to; plain text without one. */}}
+{{define "partof"}}{{if .HubHome}}<a class="part-of" href="{{.HubHome}}" rel="noopener">{{with hubMark}}<img src="{{.}}" alt="" width="20" height="20">{{end}}<span>{{partOf (.L.T "footer.part_of")}}</span></a>{{else}}<span class="part-of">{{with hubMark}}<img src="{{.}}" alt="" width="20" height="20">{{end}}<span>{{partOf (.L.T "footer.part_of")}}</span></span>{{end}}{{end}}

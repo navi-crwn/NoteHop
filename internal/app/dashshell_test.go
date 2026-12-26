@@ -139,7 +139,7 @@ func TestSidebarPagesStayInTheFrame(t *testing.T) {
 	}
 	side, rest, _ := strings.Cut(body, "</aside>")
 	foot := side[strings.Index(side, `class="shell-side-foot"`):]
-	if !strings.Contains(foot, `class="part-of" href="https://hel.ink"`) || strings.Index(foot, "GitHub") > strings.Index(foot, `class="part-of"`) {
+	if !strings.Contains(foot, `class="part-of"`) || strings.Index(foot, "GitHub") > strings.Index(foot, `class="part-of"`) {
 		t.Error("the \"Part of\" line is not the last thing in the sidebar foot")
 	}
 	if strings.Contains(rest, `class="part-of"`) {

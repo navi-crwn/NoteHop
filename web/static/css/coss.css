@@ -80,4 +80,4 @@
 :root[data-ui="clean"][data-theme="dark"] .btn:not(.primary):not(.danger) { box-shadow: none; }
 :root[data-ui="clean"] .btn:not(.primary):not(.danger):hover { background-color: var(--coss-hover); }
 
-/* Footer strip: logo + "Hop Easy Link". */
+/* Footer strip: logo + "HEL.ink". */
