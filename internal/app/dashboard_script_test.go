@@ -95,7 +95,7 @@ func TestDeleteOffersUndo(t *testing.T) {
 			t.Errorf("app.js: %s (missing %q)", what, want)
 		}
 	}
-	if !strings.Contains(dash, "r.n.token !== waiting") || !strings.Contains(dash, "NH.deleteLater(") {
+	if !strings.Contains(dash, "waiting.indexOf(r.n.token) === -1") || !strings.Contains(dash, "NH.deleteLater(") {
 		t.Error("dashboard.js: a deleted row is not hidden while Undo is offered")
 	}
 }

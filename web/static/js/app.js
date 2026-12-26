@@ -118,34 +118,43 @@
     clearTimeout(pendingTimer);
     var hd = Object.assign({}, p.h || {});
     if (document.body.dataset.epoch) hd['X-Vault-Epoch'] = document.body.dataset.epoch;
-    var done = function () { NH.recent.remove(p.token); NH.emit && NH.emit('note-deleted', p.token); };
+    var toks = p.tokens || [p.token];
+    var done = function () { toks.forEach(function (t) { NH.recent.remove(t); if (NH.emit) NH.emit('note-deleted', t); }); };
+    // Several notes from My notes go in one request, which deletes only the signed-in account's own notes.
+    var path = p.tokens ? '/api/me/notes/bulk' : '/api/n/' + encodeURIComponent(p.token);
+    var method = p.tokens ? 'POST' : 'DELETE', body = p.tokens ? { action: 'delete', tokens: p.tokens } : undefined;
     if (keepalive) {
-      try { fetch('/api/n/' + encodeURIComponent(p.token), { method: 'DELETE', headers: hd, credentials: 'same-origin', keepalive: true }); } catch (e) {}
+      if (body) hd['Content-Type'] = 'application/json';
+      try { fetch(path, { method: method, headers: hd, body: body ? JSON.stringify(body) : undefined, credentials: 'same-origin', keepalive: true }); } catch (e) {}
       return done();
     }
-    NH.api('DELETE', '/api/n/' + encodeURIComponent(p.token), undefined, p.h || {}).then(done, function (x) {
+    NH.api(method, path, body, p.h || {}).then(done, function (x) {
       if (x.status === 404) return done(); // already gone
       NH.toast(x.message, 'err');
-      NH.emit && NH.emit('note-delete-failed', p.token);
+      if (NH.emit) toks.forEach(function (t) { NH.emit('note-delete-failed', t); });
     });
   }
   // item: {token, headers, title}; then: a page to go to, which shows the Undo toast instead of this one.
+  // item.tokens instead of item.token: several notes of the signed-in account, deleted together (My notes).
   NH.deleteLater = function (item, then) {
     // A second delete while one waits: the first one goes out now.
     var prev = readPending();
-    if (prev && prev.token !== item.token) sendDelete(prev);
-    writePending({ token: item.token, h: item.headers || {}, t: item.title || '', at: Date.now() + UNDO_MS });
+    if (prev && (item.tokens || prev.token !== item.token)) sendDelete(prev);
+    writePending(item.tokens ? { tokens: item.tokens, h: {}, t: '', at: Date.now() + UNDO_MS }
+      : { token: item.token, h: item.headers || {}, t: item.title || '', at: Date.now() + UNDO_MS });
     if (then) { handingOff = true; location.href = then; return; }
     showPending();
   };
-  NH.pendingDelete = function () { var p = readPending(); return p ? p.token : ''; };
+  NH.pendingDelete = function () { var p = readPending(); return p ? p.token || '' : ''; };
+  // Every note waiting for its Undo time, one or many.
+  NH.pendingDeletes = function () { var p = readPending(); return p ? p.tokens || [p.token] : []; };
   function showPending() {
     var p = readPending(), box = document.getElementById('toasts');
     if (!p) return;
     var left = p.at - Date.now();
     if (left <= 0 || !box) return sendDelete(p);
     var undo = NH.h('button.btn.sm', { type: 'button' }, NH.t('undo.btn'));
-    var t = NH.h('div.toast.undo', { role: 'status' }, NH.h('span', p.t ? NH.t('undo.deleted_named', { title: p.t }) : NH.t('undo.deleted')), undo);
+    var t = NH.h('div.toast.undo', { role: 'status' }, NH.h('span', p.tokens ? NH.t('undo.deleted_many', { n: p.tokens.length }) : p.t ? NH.t('undo.deleted_named', { title: p.t }) : NH.t('undo.deleted')), undo);
     box.appendChild(t);
     function close() { t.classList.add('out'); setTimeout(function () { t.remove(); }, 400); }
     undo.addEventListener('click', function () {
@@ -153,10 +162,10 @@
       writePending(null);
       close();
       NH.toast(NH.t('undo.kept'), 'ok');
-      NH.emit && NH.emit('note-restored', p.token);
+      if (NH.emit) (p.tokens || [p.token]).forEach(function (t) { NH.emit('note-restored', t); });
     });
     clearTimeout(pendingTimer);
-    pendingTimer = setTimeout(function () { close(); var q = readPending(); if (q && q.token === p.token) sendDelete(q); }, left);
+    pendingTimer = setTimeout(function () { close(); var q = readPending(); if (q && q.at === p.at) sendDelete(q); }, left);
   }
   window.addEventListener('pagehide', function () { var p = readPending(); if (p && !handingOff) sendDelete(p, true); });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showPending); else setTimeout(showPending, 0);
