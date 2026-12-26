@@ -431,7 +431,7 @@
   "err.sso_ticket": "Link masuk ini sudah tidak berlaku. Silakan coba lagi.",
   "err.sso_recheck": "Kami belum bisa memastikan masuk HOP ID kamu. Pastikan cookie diizinkan untuk situs ini, lalu coba lagi sebentar lagi.",
   "err.too_large": "Catatan terlalu besar.",
-  "err.username_reserved": "Username itu dicadangkan. Silakan pilih yang lain.",
+  "err.username_reserved": "“{name}” dipakai oleh situs, seperti admin, help, support, atau nama yang diawali notehop-. Coba nama lain, misalnya {example}.",
   "err.username_taken": "Username itu sudah dipakai.",
   "err.vault_check_failed": "Gagal memeriksa kunci brankas.",
   "err.vault_password_account": "Akun ini membuka brankas dengan password.",

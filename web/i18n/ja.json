@@ -431,7 +431,7 @@
   "err.sso_ticket": "このサインインリンクは無効になりました。もう一度お試しください。",
   "err.sso_recheck": "HOP ID のサインインを確認できませんでした。このサイトで Cookie が許可されているか確認し、しばらくしてからもう一度お試しください。",
   "err.too_large": "ノートが大きすぎます。",
-  "err.username_reserved": "そのユーザー名は予約されています。別の名前を選んでください。",
+  "err.username_reserved": "「{name}」はサイト用に予約されています（admin、help、support、notehop- で始まる名前など）。別の名前を試してください。例：{example}",
   "err.username_taken": "そのユーザー名は使用されています。",
   "err.vault_check_failed": "保管庫キーを確認できませんでした。",
   "err.vault_password_account": "このアカウントはパスワードで保管庫を解錠します。",

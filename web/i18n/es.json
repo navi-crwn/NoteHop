@@ -431,7 +431,7 @@
   "err.sso_ticket": "Este enlace de inicio de sesión ya no es válido. Inténtalo de nuevo.",
   "err.sso_recheck": "No pudimos confirmar tu inicio de sesión con HOP ID. Comprueba que las cookies estén permitidas para este sitio e inténtalo de nuevo en un momento.",
   "err.too_large": "La nota es demasiado grande.",
-  "err.username_reserved": "Ese nombre de usuario está reservado. Elige otro.",
+  "err.username_reserved": "«{name}» está reservado para el sitio, como admin, help, support o los nombres que empiezan por notehop-. Prueba otro, por ejemplo {example}.",
   "err.username_taken": "Ese nombre de usuario ya está en uso.",
   "err.vault_check_failed": "No se pudo comprobar la clave de bóveda.",
   "err.vault_password_account": "Esta cuenta desbloquea su bóveda con su contraseña.",

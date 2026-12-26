@@ -431,7 +431,7 @@
   "err.sso_ticket": "此登录链接已失效，请重试。",
   "err.sso_recheck": "刚才未能确认你的 HOP ID 登录。请检查是否允许本站使用 Cookie，然后稍后再试。",
   "err.too_large": "笔记过大。",
-  "err.username_reserved": "该用户名为保留名称，请换一个。",
+  "err.username_reserved": "“{name}”是网站保留的名称，例如 admin、help、support 或以 notehop- 开头的名称。请换一个，例如 {example}。",
   "err.username_taken": "该用户名已被占用。",
   "err.vault_check_failed": "保险库密钥验证失败。",
   "err.vault_password_account": "此账户使用密码解锁保险库。",

@@ -2,6 +2,7 @@ package app
 
 import (
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/navi-crwn/NoteHop/internal/db"
@@ -106,5 +107,23 @@ func TestSlugRules(t *testing.T) {
 	d.QueryRow(`SELECT COUNT(*) FROM slug_holds`).Scan(&k)
 	if k != 0 {
 		t.Fatalf("holds left: %d", k)
+	}
+}
+
+// NH2-07: refusing a reserved username names the rule and offers a name that passes it.
+func TestReservedUsernameSuggestsAnother(t *testing.T) {
+	c := newClient(t, newTestApp(t))
+	code, m, _ := c.do("POST", "/api/register", map[string]any{"username": "admin", "auth": key()}, nil)
+	if code != 400 || m["code"] != "err.username_reserved" {
+		t.Fatalf("admin: %d %v", code, m)
+	}
+	vars, _ := m["vars"].(map[string]any)
+	ex, _ := vars["example"].(string)
+	msg, _ := m["error"].(string)
+	if vars["name"] != "admin" || ex == "" || !strings.Contains(msg, ex) || !strings.Contains(msg, "admin") {
+		t.Fatalf("message does not say which name or what to try: %v", m)
+	}
+	if code, m, _ := c.do("POST", "/api/register", map[string]any{"username": ex, "auth": key()}, nil); code != 201 {
+		t.Fatalf("the suggested name %q is refused too: %d %v", ex, code, m)
 	}
 }
