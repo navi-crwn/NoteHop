@@ -29,6 +29,40 @@
   }
   NH.api('GET', '/api/me').then(function (m) { me = m; drawState(); }, function (x) { NH.toast(x.message, 'err'); });
 
+  // ---------- link a HOP ID (password accounts; linkhopid.go) ----------
+  // The password opens the vault key as today; the same password, as the vault phrase of the HOP ID account, seals
+  // that key again. The server gets the password proof, the phrase's check value and the sealed key, never a key.
+  var linkForm = $('#link-form');
+  if (linkForm) linkForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var btn = linkForm.querySelector('button[type=submit]'), label = btn.querySelector('span').textContent, err = $('#link-err');
+    var pw = $('#link-pw').value;
+    err.classList.add('hide');
+    btn.disabled = true;
+    btn.querySelector('span').textContent = NH.t('js.deriving');
+    var fail = function (x) { btn.disabled = false; btn.querySelector('span').textContent = label; err.textContent = x.message; err.classList.remove('hide'); };
+    NH.api('GET', '/api/me').then(function (m) {
+      return NHC.account(user, pw).then(function (k) {
+        return NHC.vaultKey(k.vault, m.vault_wrap).then(function (v) { return { auth: k.auth, vault: v }; },
+          function () { throw new Error(NH.t('err.password_wrong')); });
+      });
+    }).then(function (cur) {
+      return NHC.vaultPhrase(pw, linkForm.dataset.sub).then(function (p) {
+        return NHC.sealVault(p.vault, cur.vault).then(function (wrap) {
+          return NH.api('POST', '/api/me/link-hopid', { auth: cur.auth, check: p.check, vault_wrap: wrap });
+        });
+      }).then(function () {
+        NHC.remember(user, cur.vault);
+        NH.toast(NH.t('link.done'), 'ok');
+        setTimeout(function () { location.href = '/dashboard'; }, 900);
+      });
+    }).catch(fail);
+  });
+  var linkCancel = $('#link-cancel');
+  if (linkCancel) linkCancel.addEventListener('click', function () {
+    NH.api('POST', '/api/me/link-hopid/cancel').then(function () { location.replace('/security'); }, function (x) { NH.toast(x.message, 'err'); });
+  });
+
   // ---------- making codes ----------
   var dlg = $('#confirm-dlg'), cerr = $('#confirm-err');
   $('#rec-make').addEventListener('click', function () {

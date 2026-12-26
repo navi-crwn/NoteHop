@@ -41,6 +41,30 @@
     </form>
   </section>
 
+  {{if .LinkOffer}}<!-- a password account on a NoteHop with a HOP ID hub: link it on purpose, never on its own (linkhopid.go) -->
+  <section class="card sec-card" id="link" aria-labelledby="link-h">
+    <h2 id="link-h">{{.L.T "link.title" "name" .SSOName}}</h2>
+    {{with .LinkPending}}{{if .Taken}}
+    <div class="alert warn" role="alert">{{$.L.T "link.taken" "email" .Email "user" .Taken "name" $.SSOName}}</div>
+    <div class="btn-row"><button type="button" class="btn" id="link-cancel">{{$.L.T "link.cancel"}}</button></div>
+    {{else}}
+    <p>{{$.L.T "link.confirm_p" "email" .Email "user" $.User.Username "name" $.SSOName}}</p>
+    <ul class="sec-facts">
+      <li><b>{{$.L.T "link.f1_h" "name" $.SSOName}}</b>{{$.L.T "link.f1_p" "name" $.SSOName}}</li>
+      <li><b>{{$.L.T "link.f2_h"}}</b>{{$.L.T "link.f2_p"}}</li>
+      <li><b>{{$.L.T "link.f3_h"}}</b>{{$.L.T "link.f3_p"}}</li>
+    </ul>
+    <form id="link-form" class="sec-form" data-sub="{{.Sub}}">
+      <div class="field"><label for="link-pw">{{$.L.T "sec.cur_password"}}</label><input type="password" id="link-pw" autocomplete="current-password" required></div>
+      <div class="alert err hide" id="link-err" role="alert"></div>
+      <div class="btn-row"><button class="btn primary" type="submit"><span>{{$.L.T "link.go"}}</span></button><button type="button" class="btn ghost" id="link-cancel">{{$.L.T "link.cancel"}}</button></div>
+    </form>
+    {{end}}{{else}}
+    <p class="muted">{{.L.T "link.lead" "name" .SSOName}}</p>
+    <a class="btn primary" href="/auth/sso?link=1"><svg><use href="#i-link"/></svg>{{.L.T "link.start" "name" .SSOName}}</a>
+    {{end}}
+  </section>{{end}}
+
   {{if .User.SSOID}}<!-- danger zone: start again with a new vault key, giving up what the old one sealed (security.js, vaultreset.go) -->
   <section class="card sec-card sec-danger" id="reset" aria-labelledby="reset-h">
     <h2 id="reset-h">{{.L.T "reset.title"}}</h2>

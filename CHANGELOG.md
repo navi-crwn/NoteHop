@@ -8,6 +8,7 @@ What changed in NoteHop, newest first, written for the people who use it.
 
 - **Folders and tags in My notes.** Tick the box in front of notes to pick them, then move them to a folder, add or remove tags, export them or delete them together (with Undo, like a single delete). Two new filters show one folder or one tag, and a note's folder and tags appear under its title; click one to filter by it. Folder and tag names are stored on the server as plain text, also for private notes, and the dialog says so.
 - **QR code on the note bar.** A QR button next to Copy (and in the bottom bar on phones) shows a QR code of the link you opened the note with, so someone next to you can open it on their phone. It holds the note's key when the note has one, never your owner key.
+- **Link my HOP ID.** If you have a NoteHop username and password on a NoteHop that belongs to HOP ID, the Security page can now link your HOP ID to that account. You sign in at HOP ID, the page shows which HOP ID came back and asks for your NoteHop password, and nothing changes before you confirm. Afterwards you sign in with HOP ID, your password opens your private notes as the vault key, and your notes, links and recovery codes stay. A HOP ID that already has its own NoteHop account is refused with the reason; accounts are never merged. Signing in with the old username afterwards says to use HOP ID.
 
 ### Changed
 

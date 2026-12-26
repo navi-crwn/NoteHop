@@ -133,7 +133,14 @@ func (a *App) ssoStart(w http.ResponseWriter, r *http.Request) {
 	silent := r.FormValue("prompt") == "none"
 	relogin := !silent && r.FormValue("prompt") == "login" // a sign-in the account server must have seen just now
 	mark := state + "|" + url.QueryEscape(safeNext(r.FormValue("next")))
-	if silent {
+	link := !silent && !relogin && r.FormValue("link") == "1" // "Link my HOP ID" (linkhopid.go)
+	if link {
+		if u := a.verifiedUser(r); u == nil || u.SSOID != "" {
+			http.Redirect(w, r, "/security", http.StatusSeeOther)
+			return
+		}
+		mark += "|link"
+	} else if silent {
 		mark += "|none"
 	} else if relogin {
 		mark += "|login"
@@ -183,6 +190,7 @@ func (a *App) ssoCallback(w http.ResponseWriter, r *http.Request) {
 	next, _ = url.QueryUnescape(next)
 	silent := flag == "none"
 	relogin := flag == "login"
+	link := flag == "link"
 	if e := r.FormValue("error"); e != "" {
 		// Only the answer to a silent check, carrying our own state, counts.
 		if !silent || !hmac.Equal([]byte(r.FormValue("state")), []byte(state)) {
@@ -213,6 +221,10 @@ func (a *App) ssoCallback(w http.ResponseWriter, r *http.Request) {
 	// otherwise before any local account is made or linked (older servers send no status).
 	if t.Status != "" && t.Status != "active" {
 		a.authFail(w, r, http.StatusForbidden, "err.account_suspended")
+		return
+	}
+	if link {
+		a.linkCallback(w, r, t)
 		return
 	}
 	// A sign-in asked for with max_age is only believed from the signed ticket: a browser can drop the parameter on
@@ -270,8 +282,8 @@ func (a *App) ssoCallback(w http.ResponseWriter, r *http.Request) {
 var errRegClosed = errors.New("registration closed")
 
 // linkSSOUser finds the NoteHop account for a signed-on user, or makes one.
-// Existing password accounts are not matched (they have no email); linking
-// them is a later feature.
+// Existing password accounts are never matched here (they have no e-mail);
+// their owner links them on purpose from the security page (linkhopid.go).
 func (a *App) linkSSOUser(t *ssoTicket) (*db.User, error) {
 	prof := db.User{SSOID: t.Sub, Email: clip(t.Email, 254), DisplayName: clip(t.Name, 60), Avatar: a.avatarURL(t.Avatar)}
 	if t.Roles != nil {
