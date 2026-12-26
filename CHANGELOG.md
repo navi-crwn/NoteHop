@@ -6,6 +6,7 @@ What changed in NoteHop, newest first, written for the people who use it.
 
 ### Changed
 
+- **Writing on a phone.** When the screen gets narrow after the page has loaded (a phone turned upright, a smaller window), the editor switches from Side by side to Write, so the text box is no longer squeezed next to an empty preview. The row of note kinds above the editor now fades at the edge to show that it scrolls.
 - **Undo after deleting.** Deleting a note from its page now takes you back to My notes (or to the list of notes on this device when you are not signed in) with a "Note deleted · Undo" message, instead of the home page. Deleting from My notes offers the same Undo. The note is removed for good after eight seconds, or straight away if you leave the page.
 - **My notes is one list.** Encrypted notes are now listed together with basic notes, each with a small lock. If your vault is locked in this browser, the page says how many private notes are waiting and offers Unlock, instead of "No basic notes yet. Write the first one". A new Private filter shows only the encrypted ones, and the Code, Snapshots and On this device filters are here too. The Vault page still lists only the encrypted notes.
 - **Sort.** My notes can be sorted by recently changed, newest, recently opened or title. The choice is kept in this browser.
