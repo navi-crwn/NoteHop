@@ -99,3 +99,22 @@ func TestDeleteOffersUndo(t *testing.T) {
 		t.Error("dashboard.js: a deleted row is not hidden while Undo is offered")
 	}
 }
+
+// NH2-06: Side by side is not offered below 900 px, so a window that becomes narrow after loading drops to Write.
+func TestEditorLeavesSideBySideWhenNarrow(t *testing.T) {
+	b, err := fs.ReadFile(web.Static, "static/js/editor.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	js := string(b)
+	if !strings.Contains(js, "window.addEventListener('resize'") || !strings.Contains(js, "if (root.dataset.view !== 'split' || innerWidth >= 900) return;") {
+		t.Error("editor.js: Side by side stays on after the window gets narrow")
+	}
+	css, err := fs.ReadFile(web.Static, "static/css/app.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(css), "mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent)") {
+		t.Error("app.css: the starters row on phones has no fade to show it scrolls")
+	}
+}

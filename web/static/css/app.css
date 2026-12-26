@@ -927,7 +927,11 @@ body.sheet-open { overflow: hidden; }
 .footer-mini .part-of { flex: 0 0 100%; padding: 0 0 10px; }
 @media (max-width: 640px) {
   /* the starters scroll sideways, so the editor stays near the top */
-  .starters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -14px; padding: 0 14px 2px; width: calc(100% + 28px); }
+  .starters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -14px; padding: 0 14px 2px; width: calc(100% + 28px);
+    /* a fade at the right edge says there is more to scroll to */
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); }
+  [dir=rtl] .starters { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 36px), transparent); }
+  .starters:has(.pick[open]) { -webkit-mask-image: none; mask-image: none; } /* the open menu is a sheet: never faded */
   .starters::-webkit-scrollbar { display: none; }
   /* narrow gutters and a shorter editor: the settings are on the first screen, two chips to a row */
   body[data-page=new] .shell-body main { padding-inline: 4px; }
