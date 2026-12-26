@@ -12,8 +12,9 @@ import (
 // A basic note with a password is guarded by that password alone: the server can read the text, and the only thing
 // between a stranger and it is the proof derived from the password. So wrong guesses are counted, and past a limit
 // attempts are refused for a while. Rules (each one is tested):
-//   - only BASIC notes: an encrypted note's proof also needs its 256-bit note key, so there is nothing to guess, and
-//     answering "too many tries" there would give a decoy away and lock out the holder of the real password;
+//   - basic AND encrypted notes: an encrypted note's proof also needs its note key, but a password is there for when the
+//     link itself (key included) is seen by others, so whoever holds a leaked link can only be slowed down here. A
+//     decoy password is never counted as wrong, so "too many tries" cannot tell a decoy from the real password;
 //   - only WRONG proofs count: an open editor sends its (right) proof every few seconds and never uses up anything;
 //   - 10 wrong proofs a minute from one address for one note, and 200 an hour for the note from everybody. The hourly
 //     limit does not shut out an address that already opened the note (it proved the password within the last six
@@ -129,8 +130,12 @@ func (g *pwGuards) forget(root int64) {
 // proofs and reports how long the caller is refused (0 = not). exempt is asked only when it matters.
 func (a *App) writeProof(n *db.Note, supplied, ip string, exempt func() bool) (match bool, blocked time.Duration) {
 	match = hashMatch(supplied, n.WriteHash)
-	if !n.Password || n.Encrypted || supplied == "" {
+	if !n.Password || supplied == "" {
 		return match, 0
+	}
+	// A decoy password is a right answer as far as the counts go: counting it would give the decoy away.
+	if !match && a.decoyProof(n, supplied) {
+		return false, 0
 	}
 	root := n.ID // a snapshot shares its note's password and its allowance
 	if n.ParentID.Valid {
@@ -159,4 +164,11 @@ func (a *App) ownerSession(r *http.Request, n *db.Note) bool {
 func tooManyPasswordTries(w http.ResponseWriter, wait time.Duration) {
 	w.Header().Set("Retry-After", strconv.Itoa(int(wait.Seconds())+1))
 	apiErr(w, http.StatusTooManyRequests, "err.password_tries")
+}
+
+// decoyProof is true when supplied is the write proof of the note's decoy (the decoy is the note's own, not a
+// snapshot's: the same row openDecoy reads).
+func (a *App) decoyProof(n *db.Note, supplied string) bool {
+	d, err := a.db.Decoy(n.ID)
+	return err == nil && hashMatch(supplied, d.WriteHash)
 }
