@@ -388,7 +388,7 @@ func (a *App) authFail(w http.ResponseWriter, r *http.Request, status int, key s
 
 // vaultPage unlocks (or, the first time, creates) the vault key of a single
 // sign-on account. A password account's key comes from its password, so for it
-// the page is an "Unlock" card that asks only for the password (NH2-02): the key
+// the page is an "Unlock" card that asks only for the password: the key
 // lives in the tab where it was typed, and a new tab used to land on the guest
 // sign-in page next to the person's own avatar.
 func (a *App) vaultPage(w http.ResponseWriter, r *http.Request) {

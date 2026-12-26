@@ -96,7 +96,7 @@ func (a *App) apiRegister(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if key := a.usernameProblem(q.Username); key != "" {
-		// Name the rule and offer a name that passes it (NH2-07).
+		// Name the rule and offer a name that passes it.
 		apiErr(w, http.StatusBadRequest, key, "name", q.Username, "example", a.usernameSuggestion(q.Username))
 		return
 	}

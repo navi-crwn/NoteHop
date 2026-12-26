@@ -106,7 +106,7 @@
     });
   };
 
-  // ---------- delete with Undo (NH2-04) ----------
+  // ---------- delete with Undo ----------
   // A deleted note is gone for good on the server, so the DELETE waits: the page that asked hands the note over
   // here and moves on (the note page goes back to My notes), a toast offers Undo for UNDO_MS, and only then the
   // request is sent. Leaving the page sends it at once (keepalive), so a closed tab never keeps a note alive.

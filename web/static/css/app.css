@@ -628,7 +628,7 @@ body.zen main { padding-top: 24px; }
 .dash-tools .search { flex: 1 1 200px; }
 .dash-tools .filter { margin: 0; height: var(--hop-ctl-h-sm); }
 .dash-tools .sort select { margin: 0; height: var(--hop-ctl-h-sm); padding-block: 0; width: auto; font-size: 13px; font-weight: 600; }
-/* an encrypted row in My notes: a small lock before the title (NH2-01) */
+/* an encrypted row in My notes: a small lock before the title */
 .note-link b .lock-ico { width: 14px; height: 14px; margin-inline-end: 5px; vertical-align: -2px; color: var(--accent); }
 .groups .chip .ico { width: 13px; height: 13px; margin-inline-end: 4px; vertical-align: -2px; }
 .groups { margin: 12px 0 14px; }
