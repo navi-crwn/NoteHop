@@ -9,19 +9,26 @@ import (
 
 // Review fixes for the guess limiter (pwguess.go).
 
-// 1. Encrypted notes with a password (vault notes, decoys) are never limited or refused with "too many tries": the
-// answer would give a decoy away and lock out the holder of the real password.
-func TestEncryptedNotesWithAPasswordAreNeverRateLimited(t *testing.T) {
+// 1. Encrypted notes with a password are limited too (a leaked link carries the key, the password is the only
+// barrier left), and a decoy password is never counted, so the limit cannot tell a decoy from the real password.
+func TestEncryptedNotesWithAPasswordAreRateLimitedButDecoysAreNot(t *testing.T) {
 	e := newLockedEnv(t, Config{})
 	c := newClient(t, e.srv)
-	n := c.create(map[string]any{"password": true, "salt": key()[:22]})
+	decoyWrite := key()
+	n := c.create(map[string]any{"password": true, "salt": key()[:22],
+		"decoy": map[string]any{"content": fakeCipher("harmless"), "write": decoyWrite}})
 	for i := 0; i < 3*pwTriesPerMinute; i++ {
-		if code, m, _ := c.do("POST", "/api/n/"+n.token+"/open", nil, map[string]string{"X-Write": key()}); code != http.StatusForbidden || m["code"] == "err.password_tries" {
-			t.Fatalf("wrong guess %d on an encrypted note: %d %v", i, code, m)
+		if code, _, _ := c.do("POST", "/api/n/"+n.token+"/open", nil, map[string]string{"X-Write": decoyWrite}); code != 200 {
+			t.Fatalf("decoy open %d: %d", i, code)
 		}
 	}
-	if code, _, _ := c.do("POST", "/api/n/"+n.token+"/open", nil, map[string]string{"X-Write": n.write}); code != 200 {
-		t.Fatalf("the real password after many wrong guesses: %d", code)
+	for i := 0; i < pwTriesPerMinute; i++ {
+		if code, _, _ := c.do("POST", "/api/n/"+n.token+"/open", nil, map[string]string{"X-Write": key()}); code != http.StatusForbidden {
+			t.Fatalf("wrong guess %d on an encrypted note: %d", i, code)
+		}
+	}
+	if code, _, _ := c.do("POST", "/api/n/"+n.token+"/open", nil, map[string]string{"X-Write": key()}); code != http.StatusTooManyRequests {
+		t.Fatalf("guesses on an encrypted note with a password were not limited: %d", code)
 	}
 }
 
