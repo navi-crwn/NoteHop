@@ -37,7 +37,7 @@ Every setting is an environment variable. On a VPS they live in `/etc/notehop/no
 | `NOTEHOP_CONTACT` | empty | Email or URL for contact and abuse reports, shown on `/contact` |
 | `NOTEHOP_SSO_URL` | empty | Account server for single sign-on ("Continue with …"). Empty = NoteHop's own accounts only |
 | `NOTEHOP_SSO_SECRET` | empty | Secret shared with the account server (at least 32 characters). SSO also needs `NOTEHOP_BASE_URL` |
-| `NOTEHOP_SSO_NAME` | `SSO` | Account server's name on the sign-in button |
+| `NOTEHOP_SSO_NAME` | `HOP ID` | Account server's name on the sign-in button |
 | `NOTEHOP_SSO_PROVIDERS` | empty | Extra buttons straight to a provider on the account server, for example `google=Google`: visitors go to `<SSO_URL>/sso/<client>/google` |
 | `NOTEHOP_SSO_CLIENT` | `notehop` | This app's name on the account server: visitors go to `<SSO_URL>/sso/<client>`, the ticket comes back to `/auth/sso/callback` |
 | `NOTEHOP_LINKS` | empty | Related sites in the footer, `Name=URL`, comma-separated |

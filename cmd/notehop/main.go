@@ -215,7 +215,7 @@ func main() {
 		Registration:    envBool("NOTEHOP_REGISTRATION", true),
 		SSOURL:          strings.TrimRight(env("NOTEHOP_SSO_URL", ""), "/"),
 		SSOSecret:       env("NOTEHOP_SSO_SECRET", ""),
-		SSOName:         env("NOTEHOP_SSO_NAME", "SSO"),
+		SSOName:         env("NOTEHOP_SSO_NAME", ""), // empty: app.DefaultSSOName
 		SSOClient:       env("NOTEHOP_SSO_CLIENT", "notehop"),
 		SSOProviders:    envProviders("NOTEHOP_SSO_PROVIDERS"),
 		Links:           envLinks("NOTEHOP_LINKS"),
