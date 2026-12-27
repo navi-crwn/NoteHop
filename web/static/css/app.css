@@ -789,6 +789,8 @@ button.live-av { cursor: pointer; }
 .nearby-peer { display: flex; align-items: center; gap: 12px; padding: 10px 14px; }
 .nearby-dev svg { width: 22px; height: 22px; color: var(--accent); }
 .nearby-who { display: grid; flex: 1; min-width: 0; }
+.nearby-who b { overflow-wrap: anywhere; }
+#nb-rename { max-width: 100%; white-space: normal; } #nb-name { overflow-wrap: anywhere; min-width: 0; text-align: start; }
 .nearby-pad { width: 100%; }
 .nearby-files li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: .9rem; }
 .nearby-files progress { flex: 1; min-width: 120px; }
