@@ -25,6 +25,10 @@ What changed in NoteHop, newest first, written for the people who use it.
 - **Sign-in button.** When the site owner has not set a name for the account server, the button now says "Continue with HOP ID", like the other HOP apps, instead of "Continue with SSO". The link to the older sign-in now says what it is: "Sign in with a NoteHop username (no HOP ID)".
 - install.sh: choose "join an existing HOP hub" or "install the HOP hub with NoteHop" (and pick other apps); --hub standalone is not offered any more and says what to use instead. NoteHop adds itself at the hub with php artisan hop:app-add (no more tinker lines or hand-edited hub .env) and joins family.list; before an install that ran on its own joins, it says what changes for sign-in and copies the database. update.sh keeps a standalone install running and offers to join a hub; uninstall.sh takes NoteHop off the hub.
 
+### Fixed
+
+- **Import in My notes.** Importing an export file now puts each note back in its folder with its tags. A file that is not a NoteHop export now always says so, instead of showing a technical error, and an empty or broken row in the file no longer stops the rest from being imported.
+
 ## [1.6.0] - 2026-11-16 - A Feedback link
 
 You can now send feedback or report a problem from NoteHop, without writing an e-mail.

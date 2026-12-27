@@ -603,14 +603,17 @@
     this.value = '';
     if (!file) return;
     file.text().then(function (txt) {
-      var data = JSON.parse(txt);
+      // A file that is not JSON gets the same plain answer as any other wrong file, never the parser's message.
+      var data;
+      try { data = JSON.parse(txt); } catch (e) { data = null; }
       if (!data || data.format !== 'notehop-export' || !Array.isArray(data.notes)) throw new Error(NH.t('dash.import_bad'));
       return NH.confirm(NH.t('dash.import_confirm', { n: data.notes.length }), { ok: NH.t('dash.import') }).then(function (ok) { return ok ? importNotes(data.notes) : null; });
     }).catch(function (x) { NH.toast(x.message || NH.t('dash.import_bad'), 'err'); });
   });
   // One at a time: new notes, new keys, encrypted here like any new note.
   function importNotes(notes) {
-    return notes.slice(0, 500).reduce(function (p, n) {
+    // A row that is not an object (null, a number) is skipped instead of stopping the whole import.
+    return notes.filter(function (n) { return n && typeof n === 'object'; }).slice(0, 500).reduce(function (p, n) {
       return p.then(function (count) {
         var k = NHC.newKey(), admin = NHC.newKey(), title = String(n.title || '').slice(0, 200);
         return NHC.noteKeys(k, '', '').then(function (keys) {
@@ -620,6 +623,11 @@
           return Promise.all([NHC.codec(true, keys.aes).encode(Object.assign({ t: title, b: String(n.body || '') }, y)), vault ? vault.seal({ t: title, k: k, a: admin, p: '' }) : '']).then(function (r) {
             return NH.api('POST', '/api/notes', { encrypted: true, password: false, salt: '', content: r[0], mode: 'read', admin: admin, write: keys.write, owner_blob: r[1] });
           });
+        }).then(function (made) {
+          // The folder and tags from the backup come back too (an export carries them).
+          var tags = Array.isArray(n.tags) ? n.tags.map(String) : [], folder = typeof n.folder === 'string' ? n.folder : '';
+          if (!made || !made.token || (!folder && !tags.length)) return;
+          return NH.api('POST', '/api/me/notes/bulk', { action: 'label', tokens: [made.token], folder: folder, add_tags: tags }).catch(function () {});
         }).then(function () { return count + 1; }, function () { return count; });
       });
     }, Promise.resolve(0)).then(function (count) {
