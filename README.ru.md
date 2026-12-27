@@ -226,7 +226,7 @@ docker run -d -p 127.0.0.1:8090:8080 -v notehop:/data -e NOTEHOP_BASE_URL=https:
 | [Imperium](https://github.com/navi-crwn/Imperium) | Необязательно | Панель администратора для всего семейства; нужен хаб |
 | Шрифты и плитки семейства | Ничего устанавливать не нужно: загружаются с `hel.ink/hop-assets` | Без hel.ink: системные шрифты, без плавающих плиток |
 
-- **Порядок установки**: NoteHop отдельно через `./install.sh`. Для входа через HOP ID сначала [хаб](https://github.com/navi-crwn/HEL.ink): `./install.sh --hub new` установит его рядом.
+- **Порядок установки**: `./install.sh` спрашивает, подключить ли NoteHop к уже работающему хабу HOP (`--hub existing`) или установить [хаб](https://github.com/navi-crwn/HEL.ink) вместе с NoteHop (`--hub new`). Установка NoteHop отдельно больше не предлагается.
 - **Минимальные настройки**: `NOTEHOP_BASE_URL`; с хабом: `NOTEHOP_SSO_URL`, `NOTEHOP_SSO_CLIENT=notehop`, `NOTEHOP_SSO_SECRET`.
 - **Отдельно или в семействе**: NoteHop работает отдельно со своими учётными записями. С хабом можно также входить через HOP ID и выходить сразу из всех приложений.
 - **Без Imperium**: NoteHop продолжает работать; заблокировать заметку можно через `notehop takedown` и `notehop backup` на сервере.

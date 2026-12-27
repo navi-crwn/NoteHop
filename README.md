@@ -242,7 +242,7 @@ Everything NoteHop needs is in public repositories: no private repository, no to
 | [Imperium](https://github.com/navi-crwn/Imperium) | Optional | Admin panel for the whole family; needs the hub |
 | Family fonts and tiles | Nothing to install: loaded from `hel.ink/hop-assets` | Without hel.ink: system fonts, no floating tiles |
 
-- **Install order**: NoteHop alone with `./install.sh`. For HOP ID sign-in, the [hub](https://github.com/navi-crwn/HEL.ink) first: `./install.sh --hub new` installs one next to it.
+- **Install order**: `./install.sh` asks whether NoteHop should join a HOP hub you already run (`--hub existing`) or install the [hub](https://github.com/navi-crwn/HEL.ink) together with NoteHop (`--hub new`). Installing NoteHop on its own is no longer offered.
 - **Minimum settings**: `NOTEHOP_BASE_URL`; with the hub: `NOTEHOP_SSO_URL`, `NOTEHOP_SSO_CLIENT=notehop`, `NOTEHOP_SSO_SECRET`.
 - **Alone or in the family**: NoteHop runs alone with its own accounts. With a hub, people can also sign in with HOP ID and sign out of every app at once.
 - **Without Imperium**: NoteHop keeps working; take a note down with `notehop takedown` and `notehop backup` on the server.

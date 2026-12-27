@@ -22,7 +22,7 @@ For a computer you control, a home server or a test machine, the installer in th
 curl -fsSL https://raw.githubusercontent.com/navi-crwn/NoteHop/main/install.sh | bash
 ```
 
-Options include `--yes` (accept every default), `--dry-run`, `--dir`, `--url`, `--port`, `--run foreground|systemd|docker|none` and `--hub standalone|existing|new` (connect to a HOP ID hub, or install one next to NoteHop). `./install.sh --help` lists them all.
+Options include `--yes` (accept every default), `--dry-run`, `--dir`, `--url`, `--port`, `--run foreground|systemd|docker|none` and `--hub existing|new` (join a HOP hub you already run, or install one together with NoteHop; `--hub standalone` is no longer offered). `./install.sh --help` lists them all.
 
 `./update.sh` copies the database into `backups/`, pulls the new code with `git pull --ff-only` and rebuilds. `./uninstall.sh` removes the program and keeps `.env`, the data folder and `backups/`; `--purge` deletes those as well after you type the site name.
 

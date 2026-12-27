@@ -226,7 +226,7 @@ NoteHop 所需的一切都在公开仓库中：不需要私有仓库、令牌或
 | [Imperium](https://github.com/navi-crwn/Imperium) | 可选 | 整个家族的管理面板；需要中心 |
 | 家族字体与浮动图块 | 无需安装：从 `hel.ink/hop-assets` 加载 | 无法访问 hel.ink 时：使用系统字体，没有浮动图块 |
 
-- **安装顺序**：用 `./install.sh` 单独安装 NoteHop。如需 HOP ID 登录，先装[中心](https://github.com/navi-crwn/HEL.ink)：`./install.sh --hub new` 会在旁边装一个。
+- **安装顺序**：`./install.sh` 会询问 NoteHop 是加入你已在运行的 HOP 中心（`--hub existing`），还是和 NoteHop 一起安装[中心](https://github.com/navi-crwn/HEL.ink)（`--hub new`）。不再提供单独安装 NoteHop 的选项。
 - **最少设置**：`NOTEHOP_BASE_URL`; 连接中心时: `NOTEHOP_SSO_URL`, `NOTEHOP_SSO_CLIENT=notehop`, `NOTEHOP_SSO_SECRET`。
 - **单独运行或加入家族**：NoteHop 可带自己的账户单独运行。连接中心后，用户还可以用 HOP ID 登录，并一次退出所有应用。
 - **没有 Imperium 时**：NoteHop 照常运行；下架笔记可用 服务器上的 `notehop takedown` 和 `notehop backup`。

@@ -226,7 +226,7 @@ Semua yang dibutuhkan NoteHop ada di repositori publik: tanpa repositori privat,
 | [Imperium](https://github.com/navi-crwn/Imperium) | Opsional | Panel admin untuk seluruh keluarga; butuh hub |
 | Font dan ubin keluarga | Tidak perlu dipasang: dimuat dari `hel.ink/hop-assets` | Tanpa hel.ink: font sistem, tanpa ubin melayang |
 
-- **Urutan pemasangan**: NoteHop sendiri dengan `./install.sh`. Untuk masuk dengan HOP ID, pasang [hub](https://github.com/navi-crwn/HEL.ink) dulu: `./install.sh --hub new` memasangnya di sebelahnya.
+- **Urutan pemasangan**: `./install.sh` menanyakan apakah NoteHop bergabung ke hub HOP yang sudah berjalan (`--hub existing`) atau memasang [hub](https://github.com/navi-crwn/HEL.ink) bersama NoteHop (`--hub new`). Memasang NoteHop saja tanpa hub tidak ditawarkan lagi.
 - **Pengaturan minimum**: `NOTEHOP_BASE_URL`; dengan hub: `NOTEHOP_SSO_URL`, `NOTEHOP_SSO_CLIENT=notehop`, `NOTEHOP_SSO_SECRET`.
 - **Sendiri atau dalam keluarga**: NoteHop berjalan sendiri dengan akunnya sendiri. Dengan hub, orang juga bisa masuk dengan HOP ID dan keluar dari semua aplikasi sekaligus.
 - **Tanpa Imperium**: NoteHop tetap berjalan; turunkan catatan dengan `notehop takedown` dan `notehop backup` di server.

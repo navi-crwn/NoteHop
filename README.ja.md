@@ -226,7 +226,7 @@ NoteHop に必要なものはすべて公開リポジトリにあります。非
 | [Imperium](https://github.com/navi-crwn/Imperium) | 任意 | ファミリー全体の管理パネル。ハブが必要 |
 | ファミリーのフォントとタイル | インストール不要：`hel.ink/hop-assets` から読み込み | hel.ink がなければシステムフォント、浮遊タイルなし |
 
-- **インストール順**：NoteHop は `./install.sh` だけで動きます。HOP ID でのサインインには先に[ハブ](https://github.com/navi-crwn/HEL.ink)を。`./install.sh --hub new` が隣にインストールします。
+- **インストール順**：`./install.sh` は、NoteHop をすでに動いている HOP ハブに参加させるか（`--hub existing`）、NoteHop と一緒に[ハブ](https://github.com/navi-crwn/HEL.ink)をインストールするか（`--hub new`）を尋ねます。NoteHop だけを単体でインストールする選択肢はなくなりました。
 - **最小限の設定**：`NOTEHOP_BASE_URL`; ハブ利用時: `NOTEHOP_SSO_URL`, `NOTEHOP_SSO_CLIENT=notehop`, `NOTEHOP_SSO_SECRET`。
 - **単体かファミリーか**：NoteHop は独自のアカウントで単体で動きます。ハブがあれば HOP ID でサインインでき、全アプリから一度にサインアウトできます。
 - **Imperium なしの場合**：NoteHop はそのまま動きます。ノートの削除には サーバー上の `notehop takedown` と `notehop backup` を使います。
