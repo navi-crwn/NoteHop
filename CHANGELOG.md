@@ -29,6 +29,12 @@ You can sort notes into folders and tags, show a note as a QR code, link your HO
 - **Sign-in button.** When the site owner has not set a name for the account server, the button now says "Continue with HOP ID", like the other HOP apps, instead of "Continue with SSO". The link to the older sign-in now says what it is: "Sign in with a NoteHop username (no HOP ID)".
 - **Installing on your own server.** The installer now asks whether NoteHop should join a HOP hub you already run or install a new HOP hub together with NoteHop, and you can pick other apps to add. Installing NoteHop on its own (--hub standalone) is no longer offered, and that option now says what to use instead. NoteHop registers itself at the hub with php artisan hop:app-add and joins family.list, so there are no tinker lines to type and no hub .env to edit by hand. When an install that used to run on its own joins a hub, the installer first says what changes for signing in and copies the database. Updating keeps a standalone install running and offers to join a hub, and uninstalling takes NoteHop off the hub.
 
+### Fixed
+
+- **Import in My notes.** Importing an export file now puts each note back in its folder with its tags. A file that is not a NoteHop export now always says so, instead of showing a technical error, and an empty or broken row in the file no longer stops the rest from being imported.
+- **Nearby devices on a phone.** A long device name without spaces now wraps onto the next line, so the page no longer gets wider than the screen.
+- **Tags dialog in My notes.** The Tags dialog no longer shows a Folder name box that did nothing; moving notes to a folder stays under Move to folder. Long folder and tag names now fit on a phone screen, in the filters and in the dialog.
+
 ## [1.6.0] - 2026-11-16 - A Feedback link
 
 You can now send feedback or report a problem from NoteHop, without writing an e-mail.

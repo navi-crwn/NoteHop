@@ -168,3 +168,22 @@ func TestNoteBarHasQR(t *testing.T) {
 		t.Error("note.js: shareURL must carry only the note key")
 	}
 }
+
+// An export carries each note's folder and tags, so importing it puts them back; a file that is not JSON,
+// or a row that is not an object, gets the plain "not a NoteHop export" answer instead of a parser message.
+func TestDashboardImportKeepsLabels(t *testing.T) {
+	b, err := fs.ReadFile(web.Static, "static/js/dashboard.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	js := string(b)
+	for what, want := range map[string]string{
+		"imported notes get their folder and tags back": "{ action: 'label', tokens: [made.token], folder: folder, add_tags: tags }",
+		"a file that is not JSON is a wrong file":       "try { data = JSON.parse(txt); } catch (e) { data = null; }",
+		"rows that are not objects are skipped":         "return n && typeof n === 'object';",
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("dashboard.js: %s (missing %q)", what, want)
+		}
+	}
+}
