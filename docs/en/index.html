@@ -79,13 +79,13 @@
     <section id="features" aria-labelledby="features-h">
       <span class="section-number" aria-hidden="true">01</span><h2 id="features-h">What NoteHop does</h2>
       <ul class="features">
-        <li><strong>Client-side AES-256-GCM</strong><p>Your browser encrypts the content before saving. The decryption key travels in the link fragment (#) and is never sent to the server.</p></li>
+        <li><strong>Encrypted in your browser</strong><p>Your browser encrypts the note with AES-256-GCM before it is saved. The key to open it travels in the part of the link after the # and is never sent to the server.</p></li>
         <li><strong>A server that cannot read encrypted notes</strong><p>For an encrypted note the server stores only ciphertext, so operators and database dumps cannot read its title or text. Basic notes are stored as plain text and are marked as basic.</p></li>
         <li><strong>Self-destruct & burn on read</strong><p>Notes can delete themselves immediately after being read once, or expire automatically after 10 minutes, 1 hour, 1 day, or 30 days.</p></li>
-        <li><strong>Granular permissions per link</strong><p>Issue different links for the same note: owner, read-only, can-write, reply-only, or tick-only for checklists.</p></li>
+        <li><strong>Granular permissions per link</strong><p>Give out different links to the same note: owner, read only, can write, reply only, or tick only for checklists.</p></li>
         <li><strong>Live collaborative editing</strong><p>Write together in real time through a WebSocket relay. In an encrypted note, everything the relay passes along is encrypted.</p></li>
-        <li><strong>Rich note types</strong><p>Markdown text, interactive checklists, polls, forms, syntax-highlighted code notes, and sandboxed web notes.</p></li>
-        <li><strong>One sign-in for every app: HOP ID</strong><p>Sign in seamlessly with your unified HOP ID account across the entire HOP family, or use NoteHop anonymously as a guest.</p></li>
+        <li><strong>Rich note types</strong><p>Markdown text, checklists you can tick, polls, forms, code notes with syntax colours, and web notes that run in a closed-off frame. Sort your notes into folders and tags, and show any note as a QR code for a phone next to you.</p></li>
+        <li><strong>One sign-in for every app: HOP ID</strong><p>Sign in with HOP ID and use the same account in every HOP app, or use NoteHop as a guest without an account.</p></li>
         <li><strong>Single Go binary self-hosting</strong><p>One Go executable of about 20 MB with SQLite built in, nothing else to install, and a one-command installer.</p></li>
       </ul>
     </section>
@@ -112,7 +112,7 @@
       </details>
       <details>
         <summary>Can I host NoteHop on my own server?</summary>
-        <p>Yes. NoteHop compiles into a single standalone Go binary with zero external dependencies. See the repository README for setup instructions.</p>
+        <p>Yes. NoteHop builds into one Go program that needs nothing else installed to run. The README in the repository explains the setup.</p>
       </details>
       <details>
         <summary>Where do I report security vulnerabilities or bugs?</summary>
@@ -122,7 +122,7 @@
 
     <section id="family" aria-labelledby="family-h">
       <h2 id="family-h">The HOP family</h2>
-      <p>NoteHop is part of HOP, a lightweight suite of focused, self-hostable tools sharing a unified sign-in.</p>
+      <p>NoteHop is part of HOP, a set of small tools you can host yourself that share one sign-in.</p>
       <div class="table-wrap">
         <table>
           <thead>
