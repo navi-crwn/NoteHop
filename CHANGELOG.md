@@ -29,6 +29,7 @@ What changed in NoteHop, newest first, written for the people who use it.
 
 - **Import in My notes.** Importing an export file now puts each note back in its folder with its tags. A file that is not a NoteHop export now always says so, instead of showing a technical error, and an empty or broken row in the file no longer stops the rest from being imported.
 - **Nearby devices on a phone.** A long device name without spaces now wraps onto the next line, so the page no longer gets wider than the screen.
+- **Tags dialog in My notes.** The Tags dialog no longer shows a Folder name box that did nothing; moving notes to a folder stays under Move to folder. Long folder and tag names now fit on a phone screen, in the filters and in the dialog.
 
 ## [1.6.0] - 2026-11-16 - A Feedback link
 
