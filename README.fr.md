@@ -112,6 +112,7 @@ Jusqu'où va « le serveur ne peut pas la lire » :
 - Aide à la rédaction, facultative : résumer, reformuler, traduire et corriger l'orthographe. Elle utilise l'IA intégrée à votre navigateur, qui reste sur votre appareil, ou votre propre clé d'API pour Claude, ChatGPT, Gemini, OpenRouter ou Ollama. Le texte et la clé vont de votre navigateur au fournisseur sans jamais passer par NoteHop.
 - Avertissements de contenu : marquez une note comme 18+ ou sensible, avec un motif facultatif. Le lecteur confirme avant l'ouverture de la note, et `/raw` et l'API factice respectent la même vérification.
 - Pièces jointes : déposez des fichiers ou des images dans une note. Elles sont chiffrées dans le navigateur, conservées 24 heures et limitées à 20 Mo par note (un fichier peut tout utiliser), avec un budget de stockage partagé que l'exploitant peut régler.
+- Mes notes : rangez les notes dans des dossiers et ajoutez des tags, cochez plusieurs notes pour les déplacer, les taguer, les exporter ou les supprimer ensemble (avec Annuler), et triez la liste. Un bouton QR dans la barre de la note affiche son lien en QR code.
 - Les comptes sont facultatifs. Avec un compte, la liste de vos notes est chiffrée avec une clé que seul votre mot de passe ouvre. Huit codes de récupération à usage unique vous permettent de revenir si vous oubliez le mot de passe. Les exploitants peuvent aussi brancher un serveur de comptes à authentification unique, comme HOP ID.
 - Confidentialité renforcée : un mot de passe leurre qui ouvre une fausse note, un accès limité à certains réseaux, un traceur de fuite qui indique par quel lien un texte copié est sorti, et un historique des versions avec les différences.
 - À proximité : envoyez un bloc ou des fichiers à un appareil du même réseau, directement de navigateur à navigateur.
@@ -225,7 +226,7 @@ Tout ce dont NoteHop a besoin se trouve dans des dépôts publics : aucun dépô
 | [Imperium](https://github.com/navi-crwn/Imperium) | Facultatif | Panneau d'administration de toute la famille ; nécessite le hub |
 | Polices et tuiles de la famille | Rien à installer : chargés depuis `hel.ink/hop-assets` | Sans hel.ink : polices système, pas de tuiles flottantes |
 
-- **Ordre d'installation** : NoteHop seul avec `./install.sh`. Pour la connexion HOP ID, d'abord le [hub](https://github.com/navi-crwn/HEL.ink) : `./install.sh --hub new` en installe un à côté.
+- **Ordre d'installation** : `./install.sh` demande si NoteHop doit rejoindre un hub HOP que vous faites déjà tourner (`--hub existing`) ou installer le [hub](https://github.com/navi-crwn/HEL.ink) avec NoteHop (`--hub new`). Installer NoteHop tout seul n'est plus proposé.
 - **Réglages minimaux** : `NOTEHOP_BASE_URL`; avec le hub: `NOTEHOP_SSO_URL`, `NOTEHOP_SSO_CLIENT=notehop`, `NOTEHOP_SSO_SECRET`.
 - **Seul ou en famille** : NoteHop fonctionne seul avec ses propres comptes. Avec un hub, on peut aussi se connecter avec HOP ID et se déconnecter de toutes les apps d'un coup.
 - **Sans Imperium** : NoteHop continue de fonctionner ; retirez une note avec `notehop takedown` et `notehop backup` sur le serveur.

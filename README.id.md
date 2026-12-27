@@ -112,6 +112,7 @@ Sejauh mana "server tidak bisa membacanya" berlaku:
 - Bantuan menulis, opsional: meringkas, menulis ulang, menerjemahkan, dan memperbaiki ejaan. Memakai AI bawaan browser, yang tetap di perangkat Anda, atau kunci API Anda sendiri untuk Claude, ChatGPT, Gemini, OpenRouter, atau Ollama. Teks dan kunci dikirim dari browser Anda ke penyedia dan tidak pernah lewat NoteHop.
 - Peringatan konten: tandai catatan sebagai 18+ atau sensitif, dengan alasan opsional. Pembaca mengonfirmasi sebelum catatan terbuka, dan `/raw` serta API tiruan menghormati pemeriksaan yang sama.
 - Lampiran: seret file atau gambar ke dalam catatan. Lampiran dienkripsi di browser, disimpan 24 jam, dan dibatasi 20 MB per catatan (satu file boleh memakai semuanya) dengan anggaran penyimpanan bersama yang bisa diatur operator.
+- Catatan saya: masukkan catatan ke folder dan beri tag, centang beberapa catatan untuk dipindahkan, diberi tag, diekspor, atau dihapus sekaligus (dengan Urungkan), dan urutkan daftarnya. Tombol QR di bilah catatan menampilkan tautan catatan sebagai kode QR.
 - Akun bersifat opsional. Dengan akun, daftar catatan Anda dienkripsi dengan kunci yang hanya bisa dibuka kata sandi Anda. Delapan kode pemulihan sekali pakai membantu Anda masuk lagi jika lupa kata sandi. Operator juga bisa menghubungkan server akun single sign-on, seperti HOP ID.
 - Privasi tambahan: kata sandi umpan yang membuka catatan palsu, akses hanya dari jaringan tertentu, pelacak kebocoran yang menunjukkan dari tautan mana teks yang disalin berasal, dan riwayat versi dengan perbedaannya.
 - Di sekitar: kirim pad atau file ke perangkat di jaringan yang sama, langsung dari browser ke browser.
@@ -225,7 +226,7 @@ Semua yang dibutuhkan NoteHop ada di repositori publik: tanpa repositori privat,
 | [Imperium](https://github.com/navi-crwn/Imperium) | Opsional | Panel admin untuk seluruh keluarga; butuh hub |
 | Font dan ubin keluarga | Tidak perlu dipasang: dimuat dari `hel.ink/hop-assets` | Tanpa hel.ink: font sistem, tanpa ubin melayang |
 
-- **Urutan pemasangan**: NoteHop sendiri dengan `./install.sh`. Untuk masuk dengan HOP ID, pasang [hub](https://github.com/navi-crwn/HEL.ink) dulu: `./install.sh --hub new` memasangnya di sebelahnya.
+- **Urutan pemasangan**: `./install.sh` menanyakan apakah NoteHop bergabung ke hub HOP yang sudah berjalan (`--hub existing`) atau memasang [hub](https://github.com/navi-crwn/HEL.ink) bersama NoteHop (`--hub new`). Memasang NoteHop saja tanpa hub tidak ditawarkan lagi.
 - **Pengaturan minimum**: `NOTEHOP_BASE_URL`; dengan hub: `NOTEHOP_SSO_URL`, `NOTEHOP_SSO_CLIENT=notehop`, `NOTEHOP_SSO_SECRET`.
 - **Sendiri atau dalam keluarga**: NoteHop berjalan sendiri dengan akunnya sendiri. Dengan hub, orang juga bisa masuk dengan HOP ID dan keluar dari semua aplikasi sekaligus.
 - **Tanpa Imperium**: NoteHop tetap berjalan; turunkan catatan dengan `notehop takedown` dan `notehop backup` di server.

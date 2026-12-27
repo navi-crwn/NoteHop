@@ -79,13 +79,13 @@
     <section id="features" aria-labelledby="features-h">
       <span class="section-number" aria-hidden="true">01</span><h2 id="features-h">Kemampuan NoteHop</h2>
       <ul class="features">
-        <li><strong>Enkripsi klien AES-256-GCM</strong><p>Peramban Anda mengunci teks sebelum disimpan. Kunci enkripsi berada di fragmen link (#) dan tidak pernah dikirim ke server.</p></li>
+        <li><strong>Dienkripsi di browser Anda</strong><p>Browser Anda mengenkripsi catatan dengan AES-256-GCM sebelum disimpan. Kunci untuk membukanya ada di bagian tautan setelah tanda # dan tidak pernah dikirim ke server.</p></li>
         <li><strong>Server yang tidak bisa membaca catatan terenkripsi</strong><p>Untuk catatan terenkripsi, server hanya menyimpan teks sandi, jadi operator dan dump database tidak bisa membaca judul maupun isinya. Catatan dasar disimpan sebagai teks biasa dan ditandai sebagai dasar.</p></li>
         <li><strong>Hapus otomatis & bakar setelah dibaca</strong><p>Catatan dapat menghapus diri seketika setelah dibuka sekali, atau kedaluwarsa otomatis setelah 10 menit, 1 jam, 1 hari, atau 30 hari.</p></li>
-        <li><strong>Hak akses bertingkat per tautan</strong><p>Terbitkan tautan berbeda untuk catatan yang sama: pemilik, baca saja, dapat mengedit, balas saja, atau centang saja pada daftar tugas.</p></li>
+        <li><strong>Hak akses bertingkat per tautan</strong><p>Bagikan tautan berbeda untuk catatan yang sama: pemilik, hanya baca, boleh menulis, hanya membalas, atau hanya mencentang untuk daftar periksa.</p></li>
         <li><strong>Kolaborasi langsung real-time</strong><p>Menulis bersama secara real time lewat relay WebSocket. Pada catatan terenkripsi, semua yang diteruskan relay sudah terenkripsi.</p></li>
-        <li><strong>Beragam format catatan</strong><p>Teks Markdown, daftar periksa interaktif, jajak pendapat, formulir, catatan kode berpewarna sintaks, dan catatan web terisolasi.</p></li>
-        <li><strong>Satu login untuk semua app: HOP ID</strong><p>Masuk mulus dengan akun single sign-on HOP ID di seluruh keluarga aplikasi HOP, atau gunakan NoteHop tanpa akun sebagai tamu.</p></li>
+        <li><strong>Beragam format catatan</strong><p>Teks Markdown, daftar periksa yang bisa dicentang, polling, formulir, catatan kode dengan warna sintaks, dan catatan web yang berjalan di bingkai tertutup. Susun catatan ke dalam folder dan tag, dan tampilkan catatan mana pun sebagai kode QR untuk ponsel di dekat Anda.</p></li>
+        <li><strong>Satu login untuk semua app: HOP ID</strong><p>Masuk dengan HOP ID dan pakai akun yang sama di semua aplikasi HOP, atau pakai NoteHop sebagai tamu tanpa akun.</p></li>
         <li><strong>Biner tunggal Go mandiri</strong><p>Satu program Go sekitar 20 MB dengan SQLite bawaan, tanpa yang lain untuk dipasang, dan penginstal satu perintah.</p></li>
       </ul>
     </section>
@@ -112,7 +112,7 @@
       </details>
       <details>
         <summary>Bisakah saya meng-host NoteHop di server saya sendiri?</summary>
-        <p>Bisa. NoteHop dikompilasi menjadi satu biner mandiri Go tanpa ketergantungan runtime eksternal. Lihat petunjuk di README repo.</p>
+        <p>Bisa. NoteHop dibangun menjadi satu program Go yang tidak butuh apa pun lagi untuk berjalan. README di repositori menjelaskan cara memasangnya.</p>
       </details>
       <details>
         <summary>Di mana saya dapat melaporkan masalah atau bug?</summary>
@@ -122,7 +122,7 @@
 
     <section id="family" aria-labelledby="family-h">
       <h2 id="family-h">Keluarga HOP</h2>
-      <p>NoteHop adalah bagian dari HOP, rangkaian alat ringan yang dapat di-host mandiri dengan akun terpadu.</p>
+      <p>NoteHop bagian dari HOP, kumpulan alat kecil yang bisa Anda host sendiri dan memakai satu akun yang sama.</p>
       <div class="table-wrap">
         <table>
           <thead>
