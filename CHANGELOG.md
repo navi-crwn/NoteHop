@@ -55,6 +55,7 @@ What changed in NoteHop, newest first, written for the people who use it.
 - **Suspended accounts: their public page and basic notes are not shown.** They come back when the account is active again. Encrypted notes still open for people who have their link. A suspension that was lifted while NoteHop was offline now ends at your next sign-in.
 - **Deleted accounts: files that were never part of a note are deleted too.** They stayed until they expired. The username of a deleted account is reserved for 90 days.
 - **New note on a phone.** In Russian the page was wider than the screen, because a settings button did not fit. Long button texts now take two lines.
+- **Features page: the cards fit.** On a computer the row of cards was wider than the page and ran to the right edge of the window. It is centred now.
 - **Import with a locked vault.** NoteHop now asks you to unlock the vault first. Before, encrypted notes from the file could not be opened afterwards.
 - **Counts in every language.** "1 note", "2 notes" and their forms in the other languages replace "note(s)".
 - **Signing out.** A picture or a link on another site can no longer sign you out.
