@@ -81,10 +81,10 @@
       <ul class="features">
         <li><strong>Encrypted in your browser</strong><p>Your browser encrypts the note with AES-256-GCM before it is saved. The key to open it travels in the part of the link after the # and is never sent to the server.</p></li>
         <li><strong>A server that cannot read encrypted notes</strong><p>For an encrypted note the server stores only ciphertext, so operators and database dumps cannot read its title or text. Basic notes are stored as plain text and are marked as basic.</p></li>
-        <li><strong>Self-destruct & burn on read</strong><p>Notes can delete themselves immediately after being read once, or expire automatically after 10 minutes, 1 hour, 1 day, or 30 days.</p></li>
-        <li><strong>Granular permissions per link</strong><p>Give out different links to the same note: owner, read only, can write, reply only, or tick only for checklists.</p></li>
+        <li><strong>Self-destruct & burn on read</strong><p>Notes can delete themselves immediately after being read once, or expire automatically after 10 minutes, 1 hour, 1 day, 7 days, or 30 days.</p></li>
+        <li><strong>Granular permissions per link</strong><p>Give out different links to the same note: owner, read only, can write, reply only, tick only for checklists, or suggest changes.</p></li>
         <li><strong>Live collaborative editing</strong><p>Write together in real time through a WebSocket relay. In an encrypted note, everything the relay passes along is encrypted.</p></li>
-        <li><strong>Rich note types</strong><p>Markdown text, checklists you can tick, polls, forms, code notes with syntax colours, and web notes that run in a closed-off frame. Sort your notes into folders and tags, and show any note as a QR code for a phone next to you.</p></li>
+        <li><strong>Rich note types</strong><p>Markdown text, checklists you can tick, polls, forms, code notes with syntax colours, web notes that run in a closed-off frame, and encrypted attachments. Sort your notes into folders and tags, and show any note as a QR code for a phone next to you.</p></li>
         <li><strong>One sign-in for every app: HOP ID</strong><p>Sign in with HOP ID and use the same account in every HOP app, or use NoteHop as a guest without an account.</p></li>
         <li><strong>Single Go binary self-hosting</strong><p>One Go executable of about 20 MB with SQLite built in, nothing else to install, and a one-command installer.</p></li>
       </ul>
@@ -108,7 +108,7 @@
       </details>
       <details>
         <summary>What happens if I lose the link to my note?</summary>
-        <p>For an encrypted note, nobody can recover it. NoteHop has no master key and no backdoor, so the link is the only way in. A basic note can be found again by its link name.</p>
+        <p>For an encrypted note, nobody can recover it. NoteHop has no master key and no backdoor, so the link is the only way in, unless you have an account: then the note is in My notes. A basic note can be found again by its link name.</p>
       </details>
       <details>
         <summary>Can I host NoteHop on my own server?</summary>

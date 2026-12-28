@@ -81,10 +81,10 @@
       <ul class="features">
         <li><strong>Criptografado no seu navegador</strong><p>Seu navegador criptografa a nota com AES-256-GCM antes de salvar. A chave para abrir fica na parte do link depois do # e nunca é enviada ao servidor.</p></li>
         <li><strong>Um servidor que não lê notas criptografadas</strong><p>Numa nota criptografada, o servidor guarda só o texto cifrado, então operadores e dumps do banco de dados não conseguem ler o título nem o texto. Notas básicas são guardadas em texto simples e aparecem marcadas como básicas.</p></li>
-        <li><strong>Autodestruição e queima após leitura</strong><p>Notas podem se autoexcluir após a primeira abertura ou expirar automaticamente em 10 minutos, 1 hora, 1 dia ou 30 dias.</p></li>
-        <li><strong>Permissões granulares por link</strong><p>Distribua links diferentes para a mesma nota: dono, só leitura, pode escrever, só responder ou só marcar nas listas.</p></li>
+        <li><strong>Autodestruição e queima após leitura</strong><p>Notas podem se autoexcluir após a primeira abertura ou expirar automaticamente em 10 minutos, 1 hora, 1 dia, 7 dias ou 30 dias.</p></li>
+        <li><strong>Permissões granulares por link</strong><p>Distribua links diferentes para a mesma nota: dono, só leitura, pode escrever, só responder, só marcar nas listas ou sugerir mudanças.</p></li>
         <li><strong>Colaboração ao vivo em tempo real</strong><p>Escreva junto em tempo real por um relay WebSocket. Numa nota criptografada, tudo o que o relay repassa está criptografado.</p></li>
-        <li><strong>Formatos ricos de nota</strong><p>Texto em Markdown, listas para marcar, enquetes, formulários, notas de código com cores de sintaxe e notas web que rodam num quadro isolado. Organize suas notas em pastas e tags, e mostre qualquer nota como QR code para um celular ao seu lado.</p></li>
+        <li><strong>Formatos ricos de nota</strong><p>Texto em Markdown, listas para marcar, enquetes, formulários, notas de código com cores de sintaxe, notas web que rodam num quadro isolado e anexos criptografados. Organize suas notas em pastas e tags, e mostre qualquer nota como QR code para um celular ao seu lado.</p></li>
         <li><strong>Um único login: HOP ID</strong><p>Entre com o HOP ID e use a mesma conta em todos os apps HOP, ou use o NoteHop como visitante, sem conta.</p></li>
         <li><strong>Binário único em Go para auto-hospedagem</strong><p>Um executável Go de cerca de 20 MB com SQLite embutido, sem mais nada para instalar, e um instalador de um comando.</p></li>
       </ul>
@@ -108,7 +108,7 @@
       </details>
       <details>
         <summary>O que acontece se eu perder o link da minha nota?</summary>
-        <p>Uma nota criptografada ninguém consegue recuperar. O NoteHop não tem chave mestra nem porta dos fundos, então o link é a única entrada. Uma nota básica pode ser reencontrada pelo nome do link.</p>
+        <p>Uma nota criptografada ninguém consegue recuperar. O NoteHop não tem chave mestra nem porta dos fundos, então o link é a única entrada, a não ser que você tenha uma conta: aí a nota está em “Minhas notas”. Uma nota básica pode ser reencontrada pelo nome do link.</p>
       </details>
       <details>
         <summary>Posso hospedar o NoteHop no meu servidor?</summary>

@@ -81,10 +81,10 @@
       <ul class="features">
         <li><strong>Cifrado en tu navegador</strong><p>Tu navegador cifra la nota con AES-256-GCM antes de guardarla. La clave para abrirla va en la parte del enlace que sigue al # y nunca se envía al servidor.</p></li>
         <li><strong>Un servidor que no puede leer notas cifradas</strong><p>En una nota cifrada, el servidor guarda solo el texto cifrado, así que ni los operadores ni los volcados de la base de datos pueden leer su título ni su texto. Las notas básicas se guardan como texto plano y se marcan como básicas.</p></li>
-        <li><strong>Autodestrucción y quemar tras leer</strong><p>Las notas pueden eliminarse inmediatamente tras su primera lectura, o expirar a los 10 minutos, 1 hora, 1 día o 30 días.</p></li>
-        <li><strong>Permisos específicos por enlace</strong><p>Reparte enlaces distintos para la misma nota: propietario, solo lectura, puede escribir, solo responder o solo marcar en las listas.</p></li>
+        <li><strong>Autodestrucción y quemar tras leer</strong><p>Las notas pueden eliminarse inmediatamente tras su primera lectura, o expirar a los 10 minutos, 1 hora, 1 día, 7 días o 30 días.</p></li>
+        <li><strong>Permisos específicos por enlace</strong><p>Reparte enlaces distintos para la misma nota: propietario, solo lectura, puede escribir, solo responder, solo marcar en las listas o sugerir cambios.</p></li>
         <li><strong>Colaboración en tiempo real</strong><p>Escribid juntos en tiempo real mediante un relé WebSocket. En una nota cifrada, todo lo que pasa el relé va cifrado.</p></li>
-        <li><strong>Diversos formatos de nota</strong><p>Texto en Markdown, listas que se pueden marcar, encuestas, formularios, notas de código con colores de sintaxis y notas web que se ejecutan en un marco aislado. Ordena tus notas en carpetas y etiquetas, y muestra cualquier nota como código QR para un móvil que tengas al lado.</p></li>
+        <li><strong>Diversos formatos de nota</strong><p>Texto en Markdown, listas que se pueden marcar, encuestas, formularios, notas de código con colores de sintaxis, notas web que se ejecutan en un marco aislado y archivos adjuntos cifrados. Ordena tus notas en carpetas y etiquetas, y muestra cualquier nota como código QR para un móvil que tengas al lado.</p></li>
         <li><strong>Un solo inicio de sesión: HOP ID</strong><p>Inicia sesión con HOP ID y usa la misma cuenta en todas las apps de HOP, o usa NoteHop como invitado sin cuenta.</p></li>
         <li><strong>Binario único en Go autoalojable</strong><p>Un ejecutable de Go de unos 20 MB con SQLite incluido, sin nada más que instalar y con un instalador de un solo comando.</p></li>
       </ul>
@@ -108,7 +108,7 @@
       </details>
       <details>
         <summary>¿Qué sucede si pierdo el enlace de mi nota?</summary>
-        <p>Una nota cifrada no la puede recuperar nadie. NoteHop no tiene clave maestra ni puerta trasera, así que el enlace es la única entrada. Una nota básica se puede volver a encontrar por el nombre de su enlace.</p>
+        <p>Una nota cifrada no la puede recuperar nadie. NoteHop no tiene clave maestra ni puerta trasera, así que el enlace es la única entrada, salvo que tengas una cuenta: entonces la nota está en «Mis notas». Una nota básica se puede volver a encontrar por el nombre de su enlace.</p>
       </details>
       <details>
         <summary>¿Puedo alojar NoteHop en mi servidor?</summary>

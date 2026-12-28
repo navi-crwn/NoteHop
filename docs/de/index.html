@@ -81,10 +81,10 @@
       <ul class="features">
         <li><strong>Im Browser verschlüsselt</strong><p>Dein Browser verschlüsselt die Notiz mit AES-256-GCM, bevor sie gespeichert wird. Der Schlüssel steht im Teil des Links nach dem # und wird nie an den Server geschickt.</p></li>
         <li><strong>Ein Server, der verschlüsselte Notizen nicht lesen kann</strong><p>Bei einer verschlüsselten Notiz speichert der Server nur den Geheimtext, sodass Betreiber und Datenbank-Dumps weder Titel noch Text lesen können. Einfache Notizen werden als Klartext gespeichert und sind als einfach gekennzeichnet.</p></li>
-        <li><strong>Selbstzerstörung & Löschen nach dem Lesen</strong><p>Notizen können sich direkt nach dem ersten Lesen löschen oder automatisch nach 10 Minuten, 1 Stunde, 1 Tag oder 30 Tagen ablaufen.</p></li>
-        <li><strong>Fein abgestufte Rechte pro Link</strong><p>Gib verschiedene Links zur selben Notiz aus: Besitzer, nur lesen, darf schreiben, nur antworten oder nur abhaken bei Checklisten.</p></li>
+        <li><strong>Selbstzerstörung & Löschen nach dem Lesen</strong><p>Notizen können sich direkt nach dem ersten Lesen löschen oder automatisch nach 10 Minuten, 1 Stunde, 1 Tag, 7 Tagen oder 30 Tagen ablaufen.</p></li>
+        <li><strong>Fein abgestufte Rechte pro Link</strong><p>Gib verschiedene Links zur selben Notiz aus: Besitzer, nur lesen, darf schreiben, nur antworten, nur abhaken bei Checklisten oder Änderungen vorschlagen.</p></li>
         <li><strong>Gemeinsames Bearbeiten live</strong><p>Schreibt gemeinsam in Echtzeit über ein WebSocket-Relay. In einer verschlüsselten Notiz ist alles verschlüsselt, was das Relay weiterreicht.</p></li>
-        <li><strong>Vielfältige Notizarten</strong><p>Markdown-Text, Checklisten zum Abhaken, Umfragen, Formulare, Code-Notizen mit Syntaxfarben und Web-Notizen, die in einem abgeschotteten Rahmen laufen. Ordne deine Notizen in Ordner und Tags und zeig jede Notiz als QR-Code für ein Handy neben dir.</p></li>
+        <li><strong>Vielfältige Notizarten</strong><p>Markdown-Text, Checklisten zum Abhaken, Umfragen, Formulare, Code-Notizen mit Syntaxfarben, Web-Notizen, die in einem abgeschotteten Rahmen laufen, und verschlüsselte Anhänge. Ordne deine Notizen in Ordner und Tags und zeig jede Notiz als QR-Code für ein Handy neben dir.</p></li>
         <li><strong>Eine Anmeldung für alle Apps: HOP ID</strong><p>Melde dich mit HOP ID an und nutze dasselbe Konto in jeder HOP-App, oder nutze NoteHop als Gast ohne Konto.</p></li>
         <li><strong>Selbst hosten mit einem einzigen Go-Programm</strong><p>Ein Go-Programm von etwa 20 MB mit eingebautem SQLite, nichts weiter zu installieren, und ein Installer, der mit einem Befehl auskommt.</p></li>
       </ul>
@@ -108,7 +108,7 @@
       </details>
       <details>
         <summary>Was passiert, wenn ich den Link zu meiner Notiz verliere?</summary>
-        <p>Eine verschlüsselte Notiz kann niemand wiederherstellen. NoteHop hat weder einen Generalschlüssel noch eine Hintertür, der Link ist der einzige Zugang. Eine einfache Notiz lässt sich über ihren Linknamen wiederfinden.</p>
+        <p>Eine verschlüsselte Notiz kann niemand wiederherstellen. NoteHop hat weder einen Generalschlüssel noch eine Hintertür, der Link ist der einzige Zugang, außer du hast ein Konto: Dann steht die Notiz unter „Meine Notizen“. Eine einfache Notiz lässt sich über ihren Linknamen wiederfinden.</p>
       </details>
       <details>
         <summary>Kann ich NoteHop auf meinem eigenen Server betreiben?</summary>
