@@ -81,10 +81,10 @@
       <ul class="features">
         <li><strong>Chiffré dans votre navigateur</strong><p>Votre navigateur chiffre la note avec AES-256-GCM avant de l'enregistrer. La clé pour l'ouvrir se trouve dans la partie du lien après le # et n'est jamais envoyée au serveur.</p></li>
         <li><strong>Un serveur qui ne peut pas lire les notes chiffrées</strong><p>Pour une note chiffrée, le serveur ne stocke que le texte chiffré : ni les opérateurs ni les copies de la base de données ne peuvent en lire le titre ou le texte. Les notes basiques sont stockées en clair et signalées comme basiques.</p></li>
-        <li><strong>Autodestruction et lecture unique</strong><p>Les notes peuvent s’autodétruire dès leur première ouverture ou expirer après 10 minutes, 1 heure, 1 jour ou 30 jours.</p></li>
-        <li><strong>Permissions modulables par lien</strong><p>Donnez des liens différents pour la même note : propriétaire, lecture seule, écriture, réponse seule ou cases à cocher seules pour les listes.</p></li>
+        <li><strong>Autodestruction et lecture unique</strong><p>Les notes peuvent s’autodétruire dès leur première ouverture ou expirer après 10 minutes, 1 heure, 1 jour, 7 jours ou 30 jours.</p></li>
+        <li><strong>Permissions modulables par lien</strong><p>Donnez des liens différents pour la même note : propriétaire, lecture seule, écriture, réponse seule, cases à cocher seules pour les listes ou suggestions.</p></li>
         <li><strong>Collaboration en temps réel</strong><p>Écrivez à plusieurs en temps réel via un relais WebSocket. Dans une note chiffrée, tout ce que le relais transmet est chiffré.</p></li>
-        <li><strong>Formats de notes variés</strong><p>Texte Markdown, listes à cocher, sondages, formulaires, notes de code avec coloration syntaxique et notes web qui tournent dans un cadre isolé. Rangez vos notes dans des dossiers et des tags, et affichez n'importe quelle note en QR code pour un téléphone à côté de vous.</p></li>
+        <li><strong>Formats de notes variés</strong><p>Texte Markdown, listes à cocher, sondages, formulaires, notes de code avec coloration syntaxique, notes web qui tournent dans un cadre isolé et pièces jointes chiffrées. Rangez vos notes dans des dossiers et des tags, et affichez n'importe quelle note en QR code pour un téléphone à côté de vous.</p></li>
         <li><strong>Connexion unique : HOP ID</strong><p>Connectez-vous avec HOP ID et gardez le même compte dans toutes les applis HOP, ou utilisez NoteHop en invité, sans compte.</p></li>
         <li><strong>Binaire Go unique auto-hébergeable</strong><p>Un seul exécutable Go d'environ 20 Mo avec SQLite intégré, rien d'autre à installer, et un installateur en une commande.</p></li>
       </ul>
@@ -108,7 +108,7 @@
       </details>
       <details>
         <summary>Que se passe-t-il si je perds le lien de ma note ?</summary>
-        <p>Une note chiffrée, personne ne peut la récupérer. NoteHop n'a ni clé maîtresse ni porte dérobée : le lien est la seule entrée. Une note basique se retrouve grâce au nom de son lien.</p>
+        <p>Une note chiffrée, personne ne peut la récupérer. NoteHop n'a ni clé maîtresse ni porte dérobée : le lien est la seule entrée, sauf si vous avez un compte : la note est alors dans « Mes notes ». Une note basique se retrouve grâce au nom de son lien.</p>
       </details>
       <details>
         <summary>Puis-je héberger NoteHop sur mon propre serveur ?</summary>

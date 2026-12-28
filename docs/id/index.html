@@ -81,10 +81,10 @@
       <ul class="features">
         <li><strong>Dienkripsi di browser Anda</strong><p>Browser Anda mengenkripsi catatan dengan AES-256-GCM sebelum disimpan. Kunci untuk membukanya ada di bagian tautan setelah tanda # dan tidak pernah dikirim ke server.</p></li>
         <li><strong>Server yang tidak bisa membaca catatan terenkripsi</strong><p>Untuk catatan terenkripsi, server hanya menyimpan teks sandi, jadi operator dan dump database tidak bisa membaca judul maupun isinya. Catatan dasar disimpan sebagai teks biasa dan ditandai sebagai dasar.</p></li>
-        <li><strong>Hapus otomatis & bakar setelah dibaca</strong><p>Catatan dapat menghapus diri seketika setelah dibuka sekali, atau kedaluwarsa otomatis setelah 10 menit, 1 jam, 1 hari, atau 30 hari.</p></li>
-        <li><strong>Hak akses bertingkat per tautan</strong><p>Bagikan tautan berbeda untuk catatan yang sama: pemilik, hanya baca, boleh menulis, hanya membalas, atau hanya mencentang untuk daftar periksa.</p></li>
+        <li><strong>Hapus otomatis & bakar setelah dibaca</strong><p>Catatan dapat menghapus diri seketika setelah dibuka sekali, atau kedaluwarsa otomatis setelah 10 menit, 1 jam, 1 hari, 7 hari, atau 30 hari.</p></li>
+        <li><strong>Hak akses bertingkat per tautan</strong><p>Bagikan tautan berbeda untuk catatan yang sama: pemilik, hanya baca, boleh menulis, hanya membalas, hanya mencentang untuk daftar periksa, atau mengusulkan perubahan.</p></li>
         <li><strong>Kolaborasi langsung real-time</strong><p>Menulis bersama secara real time lewat relay WebSocket. Pada catatan terenkripsi, semua yang diteruskan relay sudah terenkripsi.</p></li>
-        <li><strong>Beragam format catatan</strong><p>Teks Markdown, daftar periksa yang bisa dicentang, polling, formulir, catatan kode dengan warna sintaks, dan catatan web yang berjalan di bingkai tertutup. Susun catatan ke dalam folder dan tag, dan tampilkan catatan mana pun sebagai kode QR untuk ponsel di dekat Anda.</p></li>
+        <li><strong>Beragam format catatan</strong><p>Teks Markdown, daftar periksa yang bisa dicentang, polling, formulir, catatan kode dengan warna sintaks, catatan web yang berjalan di bingkai tertutup, dan lampiran terenkripsi. Susun catatan ke dalam folder dan tag, dan tampilkan catatan mana pun sebagai kode QR untuk ponsel di dekat Anda.</p></li>
         <li><strong>Satu login untuk semua app: HOP ID</strong><p>Masuk dengan HOP ID dan pakai akun yang sama di semua aplikasi HOP, atau pakai NoteHop sebagai tamu tanpa akun.</p></li>
         <li><strong>Biner tunggal Go mandiri</strong><p>Satu program Go sekitar 20 MB dengan SQLite bawaan, tanpa yang lain untuk dipasang, dan penginstal satu perintah.</p></li>
       </ul>
@@ -108,7 +108,7 @@
       </details>
       <details>
         <summary>Apa yang terjadi jika saya kehilangan tautan catatan saya?</summary>
-        <p>Catatan terenkripsi tidak bisa dipulihkan siapa pun. NoteHop tidak punya kunci utama maupun pintu belakang, jadi tautan adalah satu-satunya jalan masuk. Catatan dasar bisa ditemukan lagi lewat nama tautannya.</p>
+        <p>Catatan terenkripsi tidak bisa dipulihkan siapa pun. NoteHop tidak punya kunci utama maupun pintu belakang, jadi tautan adalah satu-satunya jalan masuk, kecuali Anda punya akun: catatannya ada di “Catatanku”. Catatan dasar bisa ditemukan lagi lewat nama tautannya.</p>
       </details>
       <details>
         <summary>Bisakah saya meng-host NoteHop di server saya sendiri?</summary>
