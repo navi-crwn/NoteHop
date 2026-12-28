@@ -302,8 +302,8 @@
       open: function (i) { open(i); },
       add: function (n) { sync(); files.push({ n: n, c: '' }); open(files.length - 1); opts.changed(); },
       rename: function (i, n) { files[i].n = n; ex.draw(); opts.changed(); },
-      remove: function (i) { sync(); files.splice(i, 1); if (active >= files.length) active = files.length - 1; ta.value = files[active].c; ex.draw(); opts.refresh(); opts.changed(); },
-      template: function (t) { files = copyTpl(t); active = 0; ta.value = files[0].c; ex.draw(); opts.refresh(); opts.changed(); }
+      remove: function (i) { sync(); files.splice(i, 1); if (active >= files.length) active = files.length - 1; NH.setText(ta, files[active].c); ex.draw(); opts.refresh(); opts.changed(); },
+      template: function (t) { files = copyTpl(t); active = 0; NH.setText(ta, files[0].c); ex.draw(); opts.refresh(); opts.changed(); }
     });
     var runBtn = h('button.btn.sm.primary.wr-run-btn', { type: 'button', title: 'Ctrl+Enter' }, NH.icon('play'), h('span', NH.t('web.run')));
     runBtn.addEventListener('click', function () { run(); tabs.show('result'); });
@@ -329,7 +329,7 @@
     function open(i) {
       sync();
       active = Math.max(0, Math.min(i, files.length - 1));
-      ta.value = files[active].c;
+      NH.setText(ta, files[active].c);
       ta.setSelectionRange(0, 0);
       ta.scrollTop = 0;
       ex.draw();
@@ -347,7 +347,7 @@
         var at = files.map(function (f) { return f.n; }).indexOf(name);
         var same = at !== -1 && files[at].c === ta.value;
         active = at !== -1 ? at : Math.max(0, files.map(function (f) { return kind(f.n); }).indexOf('html'));
-        if (!same) ta.value = files[active].c;
+        if (!same) NH.setText(ta, files[active].c);
         else ta.setSelectionRange(sel[0], sel[1]);
         ex.draw();
       },

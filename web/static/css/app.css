@@ -530,6 +530,7 @@ details.spoiler[open] { padding-bottom: 4px; }
 .page-head p { margin: 0; }
 .note-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
 .note-row { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border: 1px solid var(--line); border-radius: 13px; background: var(--panel); }
+.note-list > .note-row { content-visibility: auto; contain-intrinsic-size: auto 70px; } /* rows outside the window cost nothing */
 .note-row { scroll-margin-block: 72px calc(var(--bulk-h, 0px) + 24px); }
 .note-row.gone { opacity: .55; }
 .note-row.picked { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, var(--panel)); }

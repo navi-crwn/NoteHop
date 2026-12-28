@@ -221,7 +221,21 @@
     delete selected[tok];
     drawLabelFilters();
   });
+  // The first rows at once, the others in small parts: with thousands of notes the page must still answer to every key
+  // in the search. A new draw drops what is left of the one before.
+  var turn = 0;
+  function fill(list, row) {
+    var mine = turn, i = 0;
+    (function part() {
+      if (mine !== turn) return;
+      var f = document.createDocumentFragment(), end = Math.min(list.length, i + (i ? 150 : 60)), first = !i;
+      for (; i < end; i++) f.appendChild(row(list[i]));
+      if (first) ul.replaceChildren(f); else ul.appendChild(f);
+      if (i < list.length) setTimeout(part, 0);
+    })();
+  }
   function draw() {
+    turn++;
     if (group === 'device') return drawDevice();
     var q = filter.value.trim().toLowerCase();
     if (!rows.length) {
@@ -247,7 +261,7 @@
       ul.replaceChildren(h('li.empty', kids));
       return;
     }
-    ul.replaceChildren.apply(ul, shown.map(function (r) {
+    fill(shown, function (r) {
       var n = r.n, info = NH.modeInfo[n.mode];
       var meta = [NH.t(n.encrypted ? 'pill.encrypted' : 'pill.public'), info.label, NH.t('meta.changed', { ago: NH.ago(n.updated) })];
       if (n.password) meta.splice(1, 0, NH.t('pill.password')); // a lock on a basic note, a second password on an encrypted one
@@ -299,7 +313,7 @@
       // On a phone two or more actions get a line of their own, so the title keeps the width (app.css).
       var row = h('li.note-row' + (acts.children.length > 1 ? '.acts-below' : '') + (pick.checked ? '.picked' : ''), h('label.pick', pick), h('span.mode-ico', { title: info.label }, NH.icon(n.frozen ? 'snow' : info.icon)), body, acts);
       return row;
-    }));
+    });
   }
 
 

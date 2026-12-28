@@ -84,6 +84,22 @@ const box = (p, sel) => p.$eval(sel, e => { const r = e.getBoundingClientRect();
     await p.goto(BASE + '/new?lang=en'); await p.setViewportSize({ width: 1440, height: 900 });
   });
 
+  // The browser works out dir="auto" again for every piece it puts in: measured against the same text without it, so that
+  // a slow computer does not matter.
+  await guard('a long note', async () => {
+    await p.goto(BASE + '/new?lang=en'); await p.waitForTimeout(400); await p.click('.seg [data-view="write"]');
+    const r = await p.evaluate(() => {
+      const text = Array.from({ length: 5000 }, (_, i) => `## Heading ${i}\n\n- [ ] task a ${i}\n- [x] task b ${i}\n\nsome words\n\n`).join('');
+      const time = f => { const t = performance.now(); f(); return performance.now() - t; };
+      const el = document.querySelector('.ed-preview'), ta = document.querySelector('.ed-src');
+      NHMD.render(el, 'warm up', {}); el.removeAttribute('dir'); const plain = time(() => NHMD.render(el, text, {})); el.replaceChildren(); el.setAttribute('dir', 'auto');
+      const auto = time(() => NHMD.render(el, text, {})), rtl = (NHMD.render(el, '\u05e9\u05dc\u05d5\u05dd', {}), getComputedStyle(el).direction);
+      return { plain, auto, rtl, dir: el.getAttribute('dir') + ta.getAttribute('dir') };
+    });
+    ok('is drawn as fast as without looking for the direction of its text', r.auto < r.plain * 3 + 100, `${Math.round(r.auto)} ms, without: ${Math.round(r.plain)}`);
+    ok('and the direction is still found', r.rtl === 'rtl' && r.dir === 'autoauto', JSON.stringify(r));
+  });
+
   await guard('web note: divider', async () => {
     await p.goto(BASE + '/new?lang=en'); await p.evaluate(() => localStorage.removeItem('nh_web_split')); await p.reload(); await p.waitForTimeout(500);
     await p.click('.ed-type-btn'); await p.click('.ed-type-list [data-type="web"]'); await p.waitForTimeout(700);

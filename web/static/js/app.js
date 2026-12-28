@@ -130,6 +130,23 @@
     });
   };
 
+  // dir="auto": the browser works out the direction of the text again for every piece that is put in, so a long note
+  // took ten seconds. This takes the attribute off while f fills el, and puts it back once.
+  NH.fill = function (el, f) {
+    var dir = el.getAttribute('dir');
+    if (dir !== 'auto') return f();
+    el.removeAttribute('dir');
+    try { return f(); } finally { el.setAttribute('dir', dir); }
+  };
+  NH.setText = function (field, text) { NH.fill(field, function () { field.value = text; }); };
+  // The same for a long text that somebody pastes: the browser puts it in itself, right after this event.
+  document.addEventListener('paste', function (e) {
+    var t = e.target, text = e.clipboardData && e.clipboardData.getData('text/plain');
+    if (!text || text.length < 20000 || !t.matches || !t.matches('textarea[dir=auto]')) return;
+    t.removeAttribute('dir');
+    setTimeout(function () { t.setAttribute('dir', 'auto'); }, 0);
+  }, true);
+
   // "Open it if I'm away" on a note that ends first: it would be deleted without ever opening. What to tell its owner.
   NH.awayTooLate = function (m) {
     return m.dms_days > 0 && m.expires > 0 && m.open_at >= m.expires ? NH.t('dms.late', { expires: NH.date(m.expires), time: m.open_at }) : '';
