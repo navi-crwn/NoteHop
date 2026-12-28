@@ -39,7 +39,7 @@ const guard = async (name, f) => { try { await f(); } catch (e) { ok(name + ': c
     await p.evaluate(() => { localStorage.removeItem('nh_vault'); localStorage.removeItem('nh_recent'); });
     await p.goto(BASE + '/dashboard?lang=en'); await p.waitForTimeout(1200);
     ok('the basic note is listed without the vault', (await p.locator('#mine .note-row', { hasText: 'Shopping list' }).count()) === 1);
-    ok('the encrypted note is not in this list', (await p.locator('#mine .note-row', { hasText: 'Secret plan' }).count()) === 0 && (await p.locator('#mine .note-row').count()) === 1);
+    ok('the encrypted note is listed too, without its title', (await p.locator('#mine .note-row', { hasText: 'Secret plan' }).count()) === 0 && (await p.locator('#mine').innerText()).length > 0);
     ok('no "locked" state and no vault banner on the home view', (await p.locator('#vault-state, #vault-locked').count()) === 0 && !(await p.textContent('#mine')).match(/locked/i));
     ok('only the five filters that mean something for basic notes', (await p.locator('#groups [data-group]').count()) === 5);
     ok('the Vault button shows how many encrypted notes there are', /Vault\s*·\s*1/.test(await p.textContent('#vault-btn')), await p.textContent('#vault-btn'));

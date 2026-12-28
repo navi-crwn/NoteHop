@@ -988,6 +988,8 @@ body.sheet-open { overflow: hidden; }
   .compose .starters { margin: 0 -10px 10px; padding: 0 10px 2px; width: calc(100% + 20px); }
   /* the chips keep their words and wrap; the Create button stays at the bottom of the screen */
   .chips { gap: 6px; margin-inline: -10px; padding-inline: 10px; }
+  .chips > .pick { min-width: 0; max-width: 100%; }
+  .chip-btn .pick-val { white-space: normal; line-height: 1.25; text-align: start; }
   .chip-btn { padding: 0 9px; gap: 5px; font-size: 13px; }
   .create-row #create { position: fixed; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 30; width: auto; height: 44px; margin: 0; box-shadow: 0 10px 30px rgba(10, 12, 20, .35); }
   body[data-page=new] main { padding-bottom: 84px; }

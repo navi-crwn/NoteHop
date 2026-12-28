@@ -30,6 +30,7 @@ What changed in NoteHop, newest first, written for the people who use it.
 - **Notes stay open after a new username.** A browser that had your vault open no longer asks for the vault key again when your username changes.
 - **Suspended accounts: their public page and basic notes are not shown.** They come back when the account is active again. A suspension that was lifted while NoteHop was offline now ends at your next sign-in.
 - **Deleted accounts leave nothing behind.** Deleting a HOP ID also removes its reports, attachments and open sign-ins here.
+- **New note on a phone.** In Russian the page was wider than the screen, because a settings button did not fit. Long button texts now take two lines.
 - **Import with a locked vault.** NoteHop now asks you to unlock the vault first. Before, encrypted notes from the file could not be opened afterwards.
 - **Counts in every language.** "1 note", "2 notes" and their forms in the other languages replace "note(s)".
 - **Signing out.** A picture or a link on another site can no longer sign you out.

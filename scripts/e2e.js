@@ -84,6 +84,7 @@ const closeMenus = p => p.evaluate(() => { document.querySelectorAll('.pick[open
     const states = await v.$$eval('#n-view input[type=checkbox]', xs => xs.map(x => x.checked));
     ok('Checklist: tick persists after reload', JSON.stringify(states) === '[false,false,true]', JSON.stringify(states));
     await p.reload(); await p.waitForSelector('#note:not(.hide)');
+    if (await p.isVisible('#act-edit')) { await p.click('#act-edit'); await p.waitForSelector('.ed-src'); await p.waitForTimeout(400); } // the owner's note opens for reading
     const src = await p.$eval('.ed-src', t => t.value);
     ok('Checklist: admin editor shows tick on the right line', /- \[x\] roti/.test(src) && /- \[ \] bukan tugas/.test(src), JSON.stringify(src));
     // read-only link must not allow ticking
