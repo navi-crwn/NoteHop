@@ -1763,7 +1763,7 @@
   "err.link_expired": "El acceso para vincular ha caducado. Empieza de nuevo.",
   "err.link_taken": "Esta HOP ID ya tiene su propia cuenta de NoteHop. Las cuentas nunca se fusionan.",
   "err.login_use_hopid": "Esta cuenta entra con {name}. Usa el botón de {name}.",
-  "sec.unsure": "Tu nombre de usuario ha cambiado y es posible que tus códigos de recuperación sigan vinculados al anterior. Crea códigos nuevos ahora, mientras tu clave de la bóveda todavía funciona. Si alguna vez necesitas los antiguos, escribe en la página de recuperación el nombre de usuario que tenías entonces.",
+  "sec.unsure": "Tu nombre de usuario ha cambiado y es posible que tus códigos de recuperación sigan vinculados al anterior. Crea códigos nuevos ahora, mientras tu llave de la bóveda todavía funciona. Si alguna vez necesitas los antiguos, escribe en la página de recuperación el nombre de usuario que tenías entonces.",
   "rec.old_name": "Nombre de usuario cuando creaste los códigos (opcional)",
   "rec.old_name_hint": "Si tu nombre de usuario ha cambiado desde entonces, los códigos antiguos necesitan el que tenías.",
   "profile.hidden": "No se muestra: en los ajustes de tu HOP ID elegiste no decir quién hizo lo que compartes.",

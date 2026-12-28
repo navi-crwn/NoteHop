@@ -1763,7 +1763,7 @@
   "err.link_expired": "La connexion pour l’association a expiré. Recommencez.",
   "err.link_taken": "Ce HOP ID a déjà son propre compte NoteHop. Les comptes ne sont jamais fusionnés.",
   "err.login_use_hopid": "Ce compte se connecte avec {name}. Utilisez le bouton {name}.",
-  "sec.unsure": "Votre nom d’utilisateur a changé, et vos codes de récupération sont peut-être encore liés à l’ancien. Créez de nouveaux codes maintenant, tant que votre clé de coffre fonctionne encore. Si vous avez un jour besoin des anciens, saisissez sur la page de récupération le nom que vous aviez alors.",
+  "sec.unsure": "Votre nom d’utilisateur a changé, et vos codes de récupération sont peut-être encore liés à l’ancien. Créez de nouveaux codes maintenant, tant que votre clé du coffre fonctionne encore. Si vous avez un jour besoin des anciens, saisissez sur la page de récupération le nom que vous aviez alors.",
   "rec.old_name": "Nom d’utilisateur au moment de créer les codes (facultatif)",
   "rec.old_name_hint": "Si votre nom d’utilisateur a changé depuis, les anciens codes ont besoin de celui que vous aviez.",
   "profile.hidden": "Non affichée : dans les réglages de votre HOP ID, vous avez choisi de ne pas dire qui a créé ce que vous partagez.",

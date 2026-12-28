@@ -522,6 +522,8 @@ details.spoiler[open] { padding-bottom: 4px; }
 .label-chip svg { width: 13px; height: 13px; flex: none; }
 .bulk-bar { position: sticky; bottom: 12px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 12px; padding: 10px 14px; border: 1px solid var(--accent); border-radius: 14px; background: var(--panel); box-shadow: 0 8px 28px rgba(0,0,0,.14); }
 .bulk-bar[hidden] { display: none; }
+.bulk-bar #bulk-clear { position: relative; }
+.bulk-bar #bulk-clear svg { display: none; }
 .bulk-bar .pick-all { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; }
 .bulk-bar .btn-row { margin-inline-start: auto; flex-wrap: wrap; }
 .label-have { border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px 0; margin: 0 0 12px; }
@@ -529,10 +531,13 @@ details.spoiler[open] { padding-bottom: 4px; }
 @media (max-width: 640px) {
   /* two lines: what is picked, and the four actions with the icon above the word */
   .bulk-bar { bottom: 8px; padding: 6px 8px 8px; gap: 6px 10px; }
-  .bulk-bar .pick-all { min-height: 44px; padding-inline-start: 6px; }
-  .bulk-bar #bulk-clear { margin-inline-start: auto; padding-inline: 8px; }
-  .bulk-bar .btn-row { margin-inline-start: 0; width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-  .bulk-bar .btn-row .btn { flex-direction: column; justify-content: center; gap: 3px; height: auto; min-height: 50px; padding: 5px 2px; font-size: 11.5px; line-height: 1.2; white-space: normal; overflow-wrap: anywhere; text-align: center; }
+  .bulk-bar .pick-all { flex: 1 1 0; min-width: 0; min-height: 44px; padding-inline-start: 6px; line-height: 1.25; }
+  .bulk-bar .pick-all input { flex: none; }
+  .bulk-bar #bulk-clear { width: 44px; min-height: 44px; padding: 0; justify-content: center; }
+  .bulk-bar #bulk-clear svg { display: block; }
+  .bulk-bar #bulk-clear span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .bulk-bar .btn-row { margin-inline-start: 0; width: 100%; flex-wrap: nowrap; gap: 6px; }
+  .bulk-bar .btn-row .btn { flex: 1 1 auto; flex-direction: column; justify-content: center; gap: 3px; height: auto; min-height: 50px; padding: 5px 2px; font-size: 11.5px; line-height: 1.2; white-space: normal; text-align: center; }
 }
 .note-link { flex: 1; min-width: 0; display: grid; color: var(--text); }
 .note-link:hover { text-decoration: none; }
