@@ -14,7 +14,7 @@ async function page(b, opts) {
   const ctx = (await b.newContext(Object.assign({ permissions: ['clipboard-read', 'clipboard-write'] }, opts || {})).then(async c => { await c.addInitScript(() => { try { localStorage.setItem('nh_tour', '1'); } catch (e) {} }); return c; }));
   const p = await ctx.newPage();
   p.on('pageerror', e => errs.push(e.message)); require('./e2e-dialogs')(p);
-  p.on('console', m => { if (m.type() === 'error' && !/status of 4\d\d/.test(m.text())) errs.push(m.text()); });
+  p.on('console', m => { if (m.type() === 'error' && !/^https:\/\/hel\.ink\//.test(m.location().url) && !/status of 4\d\d/.test(m.text())) errs.push(m.text()); });
   return p;
 }
 async function create(p, { title = '', body = '', mode = 'read', pw = '', pills = [], fill = {} } = {}) {
@@ -22,7 +22,7 @@ async function create(p, { title = '', body = '', mode = 'read', pw = '', pills 
   if (title) await p.fill('#title', title);
   if (body) await p.fill('.ed-src', body);
   await pickMode(p, mode);
-  if (pw) { await p.click('#opt-password > summary'); await p.click('label:has(input[data-feature=password])'); await p.fill('#password', pw); }
+  if (pw) { await p.evaluate(() => { document.getElementById('opt-who').open = false; }); await p.click('#opt-password > summary'); await p.click('label:has(input[data-feature=password])'); await p.fill('#password', pw); }
   // The decoy switch and its fields live in the password chip, and opening
   // "Other settings" closes the chips: configure the decoy first.
   if (pills.includes('decoy')) {
@@ -124,7 +124,7 @@ const closeMenus = p => p.evaluate(() => { document.querySelectorAll('.pick[open
     await create(c, { title: 'Tamu', body: 'dibuat sebelum login' });
     await c.goto(BASE + '/register'); const user = 's' + Date.now().toString(36);
     await c.fill('#username', user); await c.fill('#password', 'katasandi-panjang'); await c.fill('#password2', 'katasandi-panjang');
-    await c.click('#auth-form button[type=submit]'); await c.waitForURL(/dashboard/, { timeout: 30000 }); await c.goto(BASE + '/dashboard?view=vault');
+    await c.click('#auth-form button[type=submit]'); await c.waitForURL(/dashboard/, { timeout: 30000 });
     await c.waitForSelector('#claim:not(.hide)'); await c.click('#claim button'); await c.waitForTimeout(1500); await c.waitForSelector('#mine .note-row', { timeout: 15000 });
     ok('claim: guest note now in account', (await c.textContent('#mine')).includes('Tamu'));
     await c.click('#mine .note-row a.note-link'); await c.waitForSelector('#note:not(.hide)');
@@ -139,7 +139,7 @@ const closeMenus = p => p.evaluate(() => { document.querySelectorAll('.pick[open
     await c.click('#diff-share'); await c.waitForTimeout(1200);
     ok('diff page: shared', /\/\w{8,}#k=/.test(await c.evaluate(() => navigator.clipboard.readText())));
   } catch (e) {
-    ok('FATAL', false, e.message.split('\n').slice(0, 4).join(' | '));
+    ok('FATAL', false, e.message.split('\n').slice(0, 16).join(' | '));
   }
   console.log(R.join('\n')); console.log('errors:', errs);
   await b.close();

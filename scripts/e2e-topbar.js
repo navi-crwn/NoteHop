@@ -120,6 +120,24 @@ async function page(b, w, lang, cookie) {
     });
   }
 
+  // ---------- every language at every width up to a laptop: nothing cut, the links on one line and clear of the buttons ----------
+  for (const lang of ['en', 'zh-CN', 'de', 'id', 'ja', 'pt-BR', 'es', 'fr', 'ru']) await guard('bar ' + lang, async () => {
+    const p = await page(b, 1280, lang), bad = [];
+    await p.goto(BASE + '/faq?lang=' + lang);
+    for (let w = 320; w <= 1100; w += 12) {
+      await p.setViewportSize({ width: w, height: 800 });
+      const r = await p.evaluate(() => {
+        const box = e => e.getBoundingClientRect(), links = document.querySelector('.nav-links'), right = document.querySelector('.nav-r');
+        const cut = Math.max(...[...right.children].filter(e => e.offsetWidth).map(e => box(e).right)) > innerWidth || document.documentElement.scrollWidth > innerWidth;
+        const a = getComputedStyle(links).position === 'absolute' ? [] : [...links.children].filter(e => e.offsetWidth);
+        return { cut, touch: a.some(e => box(e).right > box(right).left), rows: new Set(a.map(e => e.offsetHeight > 48 || Math.round(box(e).top))).size };
+      });
+      if (r.cut || r.touch || r.rows > 1) bad.push(w + ' ' + JSON.stringify(r));
+    }
+    ok(`${lang}: the bar fits from 320 to 1100px`, !bad.length, bad.slice(0, 3).join(', '));
+    await p.context().close();
+  });
+
   // ---------- /nearby: the whole pairing code is visible ----------
   for (const w of [1440, 390, 360]) await guard('nearby ' + w, async () => {
     const p = await page(b, w, 'en');
@@ -130,6 +148,18 @@ async function page(b, w, lang, cookie) {
     const room = await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
     ok(`nearby ${w}px: no sideways scroll`, room);
     await p.context().close();
+  });
+
+  // ---------- card grids on a desktop screen ----------
+  for (const w of [1100, 1280, 1440]) for (const path of ['/', '/features']) await guard(`grid ${w} ${path}`, async () => {
+    const c = await b.newContext({ viewport: { width: w, height: 900 } });
+    await c.addInitScript(() => { try { localStorage.setItem('nh_tour', '1'); } catch (e) {} });
+    const p = await c.newPage();
+    await p.goto(BASE + path + '?lang=en');
+    const out = await p.$$eval('main .hop-bento', gs => gs.map(g => ({ g: g.getBoundingClientRect(), p: g.parentElement.getBoundingClientRect(), last: Math.max(...[...g.children].map(x => x.getBoundingClientRect().right)) }))
+      .filter(x => x.last > x.p.right + 1).map(x => Math.round(x.last - x.p.right)));
+    ok(`${path} ${w}px: the cards stay inside their page`, !out.length, out.join(', ') + (out.length ? ' px too wide' : ''));
+    await c.close();
   });
 
   await b.close();

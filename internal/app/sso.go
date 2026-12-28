@@ -9,7 +9,7 @@ import (
 	"log"
 	"net/http"
 	"net/url"
-	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -25,7 +25,10 @@ import (
 // server's user id. Since NoteHop never sees that password, the vault key
 // for the dashboard comes from a separate phrase (see apiVault).
 
-const ssoCookie = "nh_sso"
+const (
+	ssoCookie = "nh_sso"
+	outCookie = "nh_out" // signed out by the hub, see ssoLogout
+)
 
 type ssoTicket struct {
 	Sub      string   `json:"sub"`
@@ -37,12 +40,14 @@ type ssoTicket struct {
 	Admin    bool     `json:"admin"`
 	Roles    []string `json:"roles"` // v2: nil when absent; present means promote or demote the local role
 	Status   string   `json:"status"`
-	AuthTime int64    `json:"auth_time"` // v2: when the person last signed in for real at the account server; 0 = unknown
-	State    string   `json:"state"`
-	Iat      int64    `json:"iat"`
-	Exp      int64    `json:"exp"`
-	Jti      string   `json:"jti"`
-	V        int      `json:"v"`
+	// v2: "say who made what I share" at the account server; nil when absent.
+	ShowOwner *bool  `json:"show_owner"`
+	AuthTime  int64  `json:"auth_time"` // v2: when the person last signed in for real at the account server; 0 = unknown
+	State     string `json:"state"`
+	Iat       int64  `json:"iat"`
+	Exp       int64  `json:"exp"`
+	Jti       string `json:"jti"`
+	V         int    `json:"v"`
 }
 
 // roleFromRoles maps the account server's roles to the local role: the
@@ -285,15 +290,38 @@ var errRegClosed = errors.New("registration closed")
 // Existing password accounts are never matched here (they have no e-mail);
 // their owner links them on purpose from the security page (linkhopid.go).
 func (a *App) linkSSOUser(t *ssoTicket) (*db.User, error) {
-	prof := db.User{SSOID: t.Sub, Email: clip(t.Email, 254), DisplayName: clip(t.Name, 60), Avatar: a.avatarURL(t.Avatar)}
+	prof := db.User{SSOID: t.Sub, Email: clip(t.Email, 254), DisplayName: clip(t.Name, 60), Avatar: a.avatarURL(t.Avatar),
+		ShowOwner: t.ShowOwner == nil || *t.ShowOwner}
 	if t.Roles != nil {
 		prof.Role = a.roleFromRoles(t.Roles)
 	}
 	for try := 0; try < 6; try++ {
 		u, err := a.db.UserBySSO(t.Sub)
 		if err == nil {
-			u.Email, u.DisplayName, u.Avatar = prof.Email, prof.DisplayName, prof.Avatar
+			// A ticket lives two minutes. A profile or a suspension the hub sent after making this one is newer and stays.
+			made := t.Iat * 1000
+			newer := u.ProfileAt > made
+			if !newer {
+				u.Email, u.DisplayName, u.Avatar = prof.Email, prof.DisplayName, prof.Avatar
+			}
+			if !newer && t.ShowOwner != nil {
+				u.ShowOwner = *t.ShowOwner
+			}
 			if err := a.db.UpdateSSOProfile(u); err != nil {
+				return nil, err
+			}
+			// Otherwise the ticket counts: the hub calls the account active now, so a missed "active" is repaired by signing in.
+			if t.Status != "" && made > u.StatusAt {
+				if err := a.setStatus(u, t.Status); err != nil {
+					return nil, err
+				}
+			}
+			if !newer {
+				if _, err := a.takeHubName(u, t.Username); err != nil {
+					return nil, err
+				}
+			}
+			if err := a.db.SetHubTimes(u.ID, ticketTime(t, t.Status != ""), ticketTime(t, true)); err != nil {
 				return nil, err
 			}
 			// A v2 ticket carries roles: it promotes and demotes alike.
@@ -310,15 +338,16 @@ func (a *App) linkSSOUser(t *ssoTicket) (*db.User, error) {
 			return nil, errRegClosed
 		}
 		u = &prof
-		u.Username = ssoUsername(t.Email, try)
-		// The account server's own username is preferred the first time.
-		if try == 0 && userRe.MatchString(t.Username) {
-			u.Username = t.Username
-		}
-		if a.usernameProblem(u.Username) != "" {
-			u.Username = ssoUsername("user@", try+1) // e-mail named after a reserved word
+		// The name from the account server, or one that says nothing: never one made from the e-mail address, which
+		// would show on /@name.
+		u.Username = neutralName()
+		if n := strings.ToLower(strings.TrimSpace(t.Username)); try == 0 && a.goodHubName(n) {
+			u.Username = n
 		}
 		err = a.db.CreateSSOUser(u)
+		if err == nil {
+			err = a.db.SetHubTimes(u.ID, ticketTime(t, t.Status != ""), ticketTime(t, true))
+		}
 		if !errors.Is(err, db.ErrTaken) {
 			return u, err
 		}
@@ -328,29 +357,19 @@ func (a *App) linkSSOUser(t *ssoTicket) (*db.User, error) {
 	return nil, errors.New("no free username")
 }
 
-var notUserChar = regexp.MustCompile(`[^a-z0-9_]+`)
-
-// ssoUsername makes a username from the email's local part, with a random
-// suffix after the first attempt.
-func ssoUsername(email string, try int) string {
-	local, _, _ := strings.Cut(strings.ToLower(email), "@")
-	base := strings.Trim(notUserChar.ReplaceAllString(local, "_"), "_")
-	if len(base) > 24 {
-		base = base[:24]
+// ticketTime is when the hub made a ticket, in unix milliseconds like the time of an event; 0 when it does not count.
+func ticketTime(t *ssoTicket, counts bool) int64 {
+	if !counts {
+		return 0
 	}
-	if len(base) < 3 {
-		base = "user"
-	}
-	if try == 0 {
-		return base
-	}
-	return base + "_" + strings.ToLower(randToken(5))
+	return t.Iat * 1000
 }
 
+// clip keeps the first n letters. Letters, not bytes: a cut inside one leaves a broken character.
 func clip(s string, n int) string {
 	s = strings.TrimSpace(s)
-	if len(s) > n {
-		return s[:n]
+	if r := []rune(s); len(r) > n {
+		return strings.TrimSpace(string(r[:n]))
 	}
 	return s
 }
@@ -474,20 +493,63 @@ func (a *App) hubLogoutURL() string {
 // ssoLogout is a step of the account server's chained logout: signing out
 // there (or in another app of the family) sends the browser through every
 // app's logout address in turn, so a session here does not outlive the others.
-// It ends this session and goes on to ?next=, but only to an https address on
-// the account server's own domain (hub.hel.ink -> hel.ink and its subdomains).
+// It goes on to ?next=, but only to an https address on the account server's
+// own domain (hub.hel.ink -> hel.ink and its subdomains).
+//
+// The address is a plain GET, so anybody can link to it. What the browser says
+// about the request (Sec-Fetch-*) decides what it may do:
+//   - an image, a frame or a script on another page: nothing at all;
+//   - a step that comes from the family's own domain, as the chain does, or a
+//     browser that does not say: the session ends here;
+//   - anything else (a link on another site, in an e-mail or in a note): the
+//     session is only marked as unconfirmed. The next page asks the account
+//     server, which ends it when the person did sign out there and confirms it
+//     when they did not. A chain that starts on another domain ends up here
+//     too, and still signs out. A password account has no account server to
+//     ask and is not part of the family's sign-out: it stays signed in.
 func (a *App) ssoLogout(w http.ResponseWriter, r *http.Request) {
-	if c, err := r.Cookie(sessionCookie); err == nil {
-		_ = a.db.DeleteSession(hashHex(c.Value))
+	w.Header().Set("Cache-Control", "no-store")
+	if embedded(r) {
+		apiErr(w, http.StatusForbidden, "err.cross_site")
+		return
 	}
-	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: "", Path: "/", MaxAge: -1, HttpOnly: true,
-		Secure: a.cfg.SecureCookies, SameSite: http.SameSiteLaxMode})
+	switch r.Header.Get("Sec-Fetch-Site") {
+	case "", "same-site":
+		if _, err := r.Cookie(sessionCookie); err == nil {
+			// No page of ours opens here: this tells the next one to forget the account's keys (app.js reads and clears it).
+			http.SetCookie(w, &http.Cookie{Name: outCookie, Value: "1", Path: "/", MaxAge: 30 * 86400, Secure: a.cfg.SecureCookies, SameSite: http.SameSiteLaxMode})
+		}
+		a.endSession(w, r)
+	default:
+		if c, err := r.Cookie(sessionCookie); err == nil {
+			if err := a.db.UnverifySession(hashHex(c.Value)); err != nil {
+				log.Printf("sso logout: %v", err)
+			}
+		}
+	}
 	next := "/"
 	if n := r.URL.Query().Get("next"); familyURL(n, a.cfg.SSOURL) {
 		next = n
 	}
 	http.Redirect(w, r, next, http.StatusSeeOther)
 }
+
+// embedded reports whether the browser fetched this address for another page (a picture, a frame, a script, a preload)
+// and not because somebody went there. Sec-Fetch-Mode is the test for most of them: a service worker that passes a
+// page load on changes Sec-Fetch-Dest but keeps the mode.
+func embedded(r *http.Request) bool {
+	if m := r.Header.Get("Sec-Fetch-Mode"); m != "" && m != "navigate" {
+		return true
+	}
+	switch r.Header.Get("Sec-Fetch-Dest") {
+	case "iframe", "frame", "fencedframe", "embed", "object":
+		return true
+	}
+	return strings.HasPrefix(r.Header.Get("Sec-Purpose"), "prefetch")
+}
+
+// countrySeconds are the names under a country's domain where anybody can register (co.uk, com.au, web.id).
+var countrySeconds = strings.Fields("ac asso biz co com desa edu firm gen go gob gouv gov gv id ind info ltd me mil my name ne net nom nic or org plc ponpes press pro sch web")
 
 // familyURL reports whether u is an https address on the domain of the
 // account server at sso (the parent domain of its host).
@@ -500,9 +562,13 @@ func familyURL(u, sso string) bool {
 	if err != nil || err2 != nil || t.Scheme != "https" || t.Host == "" || t.User != nil {
 		return false
 	}
-	base := h.Hostname()
-	if parts := strings.Split(base, "."); len(parts) > 2 {
-		base = strings.Join(parts[len(parts)-2:], ".")
+	base, own := h.Hostname(), 2
+	parts := strings.Split(base, ".")
+	if n := len(parts); n > 2 && len(parts[n-1]) == 2 && slices.Contains(countrySeconds, parts[n-2]) {
+		own = 3 // example.co.uk, not co.uk, which is open to everybody
+	}
+	if len(parts) > own {
+		base = strings.Join(parts[len(parts)-own:], ".")
 	}
 	host := t.Hostname()
 	return host == base || strings.HasSuffix(host, "."+base)

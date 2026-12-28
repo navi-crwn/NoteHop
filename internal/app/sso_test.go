@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/navi-crwn/NoteHop/internal/db"
 )
@@ -123,7 +124,7 @@ func noRedirect(t *testing.T, srv *httptest.Server) *client {
 
 func ticketFor(sub, state string) string {
 	n := time.Now().Unix()
-	return signTicket(ssoTicket{Sub: sub, Email: "Budi.Santoso@example.com", Name: "Budi", State: state,
+	return signTicket(ssoTicket{Sub: sub, Email: "Budi.Santoso@example.com", Username: "budi.s", Name: "Budi", State: state,
 		Jti: randToken(16), Iat: n, Exp: n + 120}, testSecret)
 }
 
@@ -159,7 +160,7 @@ func TestSSOLoginAndVault(t *testing.T) {
 		t.Fatalf("callback: %d %q", code, loc)
 	}
 	code, m, _ := c.do("GET", "/api/me", nil, nil)
-	if code != 200 || m["username"] != "budi_santoso" {
+	if code != 200 || m["username"] != "budi.s" {
 		t.Fatalf("me: %d %v", code, m)
 	}
 	// A ticket works once.
@@ -201,12 +202,12 @@ func TestSSOLoginAndVault(t *testing.T) {
 	if code, _ := ssoCallback(t, d, ticketFor("42", ssoStart(t, d, "/"))); code != http.StatusSeeOther {
 		t.Fatalf("second device: %d", code)
 	}
-	if _, m, _ := d.do("GET", "/api/me", nil, nil); m["username"] != "budi_santoso" {
+	if _, m, _ := d.do("GET", "/api/me", nil, nil); m["username"] != "budi.s" {
 		t.Fatalf("second device user: %v", m)
 	}
 	e := noRedirect(t, srv)
 	ssoCallback(t, e, ticketFor("43", ssoStart(t, e, "/")))
-	if _, m, _ := e.do("GET", "/api/me", nil, nil); !strings.HasPrefix(m["username"].(string), "budi_santoso_") {
+	if _, m, _ := e.do("GET", "/api/me", nil, nil); !strings.HasPrefix(m["username"].(string), "user_") {
 		t.Fatalf("second user: %v", m)
 	}
 	// SSO accounts have no password, so password login never works for them.
@@ -301,6 +302,10 @@ func TestSSOChainedLogout(t *testing.T) {
 			t.Fatal(err)
 		}
 		res.Body.Close()
+		// The browser learns once that it has to forget the account's keys; somebody without a session gets no cookie.
+		if told := strings.Contains(strings.Join(res.Header.Values("Set-Cookie"), "\n"), outCookie+"=1"); told != (tc.next == "https://bio.accounts.test/x") {
+			t.Fatalf("next=%q: sign-out cookie %v", tc.next, told)
+		}
 		if res.StatusCode != http.StatusSeeOther || res.Header.Get("Location") != tc.want {
 			t.Fatalf("next=%q: %d %q, want %q", tc.next, res.StatusCode, res.Header.Get("Location"), tc.want)
 		}
@@ -408,6 +413,39 @@ func TestSSOButtonDefaultsToHOPID(t *testing.T) {
 		code, _, body := c.do("GET", p, nil, nil)
 		if code != 200 || !strings.Contains(body, "Continue with HOP ID") || strings.Contains(body, "Continue with SSO") {
 			t.Errorf("%s: %d, button does not say HOP ID", p, code)
+		}
+	}
+}
+
+func TestFamilyURL(t *testing.T) {
+	for _, tc := range []struct {
+		next, hub string
+		want      bool
+	}{
+		{"https://bio.hel.ink/", "https://hub.hel.ink", true},
+		{"https://hel.ink/", "https://hub.hel.ink", true},
+		{"https://evil.ink/", "https://hub.hel.ink", false},
+		{"https://note.example.co.uk/", "https://hub.example.co.uk", true},
+		{"https://example.co.uk/", "https://hub.example.co.uk", true},
+		{"https://evil.co.uk/", "https://hub.example.co.uk", false},
+		{"https://evil.co.uk/", "https://example.co.uk", false},
+		{"https://evil.web.id/", "https://hub.contoh.web.id", false},
+		{"https://catatan.contoh.my.id/", "https://hub.contoh.my.id", true},
+		{"https://note.foo.io/", "https://hub.foo.io", true},
+		{"https://note.localhost/", "https://hub.localhost", false},
+	} {
+		if got := familyURL(tc.next, tc.hub); got != tc.want {
+			t.Errorf("familyURL(%q, %q) = %v", tc.next, tc.hub, got)
+		}
+	}
+}
+
+// A cut in the middle of a letter leaves a byte that is no text: the page shows a broken character.
+func TestClipCutsBetweenLetters(t *testing.T) {
+	for _, s := range []string{strings.Repeat("あ", 70), strings.Repeat("Ж", 70), strings.Repeat("é", 70), "plain"} {
+		got := clip(s, 60)
+		if !utf8.ValidString(got) || utf8.RuneCountInString(got) != min(60, utf8.RuneCountInString(s)) {
+			t.Errorf("clip(%.12s…) = %q", s, got)
 		}
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestProfileAndMock(t *testing.T) {
@@ -68,6 +69,37 @@ func TestProfileNotFooledBySettingsText(t *testing.T) {
 		}
 		if code, _, _ := c.do("GET", "/@budi", nil, nil); code != 404 {
 			t.Fatalf("watch %q put a note on the profile: %d", u, code)
+		}
+	}
+}
+
+// A program reads the answers of the mock address, so they are sentences and not names from the text catalog.
+func TestMockErrorsAreText(t *testing.T) {
+	a, _, c := newAppDB(t)
+	n := c.create(map[string]any{"encrypted": false, "content": `{"t":"","b":"{}"}`, "open_at": time.Now().Unix() + 3600})
+	code, m, raw := c.do("GET", "/mock/"+n.token, nil, nil)
+	if msg, _ := m["error"].(string); code != http.StatusTooEarly || strings.HasPrefix(msg, "err.") || !strings.Contains(msg, " ") {
+		t.Fatalf("mock of a note that opens later: %d %s", code, raw)
+	}
+	if out := a.sshGet(n.token); !strings.HasPrefix(out, "error: This note ") {
+		t.Fatalf("ssh get of a note that opens later: %q", out)
+	}
+}
+
+// Too large is said as such, also when somebody saves over the web.
+func TestTooLargeIsNotDamaged(t *testing.T) {
+	c := newClient(t, newTestApp(t))
+	big := `{"t":"","b":"` + strings.Repeat("a", maxContent) + `"}`
+	if _, m, raw := c.do("POST", "/api/notes", map[string]any{"encrypted": false, "content": big, "mode": "read", "admin": strings.Repeat("a", 43), "write": strings.Repeat("b", 43)}, nil); m["code"] != "err.too_large" {
+		t.Errorf("create: %s", raw)
+	}
+}
+
+func TestSSHNewRefusesWhatItWouldChange(t *testing.T) {
+	a, _, _ := newAppDB(t)
+	for text, want := range map[string]string{"caf\xe9": "not UTF-8", strings.Repeat("a", maxContent+1): "too large", strings.Repeat("a", maxContent): "too large"} {
+		if out := a.sshRun("new", strings.NewReader(text), "198.51.100.9"); !strings.HasPrefix(out, "error: ") || !strings.Contains(out, want) {
+			t.Errorf("want %q: %.120q", want, out)
 		}
 	}
 }

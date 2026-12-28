@@ -39,6 +39,67 @@ const box = (p, sel) => p.$eval(sel, e => { const r = e.getBoundingClientRect();
     await g.close();
   });
 
+  await guard('writing only', async () => {
+    await p.goto(BASE + '/new?lang=en'); await p.waitForTimeout(500);
+    await p.click('.seg [data-view="write"]'); await p.waitForTimeout(200);
+    const s = await box(p, '.ed-src'), e = await box(p, '.ed-body');
+    ok('the text field is as wide as the editor', e.w - s.w <= 4, `${s.w} of ${e.w}`);
+    await p.click('.seg [data-view="split"]');
+  });
+
+  await guard('"More" on a note: the focus comes back', async () => {
+    await p.goto(BASE + '/new?lang=en'); await p.fill('.ed-src', 'a note for the menu'); await p.click('#create');
+    await p.waitForURL(/#k=/); await p.goto(p.url() + '&edit=1'); await p.waitForSelector('#act-history', { state: 'attached' }); await p.waitForTimeout(700);
+    const back = () => p.evaluate(() => document.activeElement === document.querySelector('#more-menu > button'));
+    for (const [name, sel] of [['history', '#act-history'], ['fixed copy', '#act-freeze'], ['report', '[data-act="report"]'], ['delete', '#act-delete']]) {
+      await p.focus('#more-menu > button'); await p.keyboard.press('Enter');
+      if (!await p.locator(sel).isVisible()) { ok(name + ' is in the menu', false); continue; }
+      await p.focus(sel); await p.keyboard.press('Enter'); await p.waitForSelector('dialog[open], .hop-dialog', { timeout: 1500 }).catch(() => {}); // without the family's dialogs the browser asks, and the test says no
+      await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+      ok(name + ': closing the dialog gives the focus back to the button', await back(), await p.evaluate(() => document.activeElement.outerHTML.slice(0, 80)));
+    }
+  });
+
+  await guard('a note with a long title', async () => {
+    const title = 'A trip to the mountains with the whole family in June', whole = sel => p.$eval(sel, e => e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 2);
+    await p.setViewportSize({ width: 1280, height: 900 });
+    await p.goto(BASE + '/new?lang=en'); await p.fill('#title', title); await p.fill('.ed-src', 'a note'); await p.click('#create'); await p.waitForURL(/#k=/);
+    const url = p.url().replace('&edit=1', '');
+    await p.goto('about:blank'); await p.goto(url + '&edit=1'); await p.waitForSelector('.note-title .title-input'); await p.waitForTimeout(700);
+    ok('while editing the title has the whole width, and its weight', (await box(p, '.note-title .title-input')).w >= (await box(p, '.note-title')).w - 2 && await p.$eval('.note-title .title-input', e => +getComputedStyle(e).fontWeight >= 700));
+    await p.waitForSelector('.editor > p.hint:not([hidden])', { timeout: 5000 });
+    ok('the line about attachments stands under the other text, not at the edge', await p.evaluate(() => { const x = e => e.getBoundingClientRect().left + parseFloat(getComputedStyle(e).paddingLeft); return Math.abs(x(document.querySelector('.editor > p.hint')) - x(document.querySelector('.ed-foot'))) < 2; }));
+    const loose = [];
+    for (let w = 1280; w >= 660; w -= 40) {
+      await p.setViewportSize({ width: w, height: 900 }); await p.goto('about:blank'); await p.goto(url); await p.waitForSelector('.note-bar .note-actions'); await p.waitForTimeout(250);
+      if (await p.evaluate(() => { const a = document.querySelector('.note-bar .note-actions'), m = document.querySelector('.note-bar .note-meta'), bar = document.querySelector('.note-bar').getBoundingClientRect(), r = a.getBoundingClientRect(); return (r.top >= m.getBoundingClientRect().bottom && parseFloat(getComputedStyle(a).borderInlineStartWidth) > 0) || bar.right - r.right > 12; })) loose.push(w);
+    }
+    ok('the bar of the note: the buttons stay at its end, no loose line when it needs two rows', !loose.length, loose.join());
+    await p.setViewportSize({ width: 768, height: 900 }); await p.goto(BASE + '/dashboard?lang=en'); await p.waitForSelector('#mine .note-link small');
+    await p.$eval('#mine .note-link small', e => { e.textContent += ' · second password · disappears in 3 weeks · opened 1 of 20 times'; });
+    ok('My notes at 768 px: the details of a note are all there', await whole('#mine .note-link small'));
+    await p.setViewportSize({ width: 360, height: 740 }); const cut = [];
+    for (const l of ['en', 'de', 'ru', 'fr']) { await p.goto(BASE + '/security?lang=' + l); if (await p.locator('.shell-title').isVisible() && !await whole('.shell-title')) cut.push(l); }
+    ok('a phone: no cut title in the bar', !cut.length, cut.join());
+    await p.goto(BASE + '/new?lang=en'); await p.setViewportSize({ width: 1440, height: 900 });
+  });
+
+  // The browser works out dir="auto" again for every piece it puts in: measured against the same text without it, so that
+  // a slow computer does not matter.
+  await guard('a long note', async () => {
+    await p.goto(BASE + '/new?lang=en'); await p.waitForTimeout(400); await p.click('.seg [data-view="write"]');
+    const r = await p.evaluate(() => {
+      const text = Array.from({ length: 5000 }, (_, i) => `## Heading ${i}\n\n- [ ] task a ${i}\n- [x] task b ${i}\n\nsome words\n\n`).join('');
+      const time = f => { const t = performance.now(); f(); return performance.now() - t; };
+      const el = document.querySelector('.ed-preview'), ta = document.querySelector('.ed-src');
+      NHMD.render(el, 'warm up', {}); el.removeAttribute('dir'); const plain = time(() => NHMD.render(el, text, {})); el.replaceChildren(); el.setAttribute('dir', 'auto');
+      const auto = time(() => NHMD.render(el, text, {})), rtl = (NHMD.render(el, '\u05e9\u05dc\u05d5\u05dd', {}), getComputedStyle(el).direction);
+      return { plain, auto, rtl, dir: el.getAttribute('dir') + ta.getAttribute('dir') };
+    });
+    ok('is drawn as fast as without looking for the direction of its text', r.auto < r.plain * 3 + 100, `${Math.round(r.auto)} ms, without: ${Math.round(r.plain)}`);
+    ok('and the direction is still found', r.rtl === 'rtl' && r.dir === 'autoauto', JSON.stringify(r));
+  });
+
   await guard('web note: divider', async () => {
     await p.goto(BASE + '/new?lang=en'); await p.evaluate(() => localStorage.removeItem('nh_web_split')); await p.reload(); await p.waitForTimeout(500);
     await p.click('.ed-type-btn'); await p.click('.ed-type-list [data-type="web"]'); await p.waitForTimeout(700);

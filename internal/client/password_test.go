@@ -76,13 +76,13 @@ func TestBasicNoteWithPasswordThroughTheClient(t *testing.T) {
 	if pw != 1 {
 		t.Fatal("the note has no password")
 	}
-	if _, err := Get(c.Share, ""); err == nil {
+	if _, err := Get(c.Share, "", false); err == nil {
 		t.Fatal("opened without the password")
 	}
-	if _, err := Get(c.Share, "wrong"); err == nil {
+	if _, err := Get(c.Share, "wrong", false); err == nil {
 		t.Fatal("wrong password accepted")
 	}
-	if n, err := Get(srv.URL+"/rapat-kunci", "pw"); err != nil || n.Body != "isi biasa\n" {
+	if n, err := Get(srv.URL+"/rapat-kunci", "pw", false); err != nil || n.Body != "isi biasa\n" {
 		t.Fatalf("short link with the password: %+v %v", n, err)
 	}
 }

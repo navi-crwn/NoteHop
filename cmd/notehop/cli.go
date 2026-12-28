@@ -1,17 +1,19 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"os"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/navi-crwn/NoteHop/internal/client"
 )
 
-// The read side of the command line: "get" (online) and "decrypt" (offline).
-// Both take their input from a file or a pipe as well as from arguments, so
+// The command line on somebody's own machine: "new", "get" (online) and "decrypt" (offline).
+// The last two take their input from a file or a pipe as well as from arguments, so
 // they chain with "notehop new": notehop new note.md | notehop get
 
 // stdinIsTerminal is true when nothing is piped in; the commands then print
@@ -19,6 +21,10 @@ import (
 func stdinIsTerminal() bool {
 	fi, err := os.Stdin.Stat()
 	return err != nil || fi.Mode()&os.ModeCharDevice != 0
+}
+
+func cliNew(args []string) {
+	os.Exit(runNew(args, os.Stdin, os.Stdout, os.Stderr))
 }
 
 func cliGet(args []string) {
@@ -60,6 +66,78 @@ func printNote(w io.Writer, n client.Note) {
 	}
 }
 
+const maxText = 1 << 20 // what a note can hold on the server, after encryption
+
+// runNew: notehop new [flags] [file]. Encrypts here, then uploads. Returns the exit code.
+func runNew(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("new", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	server := fs.String("server", env("NOTEHOP_SERVER", "http://127.0.0.1:8080"), "NoteHop address (or NOTEHOP_SERVER)")
+	title := fs.String("title", "", "title (default: a leading \"# \" line)")
+	mode := fs.String("mode", "read", "link for others: read, edit, append, check or suggest")
+	password := fs.String("password", "", "extra password (or NOTEHOP_PASSWORD)")
+	expires := fs.Duration("expires", 0, "delete after, e.g. 1h or 168h")
+	burn := fs.Int("burn", 0, "self-destruct after this many views")
+	public := fs.Bool("public", false, "make a basic note: not encrypted, readable by the server and /raw")
+	slug := fs.String("slug", "", "link name for a basic note, e.g. monday-meeting (needs -public)")
+	fs.Usage = func() {
+		fmt.Fprintln(stderr, "usage: notehop new [flags] [file]   (text from stdin without a file)")
+		fs.PrintDefaults()
+	}
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
+	fail := func(v any) int { fmt.Fprintln(stderr, "new:", v); return 1 }
+	if fs.NArg() > 1 { // flags after the file name are not read as flags
+		return fail(fmt.Sprintf("one file at a time, and options go before it (%q is left over)", fs.Arg(1)))
+	}
+	in := stdin
+	if fs.NArg() > 0 {
+		f, err := os.Open(fs.Arg(0))
+		if err != nil {
+			return fail(err)
+		}
+		defer f.Close()
+		in = f
+	}
+	raw, err := io.ReadAll(io.LimitReader(in, maxText+1))
+	switch {
+	case err != nil:
+		return fail(err)
+	case len(raw) > maxText:
+		return fail("the text is too large; a note holds at most 1 MB")
+	case !utf8.Valid(raw): // it would be saved with other characters in their place
+		return fail("this is not UTF-8 text; convert it first, for example with iconv")
+	case strings.TrimSpace(string(raw)) == "" && *title == "":
+		return fail("nothing to save: the text is empty")
+	}
+	body := strings.TrimRight(string(raw), "\n") + "\n"
+	t := *title
+	if t == "" && strings.HasPrefix(body, "# ") {
+		first, rest, _ := strings.Cut(body, "\n")
+		t, body = strings.TrimSpace(first[2:]), strings.TrimLeft(rest, "\n")
+	}
+	pw := *password
+	if pw == "" {
+		pw = os.Getenv("NOTEHOP_PASSWORD")
+	}
+	if *slug != "" && !*public {
+		return fail("a link name is only for a basic note; add -public (an encrypted note keeps the long link)")
+	}
+	c, err := client.Create(*server, client.Note{Title: t, Body: body}, client.Options{
+		Mode: *mode, Password: pw, Public: *public, ExpiresIn: int(expires.Seconds()), MaxViews: *burn, Slug: *slug,
+	})
+	if err != nil {
+		return fail(err)
+	}
+	fmt.Fprintln(stdout, c.Share)
+	fmt.Fprintln(stderr, "admin (keep private):", c.Admin)
+	return 0
+}
+
 // runGet: notehop get [flags] [link]. Without an argument the link (or "ID KEY")
 // is the first line of standard input. Returns the exit code.
 func runGet(args []string, stdin io.Reader, stdout, stderr io.Writer, terminal bool) int {
@@ -69,6 +147,7 @@ func runGet(args []string, stdin io.Reader, stdout, stderr io.Writer, terminal b
 	server := fs.String("server", env("NOTEHOP_SERVER", "http://127.0.0.1:8080"), "NoteHop address for a bare note id (or NOTEHOP_SERVER)")
 	key := fs.String("key", "", keyWarning+" (for an id without #k=…)")
 	keyFile := fs.String("key-file", "", "read the note key (or whole link) from this file; NOTEHOP_KEY works too")
+	accept := fs.Bool("accept-warning", false, "open a note with a content warning (18+ or sensitive)")
 	fs.Usage = func() {
 		fmt.Fprintln(stderr, "usage: notehop get [flags] < link.txt          (link, or \"TOKEN KEY\", from stdin)")
 		fmt.Fprintln(stderr, "       notehop get [flags] -key-file FILE TOKEN   (or NOTEHOP_KEY=… notehop get TOKEN)")
@@ -127,7 +206,7 @@ func runGet(args []string, stdin io.Reader, stdout, stderr io.Writer, terminal b
 	if pw == "" {
 		pw = os.Getenv("NOTEHOP_PASSWORD")
 	}
-	n, err := client.Get(link, pw)
+	n, err := client.Get(link, pw, *accept)
 	if err != nil {
 		fmt.Fprintln(stderr, "get:", err)
 		return 1

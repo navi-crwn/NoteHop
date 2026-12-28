@@ -221,7 +221,15 @@ func (a *App) routes() {
 	m := http.NewServeMux()
 	static, _ := fs.Sub(web.Static, "static")
 	files := http.FileServer(http.FS(static))
-	m.Handle("GET /static/", http.StripPrefix("/static/", cacheForever(files)))
+	m.Handle("GET /static/", http.StripPrefix("/static/", cacheForever(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// No list of the files in a folder.
+		if info, err := fs.Stat(static, cmp.Or(strings.Trim(r.URL.Path, "/"), ".")); err == nil && info.IsDir() {
+			w.Header().Del("Cache-Control")
+			http.NotFound(w, r)
+			return
+		}
+		files.ServeHTTP(w, r)
+	}))))
 	m.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("ok")) })
 
 	m.HandleFunc("GET /{$}", a.page("home", "home.title", "meta.desc_home"))
@@ -254,7 +262,7 @@ func (a *App) routes() {
 	m.HandleFunc("GET /dashboard", a.dashboardPage)
 	m.HandleFunc("GET /vault", a.vaultPage)
 	m.HandleFunc("GET /security", a.securityPage)
-	m.HandleFunc("GET /recover", a.page("recover", "rec.title", ""))
+	m.HandleFunc("GET /recover", a.recoverPage)
 	m.HandleFunc("GET /auth/sso", a.ssoStart)
 	m.HandleFunc("GET /auth/sso/callback", a.ssoCallback)
 	m.HandleFunc("GET /auth/sso/logout", a.ssoLogout)
@@ -291,6 +299,7 @@ func (a *App) routes() {
 	m.HandleFunc("GET /api/n/{token}/live", a.apiLive)
 	m.HandleFunc("POST /api/n/{token}/inbox", a.apiInboxOn)
 	m.HandleFunc("DELETE /api/n/{token}/inbox", a.apiInboxOff)
+	m.HandleFunc("POST /api/n/{token}/inbox/keys", a.apiInboxKey)
 	m.HandleFunc("POST /in/{inbox}", a.apiInbox)
 	m.HandleFunc("POST /api/telegram/{secret}", a.apiTelegram)
 	m.HandleFunc("POST /api/files", a.apiUpload)
@@ -332,6 +341,9 @@ func (a *App) routes() {
 // ---------- pages ----------
 
 type pageData struct {
+	RecoverSalts  string // /recover for a HOP ID account: what its codes may have been made with, as JSON
+	RecoverLegacy bool   // a username is among them
+	RecoverUnsure bool   // and it is not certain which
 	Warning       string
 	WarningReason string
 	GatePassed    bool
@@ -348,14 +360,14 @@ type pageData struct {
 	Path          string
 	Asset         string
 	User          *db.User
-	Stale         bool // a HOP ID session the account server has not vouched for lately: the page may re-check once
+	Was           string // names the account had before: a browser may still keep the vault key under one of them
+	Stale         bool   // a HOP ID session the account server has not vouched for lately: the page may re-check once
 	Reg           bool
 	NoIndex       bool
 	Alternates    []langLink     // that page in each language (hreflang)
 	Canonical     string         // an indexable page's own address (pages.go); empty on every other page
 	WebApp        map[string]any // home page: structured data for search engines
 	Token         string
-	Mode          string
 	SSO           bool // show "Continue with <SSOName>"
 	SSOName       string
 	Hub           string   // the account server, when SSO is on: the family sidebar opens other apps through its launcher
@@ -422,6 +434,9 @@ func (a *App) render(w http.ResponseWriter, r *http.Request, status int, name st
 			// sessionState already trusts a stale session while the account server is down or cooling
 			d.Stale = true
 		}
+	}
+	if d.User != nil && d.User.SSOID != "" {
+		d.Was = strings.Join(a.db.OldNames(d.User.ID), " ")
 	}
 	// In the shell the sidebar is the way back, so those pages have no "Back to NoteHop" row.
 	d.Dash = d.User != nil && dashPages[name]
@@ -548,7 +563,7 @@ func (a *App) profileOrNote(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) notePage(w http.ResponseWriter, r *http.Request, tok string) {
-	n, l, err := a.db.NoteByLink(tok)
+	n, _, err := a.noteByLink(tok)
 	if err != nil {
 		a.notFound(w, r)
 		return
@@ -562,7 +577,7 @@ func (a *App) notePage(w http.ResponseWriter, r *http.Request, tok string) {
 	// The page is only a shell: content is fetched (and, for burn notes,
 	// counted) by script after the reader confirms, so link previews from
 	// chat apps never use up a view.
-	a.render(w, r, http.StatusOK, "note", pageData{Title: title, Desc: desc, Token: tok, Mode: l.Mode, NoIndex: true,
+	a.render(w, r, http.StatusOK, "note", pageData{Title: title, Desc: desc, Token: tok, NoIndex: true,
 		Warning: n.ContentWarning, WarningReason: n.WarningReason, GatePassed: !n.HasWarning() || a.hasGatePassed(r, tok), Encrypted: n.Encrypted})
 }
 

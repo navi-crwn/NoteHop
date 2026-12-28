@@ -215,7 +215,7 @@
           ta.focus();
           ta.select();
           var plain = unstyle(ta.value);
-          if (!document.execCommand('insertText', false, plain)) ta.value = plain;
+          NH.fill(ta, function () { if (!document.execCommand('insertText', false, plain)) ta.value = plain; });
           ta.setSelectionRange(0, 0);
           setType(t, quiet, true);
         });
@@ -227,7 +227,7 @@
         if (!web) web = NHWeb.editor(root, ta, { changed: function () { opts.onChange && opts.onChange(); }, refresh: refresh });
         web.load(ta.value);
       } else if (type === 'web' && y !== 'web' && web) {
-        ta.value = web.value();
+        NH.setText(ta, web.value());
       }
       type = y;
       root.dataset.type = y;
@@ -256,7 +256,7 @@
       NHMD.render(preview, ta.value, {
         vars: {},
         interactive: true,
-        onCheck: function (i, checked) { ta.value = NHMD.toggleTask(ta.value, i, checked); changed(); }
+        onCheck: function (i, checked) { NH.setText(ta, NHMD.toggleTask(ta.value, i, checked)); changed(); }
       });
     }
 
@@ -288,7 +288,7 @@
       text = text.replace(CARET, '');
       ta.focus();
       ta.setSelectionRange(from, to);
-      if (!document.execCommand('insertText', false, text)) ta.setRangeText(text, from, to, 'end');
+      NH.fill(ta, function () { if (!document.execCommand('insertText', false, text)) ta.setRangeText(text, from, to, 'end'); });
       var at = from + (caret >= 0 ? caret : text.length);
       ta.setSelectionRange(at, at);
       changed();
@@ -513,8 +513,15 @@
 
     ta.addEventListener('input', function () { changed(); checkSlash(); });
     ta.addEventListener('click', checkSlash);
-    ta.addEventListener('blur', function () { setTimeout(closeSlash, 100); });
-    ta.addEventListener('scroll', closeSlash);
+    ta.addEventListener('blur', function () { setTimeout(function () { if (document.activeElement !== ta) closeSlash(); }, 100); });
+    // Typing the command itself can scroll the text (a new last line), and the event comes later: the menu goes along
+    // and closes only when its line has left the box.
+    ta.addEventListener('scroll', function () {
+      if (!slash) return;
+      var y = caretXY(ta, slash.start).y - ta.scrollTop;
+      if (y < 0 || y > ta.clientHeight) return closeSlash();
+      menu.style.top = (y + ta.offsetTop + 4) + 'px';
+    });
     ta.addEventListener('paste', function (e) {
       var cd = e.clipboardData;
       if (!cd) return;
@@ -676,7 +683,7 @@
     var api = {
       get value() { return type === 'web' && web ? web.value() : ta.value; },
       get uploading() { return attaching; },
-      set value(v) { if (type === 'web' && web) web.load(v); else ta.value = v; refresh(); }, // programmatic: not a user edit
+      set value(v) { if (type === 'web' && web) web.load(v); else NH.setText(ta, v); refresh(); }, // programmatic: not a user edit
       focus: function () { ta.focus(); },
       palette: function () { openPalette(); },
       get type() { return type; },

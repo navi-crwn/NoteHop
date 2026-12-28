@@ -11,12 +11,12 @@ import (
 	"log"
 	"math/big"
 	"net/http"
-	"net/netip"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
 
+	nhclient "github.com/navi-crwn/NoteHop/internal/client"
 	"github.com/navi-crwn/NoteHop/internal/db"
 	"github.com/navi-crwn/NoteHop/internal/i18n"
 )
@@ -95,6 +95,14 @@ func validContent(encrypted bool, s string, max int, fields ...string) bool {
 	return true
 }
 
+// contentErr says what is wrong with content that validContent refused.
+func contentErr(s string, max int) string {
+	if len(s) > max {
+		return "err.too_large"
+	}
+	return "err.bad_content"
+}
+
 // ---------- access ----------
 
 type access struct {
@@ -117,8 +125,25 @@ func (x access) can(modes ...string) bool {
 	return false
 }
 
+// noteByLink finds the note behind a link. A basic note of a suspended account is not there for anybody: its text is
+// public and readable here, like the /@name page that lists it. An encrypted note stays: the server cannot tell what
+// is in it, and only people who were given its key can read it.
+func (a *App) noteByLink(token string) (*db.Note, *db.Link, error) {
+	n, l, err := a.db.NoteByLink(token)
+	if err != nil || n.Encrypted {
+		return n, l, err
+	}
+	switch off, err := a.db.OwnerSuspended(n); {
+	case err != nil:
+		return nil, nil, err
+	case off:
+		return nil, nil, db.ErrNotFound
+	}
+	return n, l, nil
+}
+
 func (a *App) access(w http.ResponseWriter, r *http.Request) (access, bool) {
-	n, l, err := a.db.NoteByLink(r.PathValue("token"))
+	n, l, err := a.noteByLink(r.PathValue("token"))
 	if err != nil {
 		if !errors.Is(err, db.ErrNotFound) {
 			log.Printf("note lookup: %v", err)
@@ -155,6 +180,16 @@ func (a *App) writable(w http.ResponseWriter, x access, modes ...string) bool {
 		return true
 	}
 	return false
+}
+
+// mayRead answers whether this link may see the note's text now: before the opening time and from outside the listed
+// networks it may not. Every way to the text asks here (open, version history, self-destructing blocks); a fixed copy
+// carries the same rules as its note. The owner link always may.
+func (x access) mayRead() *hookErr {
+	if x.admin {
+		return nil
+	}
+	return runBeforeRead(x.note, time.Now(), x.ip)
 }
 
 func (a *App) requireAdmin(w http.ResponseWriter, x access) bool {
@@ -208,7 +243,7 @@ func (q createReq) invalid() string {
 	case !validMode(q.Mode):
 		return "err.bad_mode"
 	case !validContent(q.Encrypted, q.Content, maxContent, "t", "b"):
-		return "err.bad_content"
+		return contentErr(q.Content, maxContent)
 	case q.Password && (len(q.Salt) < 16 || len(q.Salt) > 64 || !b64Re.MatchString(q.Salt)):
 		return "err.bad_password_data"
 	case !keyRe.MatchString(q.Admin) || !keyRe.MatchString(q.Write):
@@ -217,7 +252,7 @@ func (q createReq) invalid() string {
 		return "err.bad_slug"
 	case q.Slug != "" && q.Encrypted:
 		return "err.slug_basic_only" // an encrypted note keeps the long link: its key rides in it
-	case q.ExpiresIn < 0 || time.Duration(q.ExpiresIn)*time.Second > maxExpiry:
+	case q.ExpiresIn < 0 || q.ExpiresIn > int64(maxExpiry/time.Second):
 		return "err.bad_expiry"
 	case q.MaxViews < 0 || q.MaxViews > maxViews:
 		return "err.bad_views"
@@ -246,12 +281,7 @@ func (q createReq) invalid() string {
 // /64, so one subscriber cannot rotate through its addresses) and reports
 // whether it stays within NOTEHOP_GUEST_NOTES_IP.
 func (a *App) guestNote(ip string) bool {
-	if p, err := netip.ParseAddr(ip); err == nil && p.Is6() && !p.Is4In6() {
-		if pre, err := p.Prefix(64); err == nil {
-			ip = pre.String()
-		}
-	}
-	return a.guests.take(ip, 1, int64(a.cfg.GuestNotesPerIP), time.Now())
+	return a.guests.take(limitAddr(ip), 1, int64(a.cfg.GuestNotesPerIP), time.Now())
 }
 
 func (a *App) apiCreate(w http.ResponseWriter, r *http.Request) {
@@ -343,6 +373,8 @@ func (a *App) apiCreate(w http.ResponseWriter, r *http.Request) {
 		// The short reader link, for clients that can't tell (the CLI).
 		res["link"] = a.readerLink(link.Token)
 	}
+	// With the session gone the note belongs to nobody, although the page still thinks so: it then keeps the key itself.
+	res["owned"] = n.OwnerID.Valid
 	writeJSON(w, http.StatusCreated, res)
 }
 
@@ -387,6 +419,7 @@ type metaResp struct {
 	WatchKey    string     `json:"watch_key,omitempty"`
 	Profile     bool       `json:"profile,omitempty"`
 	InboxKey    string     `json:"inbox_key,omitempty"` // sealed private key: any key holder can read inbox entries
+	InboxOld    []string   `json:"inbox_old,omitempty"` // keys of pairs the inbox had before: older entries need them
 	Inbox       string     `json:"inbox,omitempty"`     // admin: the address that accepts posts
 }
 
@@ -405,17 +438,23 @@ func (a *App) meta(r *http.Request, x access) metaResp {
 	if u := a.currentUser(r); u != nil && n.OwnerID.Valid && n.OwnerID.Int64 == u.ID {
 		m.Owned = true
 	}
+	// What the link allows is part of what the password protects: a decoy opens as view only (asReader), and next to a
+	// link that says "can write" everybody could tell.
+	if n.Password && n.Encrypted && !x.write && !x.admin && !m.Owned {
+		m.Mode = modeRead
+	}
 	m.ContentWarning = n.ContentWarning
 	m.WarningReason = n.WarningReason
 	m.GatePassed = !n.HasWarning() || a.hasGatePassed(r, x.link.Token) || x.admin || m.Owned
 	fillMeta(n, &m, time.Now())
 	cfg := parseConfig(n.Config)
 	m.SignOff, m.Watermark, m.DMSDays, m.Profile = cfg.SignOff, cfg.Watermark, cfg.DMSDays, cfg.Profile
-	if in, err := a.db.InboxOf(n.ID); err == nil {
-		m.InboxKey = in.Priv
-		if x.admin {
-			m.Inbox = a.origin(r) + "/in/" + in.Token
-		}
+	// The keys come along also while the inbox is off: the messages it took in are still there.
+	if keys, err := a.db.InboxKeys(n.ID); err == nil && len(keys) > 0 && (x.write || !n.Password) {
+		m.InboxKey, m.InboxOld = keys[0], keys[1:]
+	}
+	if in, err := a.db.InboxOf(n.ID); err == nil && x.admin {
+		m.Inbox = a.origin(r) + "/in/" + in.Token
 	}
 	if x.admin {
 		m.IPAllow, m.LastOpen = cfg.IPAllow, n.LastOpen
@@ -486,11 +525,9 @@ func (a *App) apiOpen(w http.ResponseWriter, r *http.Request) {
 	if x.admin {
 		a.checkIn(x)
 	}
-	if !x.admin {
-		if e := runBeforeRead(n, time.Now(), x.ip); e != nil {
-			apiErr(w, e.status, e.key, e.kv...)
-			return
-		}
+	if e := x.mayRead(); e != nil {
+		apiErr(w, e.status, e.key, e.kv...)
+		return
 	}
 	burnable := n.MaxViews > 0 && !x.admin
 	if q.Poll && burnable {
@@ -529,7 +566,7 @@ func (a *App) apiOpen(w http.ResponseWriter, r *http.Request) {
 // raw serves plain text for curl. Encrypted notes can't be decrypted here,
 // so they explain that instead of pretending.
 func (a *App) raw(w http.ResponseWriter, r *http.Request) {
-	n, _, err := a.db.NoteByLink(r.PathValue("token"))
+	n, _, err := a.noteByLink(r.PathValue("token"))
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	if err != nil {
@@ -559,71 +596,42 @@ func (a *App) raw(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte(i18n.T(i18n.Default, e.key, e.kv...) + "\n"))
 		return
 	}
+	// curl -I and the preview a chat app makes of a link read no text, so they spend no view either.
+	if r.Method == http.MethodHead {
+		return
+	}
+	if n.MaxViews > 0 && isPreviewBot(r.UserAgent()) {
+		title, desc := previewText(n, a.locale(w, r))
+		w.Write([]byte(title + "\n" + desc + "\n"))
+		return
+	}
 	views, err := a.db.TakeView(n)
 	if err != nil {
 		w.WriteHeader(http.StatusNotFound)
 		w.Write([]byte("not found\n"))
 		return
 	}
-	var body struct{ T, B string }
-	_ = json.Unmarshal([]byte(n.Content), &body)
-	var checks map[string]bool
-	_ = json.Unmarshal([]byte(n.Checks), &checks)
-	var sb strings.Builder
-	sb.WriteString(applyChecks(body.B, checks))
-	if !strings.HasSuffix(body.B, "\n") {
-		sb.WriteByte('\n')
-	}
-	if entries, _ := a.db.Entries(n.ID); len(entries) > 0 {
-		sb.WriteString("\n")
-		for _, e := range entries {
-			var en struct{ N, B string }
-			_ = json.Unmarshal([]byte(e.Content), &en)
-			sb.WriteString(strings.TrimRight(en.B, "\n"))
-			sb.WriteByte('\n')
-		}
+	body := a.basicText(n).Body
+	if !strings.HasSuffix(body, "\n") {
+		body += "\n"
 	}
 	if n.MaxViews > 0 && views >= n.MaxViews {
-		_ = a.db.DeleteNote(n.ID)
+		_ = a.db.BurnNote(n.ID)
 	}
-	w.Write([]byte(sb.String()))
+	w.Write([]byte(body))
 }
 
-var taskRe = regexp.MustCompile(`^(\s*(?:[-*+]|\d+[.)])\s+)\[([ xX])\]`)
-
-// applyChecks writes checkbox overrides back into markdown. Tasks are counted
-// in document order outside fenced code, the same way the browser numbers them.
-func applyChecks(md string, checks map[string]bool) string {
-	if len(checks) == 0 {
-		return md
+// basicText is a basic note as plain text: the body with its ticks, and the lines added below it.
+func (a *App) basicText(n *db.Note) nhclient.Note {
+	o := nhclient.Opened{Content: n.Content}
+	_ = json.Unmarshal([]byte(n.Checks), &o.Checks)
+	entries, _ := a.db.Entries(n.ID)
+	for _, e := range entries {
+		o.Entries = append(o.Entries, nhclient.Entry{Content: e.Content})
 	}
-	lines := strings.Split(md, "\n")
-	fence, i := "", 0
-	for k, line := range lines {
-		t := strings.TrimSpace(line)
-		if strings.HasPrefix(t, "```") || strings.HasPrefix(t, "~~~") {
-			if fence == "" {
-				fence = t[:3]
-			} else if strings.HasPrefix(t, fence) {
-				fence = ""
-			}
-			continue
-		}
-		if fence != "" {
-			continue
-		}
-		if m := taskRe.FindStringSubmatchIndex(line); m != nil {
-			if c, ok := checks[strconv.Itoa(i)]; ok {
-				mark := " "
-				if c {
-					mark = "x"
-				}
-				lines[k] = line[:m[4]] + mark + line[m[5]:]
-			}
-			i++
-		}
-	}
-	return strings.Join(lines, "\n")
+	o.InboxOld, _ = a.db.InboxKeys(n.ID)
+	t, _ := o.Note(nil)
+	return t
 }
 
 // ---------- write ----------
@@ -637,12 +645,14 @@ func (a *App) apiSave(w http.ResponseWriter, r *http.Request) {
 		Content   string  `json:"content"`
 		Version   int64   `json:"version"`
 		OwnerBlob *string `json:"owner_blob"`
+		// The ticks this text has taken in; with others stored the answer is 409, as for a newer version.
+		Checks map[string]bool `json:"checks"`
 	}
-	if !readJSON(w, r, &q, maxContent+8<<10) {
+	if !readJSON(w, r, &q, maxContent+128<<10) {
 		return
 	}
 	if !validContent(x.note.Encrypted, q.Content, maxContent, "t", "b") {
-		apiErr(w, http.StatusBadRequest, "err.bad_content")
+		apiErr(w, http.StatusBadRequest, contentErr(q.Content, maxContent))
 		return
 	}
 	if q.OwnerBlob != nil {
@@ -652,7 +662,7 @@ func (a *App) apiSave(w http.ResponseWriter, r *http.Request) {
 			q.OwnerBlob = nil
 		}
 	}
-	v, err := a.db.UpdateContent(x.note.ID, q.Version, q.Content, q.OwnerBlob)
+	v, err := a.db.UpdateContent(x.note.ID, q.Version, q.Content, q.OwnerBlob, q.Checks)
 	if errors.Is(err, db.ErrConflict) {
 		apiErr(w, http.StatusConflict, "err.conflict")
 		return
@@ -864,7 +874,7 @@ func (a *App) gateConfirm(w http.ResponseWriter, r *http.Request) {
 	if tok == "" {
 		tok = r.PathValue("at")
 	}
-	_, _, err := a.db.NoteByLink(tok)
+	_, _, err := a.noteByLink(tok)
 	if err != nil {
 		a.notFound(w, r)
 		return

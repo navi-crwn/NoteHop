@@ -15,7 +15,7 @@ async function open(b, opt, repo) {
   const p = await ctx.newPage();
   p.on('pageerror', e => errs.push(e.message));
   // the offline case answers 503 on purpose
-  p.on('console', m => { if (m.type() === 'error' && !(repo === false && /503/.test(m.text()))) errs.push('console: ' + m.text()); });
+  p.on('console', m => { if (m.type() === 'error' && !/^https:\/\/hel\.ink\//.test(m.location().url) && !(repo === false && /503/.test(m.text()))) errs.push('console: ' + m.text()); });
   await p.route('**/api/repo', r => repo === false ? r.fulfill({ status: 503, json: { error: 'x' } }) : r.fulfill({ json: FAKE }));
   return p;
 }
@@ -106,7 +106,7 @@ const visiblePanel = p => p.evaluate(() => [...document.querySelectorAll('.h-pan
   // ---------- GitHub unreachable ----------
   const off = await open(b, null, false);
   await off.goto(BASE + '/'); await off.waitForTimeout(500);
-  ok('repo offline: shows dashes and a note', await off.evaluate(() => [...document.querySelectorAll('#h-repo dd[data-k]')].every(d => d.textContent === '–')) && (await off.textContent('#h-weeks-p')).length > 10);
+  ok('repo offline: no empty numbers or bars, only a note', await off.evaluate(() => [...document.querySelectorAll('#h-repo dd[data-k], #h-langbar, #h-legend, #h-weeks')].every(d => !d.offsetWidth)) && (await off.textContent('#h-weeks-p')).length > 10);
   await off.context().close();
 
   // ---------- phone ----------

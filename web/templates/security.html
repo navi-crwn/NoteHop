@@ -25,6 +25,7 @@
       </ul>
       <button type="button" class="btn" id="codes-done" disabled>{{.L.T "sec.done"}}</button>
     </div>
+    <div class="alert warn hide" id="rec-unsure" role="status">{{.L.T "sec.unsure"}}</div>
     <button type="button" class="btn primary" id="rec-make"><svg><use href="#i-key"/></svg><span>{{.L.T "sec.make"}}</span></button>
   </section>
 
@@ -52,7 +53,7 @@
     <ul class="sec-facts">
       <li><b>{{$.L.T "link.f1_h" "name" $.SSOName}}</b>{{$.L.T "link.f1_p" "name" $.SSOName}}</li>
       <li><b>{{$.L.T "link.f2_h"}}</b>{{$.L.T "link.f2_p"}}</li>
-      <li><b>{{$.L.T "link.f3_h"}}</b>{{$.L.T "link.f3_p"}}</li>
+      <li><b>{{$.L.T "link.f3_h"}}</b>{{$.L.T "link.f3_p" "name" $.SSOName}}</li>
     </ul>
     <form id="link-form" class="sec-form" data-sub="{{.Sub}}">
       <div class="field"><label for="link-pw">{{$.L.T "sec.cur_password"}}</label><input type="password" id="link-pw" autocomplete="current-password" required></div>

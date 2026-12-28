@@ -9,7 +9,7 @@ async function pickMode(p, m) { await p.evaluate(() => { ['opt-who', 'more-modes
 async function page(b) {
   const p = await ((await b.newContext().then(async c => { await c.addInitScript(() => { try { localStorage.setItem('nh_tour', '1'); } catch (e) {} }); return c; }))).newPage();
   p.on('pageerror', e => errs.push(e.message));
-  p.on('console', m => { if (m.type() === 'error' && !/status of 4\d\d/.test(m.text())) errs.push(m.text()); });
+  p.on('console', m => { if (m.type() === 'error' && !/^https:\/\/hel\.ink\//.test(m.location().url) && !/status of 4\d\d/.test(m.text())) errs.push(m.text()); });
   return p;
 }
 async function create(p, title, body, mode) {

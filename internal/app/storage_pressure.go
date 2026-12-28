@@ -41,7 +41,7 @@ func (a *App) apiFileStatus(w http.ResponseWriter, r *http.Request) {
 	if tok := r.URL.Query().Get("note"); tok != "" {
 		// Only someone who may write to the note (its keys, or its signed-in owner) is told what it holds:
 		// the size of an encrypted note's attachments is not for anyone who merely knows a link name.
-		if n, _, e := a.db.NoteByLink(tok); e == nil {
+		if n, _, e := a.noteByLink(tok); e == nil {
 			u := a.currentUser(r)
 			owner := u != nil && n.OwnerID.Valid && n.OwnerID.Int64 == u.ID
 			match := owner || hashMatch(r.Header.Get("X-Admin"), n.AdminHash)

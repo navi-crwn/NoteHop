@@ -3,6 +3,8 @@
 APP='NoteHop'; SLUG='notehop'; HOP_SLUG='notehop'; HUB_KEY='NOTEHOP_SSO_URL'; REPO='NoteHop'; PORT_DEFAULT=8085
 # ---------------------------------------------------------------------------
 # Shared helpers (the same in every HOP installer). Plain bash 3.2+, no extras.
+# With pipefail a reader that stops early (grep -q, head) can make a good pipe fail: the writer is cut off. So the
+# readers here read to the end.
 # ---------------------------------------------------------------------------
 set -eu
 set -o pipefail
@@ -19,6 +21,8 @@ warn() { printf ' %s!%s %s\n' "$Y" "$Z" "$*" >&2; }
 bad()  { printf ' %s✗%s %s\n' "$R" "$Z" "$*" >&2; }
 die()  { bad "$*"; exit 1; }
 have() { command -v "$1" >/dev/null 2>&1; }
+# A path inside a command that is printed for copying: "my notes" becomes my\ notes.
+q()    { printf '%q' "$1"; }
 
 YES=0; DRY=0; STAR=ask; INTERACTIVE=0
 [ -t 0 ] && INTERACTIVE=1
@@ -73,25 +77,42 @@ confirm() {
 }
 # proceed "Question": like confirm (default no), but --yes means yes. For steps the person asked for by name.
 proceed() { [ "$YES" = 1 ] && return 0; confirm "$1" n; }
-rand_hex() { if have openssl; then openssl rand -hex "$1"; else LC_ALL=C tr -dc 'a-f0-9' </dev/urandom | head -c $(( $1 * 2 )); fi; }
+rand_hex() { if have openssl; then openssl rand -hex "$1"; else od -An -N"$1" -tx1 /dev/urandom | tr -d ' \n'; fi; }
 
-# set_env FILE KEY VALUE: replace "KEY=" or "#KEY=" in place, or append.
+# set_env FILE KEY VALUE: replace "KEY=", else "#KEY=", else append. A line in use comes before one behind a #: that one
+# can be a sentence about the setting. (A real tab in the pattern: older versions of mawk do not know [[:space:]].)
+# start.sh lets the shell read the file, so every value with a character that means something there is quoted. The new content is built in a temporary file next to FILE (same
+# owner, group and mode) and moved over it: if anything fails, the old file is still there untouched.
+_ENV_TMP=''
+cleanup_env_tmp() { [ -n "$_ENV_TMP" ] && rm -f "$_ENV_TMP"; _ENV_TMP=''; return 0; }
 set_env() {
-  local f="$1" k="$2" v="$3" tmp
-  case "$v" in *[[:space:]\#\"\$\\]*|'') v="\"$(printf '%s' "$v" | sed 's/[\\"$]/\\&/g')\"" ;; esac
-  tmp="$(mktemp)"
-  if grep -qE "^#?[[:space:]]*${k}=" "$f" 2>/dev/null; then
-    awk -v k="$k" -v v="$v" 'BEGIN{d=0} { if (!d && $0 ~ "^#?[ \t]*" k "=") { print k "=" v; d=1 } else print }' "$f" >"$tmp"
+  local f="$1" k="$2" v="$3" p
+  case "$v" in *[!A-Za-z0-9_./:@%+,=-]*|'') v="\"$(printf '%s' "$v" | sed 's/[\\"$`]/\\&/g')\"" ;; esac
+  _ENV_TMP="$(umask 077; mktemp "$f.XXXXXX")" || return 1
+  # cp -p carries over mode and group (and the owner when allowed); its content is replaced next
+  if [ -f "$f" ]; then cp -p "$f" "$_ENV_TMP" 2>/dev/null || chmod 600 "$_ENV_TMP"; fi
+  p="^#?[ "$'\t'"]*${k}="; if grep -q "^${k}=" "$f" 2>/dev/null; then p="^${k}="; fi
+  if grep -qE "$p" "$f" 2>/dev/null; then
+    # through the environment: awk -v would take the backslashes out of the value
+    V="$v" P="$p" awk -v k="$k" 'BEGIN{d=0} { if (!d && $0 ~ ENVIRON["P"]) { print k "=" ENVIRON["V"]; d=1 } else print }' "$f" >"$_ENV_TMP" || { cleanup_env_tmp; return 1; }
   else
-    cat "$f" >"$tmp" 2>/dev/null || true; printf '%s=%s\n' "$k" "$v" >>"$tmp"
+    { cat "$f" 2>/dev/null || true; printf '%s=%s\n' "$k" "$v"; } >"$_ENV_TMP" || { cleanup_env_tmp; return 1; }
   fi
-  cat "$tmp" >"$f"; rm -f "$tmp"
+  mv -f "$_ENV_TMP" "$f" || { cleanup_env_tmp; return 1; }
+  _ENV_TMP=''
 }
-get_env() { sed -n "s/^$2=//p" "$1" 2>/dev/null | head -1 | sed 's/^"//; s/"$//'; }
+# get_env FILE KEY: the reverse of set_env. Empty when there is no such file or key; a file that cannot be read stops
+# with a message (under set -e and pipefail the failed sed would end the script without a word).
+get_env() {
+  [ -f "$1" ] || return 0
+  [ -r "$1" ] || die "$1 cannot be read by the user $(id -un). Run this as the user it belongs to."
+  sed -n "/^$2=/{s///p;q;}" "$1" 2>/dev/null | sed -e "s/^'\(.*\)'\$/\1/" -e '/^"/!b' -e 's/^"//; s/"$//; s/\\\(["$\\`]\)/\1/g'
+}
 
 port_free() {
+  (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null && return 1   # somebody answers; lsof does not show what other users run
   if have lsof; then ! lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1
-  elif have ss; then ! ss -ltn "sport = :$1" 2>/dev/null | grep -q LISTEN
+  elif have ss; then ! ss -ltn "sport = :$1" 2>/dev/null | grep LISTEN >/dev/null
   else ! (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; fi
 }
 free_port() { local p="$1"; while ! port_free "$p"; do p=$((p + 1)); done; echo "$p"; }
@@ -125,7 +146,7 @@ Options:
       --url URL         Public address (default http://localhost:PORT)
       --port N          Port for the built-in server (default $PORT_DEFAULT)
       --run MODE        $RUN_MODES
-      --hub MODE        existing | new | standalone$HUB_NOTE
+      --hub MODE        existing | new$HUB_NOTE
       --hub-url URL     Address of the HOP ID hub (with --hub existing)
       --hub-secret S    Shared app secret (or set HOP_SSO_SECRET in the environment)
       --star / --no-star
@@ -149,11 +170,12 @@ main() {
 # ---------------------------------------------------------------------------
 # Update NoteHop (Go): backup, new code, rebuild.
 # ---------------------------------------------------------------------------
-FORCE=0
+FORCE=0; NOBACKUP=0
 while [ $# -gt 0 ]; do
   case "$1" in
-    -y|--yes) YES=1 ;; --dry-run) DRY=1 ;; --force) FORCE=1 ;;
-    -h|--help) say "Usage: ./update.sh [--yes] [--force] [--dry-run]"; exit 0 ;;
+    -y|--yes) YES=1 ;; --dry-run) DRY=1 ;; --force) FORCE=1 ;; --no-backup) NOBACKUP=1 ;;
+    -h|--help) say "Usage: ./update.sh [--yes] [--force] [--no-backup] [--dry-run]"
+      say "  --no-backup   go on when no copy of the database can be made (then keep your own copy)"; exit 0 ;;
     *) bad "Unknown option: $1"; exit 2 ;;
   esac; shift
 done
@@ -167,26 +189,84 @@ DOCKER=0; [ -f compose.local.yml ] && DOCKER=1
 hdr "Updating NoteHop"
 BEFORE="$(git describe --tags --always 2>/dev/null || git rev-parse --short HEAD)"
 if [ -n "$(git status --porcelain --untracked-files=no)" ] && [ "$FORCE" = 0 ]; then
-  git status --short --untracked-files=no | head -10
+  git status --short --untracked-files=no | sed -n 1,10p
   die "You changed files here (listed above). Commit or stash them, or run ./update.sh --force."
 fi
 confirm "Update now? (a copy of the database is saved first)" y || { say "Nothing was changed."; exit 0; }
 
-DBF="$(get_env .env NOTEHOP_DB)"; [ -n "$DBF" ] || DBF="$(get_env .env NOTEHOP_DATA)/notehop.db"
-case "$DBF" in /data/*) DBF="$(sed -n 's#.*"\(.*\):/data".*#\1#p' compose.local.yml 2>/dev/null | head -1)/${DBF#/data/}" ;; esac
-if [ -f "$DBF" ] && [ "$DRY" = 0 ]; then
+# Where the database of the install in folder $1 is on this computer. In docker the .env has the path inside the
+# container, and the file is in the folder that compose.local.yml mounts there. Without that file /data/... is kept as
+# it stands: it may be a real folder here, but when no database is in it, nobody can say that there is none.
+find_db() {
+  local mnt; DB_UNSURE=0
+  FOUND_DB="$(get_env "$1/.env" NOTEHOP_DB)"
+  if [ -z "$FOUND_DB" ]; then if [ -f "$1/compose.local.yml" ]; then FOUND_DB=/data/notehop.db; else FOUND_DB=notehop.db; fi; fi   # the server's own defaults
+  case "$FOUND_DB" in /data/*)
+    mnt="$(sed -n '/".*:\/data"/{s#.*"\(.*\):/data".*#\1#p;q;}' "$1/compose.local.yml" 2>/dev/null)" || mnt=""
+    if [ -n "$mnt" ]; then FOUND_DB="$mnt/${FOUND_DB#/data/}"; else DB_UNSURE=1; fi ;;
+  esac
+  case "$FOUND_DB" in /*) ;; *) FOUND_DB="$1/${FOUND_DB#./}" ;; esac
+}
+# Only a folder that can be looked into, and that is surely the right one, can show that there is no database yet.
+no_db_yet() { [ "$DB_UNSURE" = 0 ] && [ -d "$(dirname "$1")" ] && [ -x "$(dirname "$1")" ]; }
+find_db "$SELF_DIR"; DBF="$FOUND_DB"
+no_backup() {
+  # $1 = what went wrong. Without a copy only a person at the keyboard may say "go on".
+  warn "$1"
+  if [ "$NOBACKUP" = 1 ]; then warn "Going on without a database copy (--no-backup)."; return 0; fi
+  if [ "$YES" = 1 ] || [ "$INTERACTIVE" = 0 ]; then die "No database copy could be made, so nothing was changed. Make one yourself and run this again, or run ./update.sh --no-backup to continue without it."; fi
+  confirm "Continue without a database copy?" n || { say "Nothing was changed."; exit 0; }
+}
+# copy_db DB OUT: a whole copy of the database, also while NoteHop runs, that passed a check. False when that cannot be done.
+# Without the sqlite3 tool the program makes the copy itself, in Docker inside the container.
+copy_db() {
+  local db="$1" out="$2" in
+  if have sqlite3; then
+    (umask 077; sqlite3 "$db" ".backup '$out'") && [ "$(sqlite3 "$out" 'PRAGMA integrity_check;' 2>/dev/null)" = ok ] && return 0
+  elif [ -x bin/notehop ]; then
+    bin/notehop backup -db "$db" "$out" && return 0
+  elif [ -f compose.local.yml ] && have docker; then
+    in=".copy-$$.db"
+    if docker compose -f compose.local.yml run --rm -T --no-deps notehop backup -db "/data/$(basename "$db")" "/data/$in" \
+      && (umask 077; cp "$(dirname "$db")/$in" "$out"); then rm -f "$(dirname "$db")/$in"; return 0; fi
+    rm -f "$(dirname "$db")/$in"
+  else
+    # No program here, so nothing writes to the database. What was written last is still in the -wal file.
+    warn "Neither the sqlite3 tool nor bin/notehop is here, so this is a plain file copy that nothing has checked."
+    (umask 077; cp "$db" "$out" && { [ ! -f "$db-wal" ] || cp "$db-wal" "$out-wal"; }) && return 0
+  fi
+  rm -f "$out" "$out-wal"; return 1
+}
+backup_db() {
   # The copy holds password hashes and keys: private to this user.
-  OLD_UMASK="$(umask)"; umask 077
-  mkdir -p backups; chmod 700 backups; OUT="backups/notehop-$(date +%Y%m%d-%H%M%S).db"
-  if have sqlite3; then sqlite3 "$DBF" ".backup '$OUT'" && ok "Database copied to $OUT"; else cp "$DBF" "$OUT" && ok "Database copied to $OUT"; warn "sqlite3 is not installed, so this was a plain file copy: best done while NoteHop is stopped."; fi
-  umask "$OLD_UMASK"
+  local out; out="backups/notehop-$(date +%Y%m%d-%H%M%S).db"
+  { mkdir -p backups && chmod 700 backups; } || { no_backup "The folder backups/ cannot be written."; return 0; }
+  copy_db "$1" "$out" || { no_backup "The database could not be copied, or it is damaged (see above)."; return 0; }
+  chmod 600 "$out" 2>/dev/null || true
+  ok "Database copied to $out"
+}
+if [ "$DRY" = 1 ]; then
+  say "   (dry run) database copy skipped"
+elif [ "$NOBACKUP" = 1 ]; then
+  no_backup "Database copy skipped."
+elif [ -f "$DBF" ]; then
+  backup_db "$DBF"
+elif no_db_yet "$DBF" && { [ -x bin/notehop ] || ls backups/notehop-*.db >/dev/null 2>&1; }; then   # it has run here before
+  no_backup "The database $DBF is not there. If it is on a disk that is not connected, connect that disk first."
+elif no_db_yet "$DBF"; then
+  say "   No database at $DBF yet, so there is nothing to copy."
+elif [ "$DB_UNSURE" = 1 ]; then
+  no_backup "The .env says the database is $DBF, but it is not there. If that is a path inside a container, compose.local.yml does not say which folder it is on this computer."
+else
+  no_backup "The database $DBF cannot be reached from this account."
 fi
 
 git symbolic-ref -q HEAD >/dev/null || die "This checkout is not on a branch. Run:  git checkout main  and try again."
 step "Fetching the new version" git pull --ff-only
 VERSION="$(git describe --tags --always --dirty 2>/dev/null || echo dev)"
 if [ "$DOCKER" = 1 ]; then
-  step "Rebuilding and restarting (docker)" docker compose -f compose.local.yml up -d --build
+  step "Rebuilding (docker)" docker compose -f compose.local.yml build --build-arg "VERSION=$VERSION" notehop   # the file has the version it was installed with
+  step "Restarting (docker)" docker compose -f compose.local.yml up -d
 else
   step "Rebuilding" env CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$VERSION" -o bin/notehop ./cmd/notehop
 fi
@@ -194,7 +274,8 @@ AFTER="$(git describe --tags --always 2>/dev/null || git rev-parse --short HEAD)
 hdr "Done"
 ok "NoteHop updated: $BEFORE → $AFTER"
 if [ "$DOCKER" = 0 ]; then
-  if have systemctl && systemctl is-active --quiet notehop 2>/dev/null; then say "  It runs as a service: sudo systemctl restart notehop"; else say "  Stop it (Ctrl+C) and start it again with ./start.sh"; fi
+  if have systemctl && systemctl is-active --quiet notehop 2>/dev/null; then say "  The old version runs until you restart the service:  sudo systemctl restart notehop"
+  else say "  If NoteHop runs now, that is still the old version. Stop it (Ctrl+C) and start it again:  cd $(q "$SELF_DIR") && ./start.sh"; fi
 fi
 
 hop_join_offer

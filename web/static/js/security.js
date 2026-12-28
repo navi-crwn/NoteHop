@@ -9,6 +9,7 @@
   if (!page) return;
   var sub = page.dataset.sub, sso = !!sub, user = document.body.dataset.user;
   var me = null, codes = [];
+  var salt = sso ? 'sub/' + sub : user; // what recovery codes are made with: never a name that can change
 
   // The account's current secret: the login secret (password) or the vault
   // check (phrase), plus the vault key it unlocks.
@@ -26,6 +27,8 @@
     st.textContent = r.total ? NH.t('sec.left', { n: r.left, total: r.total }) : NH.t('sec.none');
     $('#rec-make span').textContent = NH.t(r.total ? 'sec.remake' : 'sec.make');
     $('#confirm-warn').classList.toggle('hide', !r.total);
+    // Codes from before the name change was accounted for: said plainly, with the button to make new ones right below.
+    $('#rec-unsure').classList.toggle('hide', !r.unsure);
   }
   NH.api('GET', '/api/me').then(function (m) { me = m; drawState(); }, function (x) { NH.toast(x.message, 'err'); });
 
@@ -82,9 +85,9 @@
     for (var i = 0; i < 8; i++) made.push(NHC.newRecoveryCode());
     current($('#confirm-secret').value).then(function (cur) {
       return Promise.all(made.map(function (c) {
-        return NHC.recoveryKeys(c, user).then(function (rk) { return rk.seal(cur.vault).then(function (w) { return { proof: rk.proof, wrap: w }; }); });
+        return NHC.recoveryKeys(c, salt).then(function (rk) { return rk.seal(cur.vault).then(function (w) { return { proof: rk.proof, wrap: w }; }); });
       })).then(function (list) {
-        return NH.api('POST', '/api/me/recovery', { current: cur.proof, codes: list });
+        return NH.api('POST', '/api/me/recovery', { current: cur.proof, salt: salt, codes: list });
       }).then(function (status) {
         NHC.remember(user, cur.vault); // the right secret: this browser can open the vault now
         me.recovery = status;

@@ -170,7 +170,7 @@
             <input type="text" id="warning-reason" maxlength="255" placeholder="{{.L.T "gate.reason_placeholder"}}">
           </div>
         </div>
-        <div class="adv-group">
+        <div class="adv-group" id="remember-group">
           <h3><svg class="ico"><use href="#i-key"/></svg> {{.L.T "grp.device"}}</h3>
           <label class="toggle"><input type="checkbox" id="remember" checked><span><b>{{.L.T "feat.remember"}}</b><small>{{.L.T "ex.remember"}}</small></span></label>
         </div>
@@ -198,6 +198,7 @@
 <script src="/static/vendor/highlight.min.js?v={{.Asset}}"></script>
 <script src="/static/js/crypto.js?v={{.Asset}}"></script>
 <script src="/static/js/files.js?v={{.Asset}}"></script>
+<script src="/static/js/tasks.js?v={{.Asset}}"></script>
 <script src="/static/js/md.js?v={{.Asset}}"></script>
 <script src="/static/js/blocks.js?v={{.Asset}}"></script>
 <script src="/static/js/format.js?v={{.Asset}}"></script>

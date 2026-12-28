@@ -1,7 +1,7 @@
 const { chromium } = require('playwright');
 // Buttons and colour palettes: the main (gradient) button has no pale line at its right end, its text and the
 // accent colour pass WCAG AA (4.5:1) on every part of the button in light and dark for each palette, and the
-// palette chosen in the menu stays on every page and after a reload.
+// palette chosen in the signed-in sidebar stays on every page and after a reload.
 // Start a server on an empty database, then:
 //   NOTEHOP_URL=http://127.0.0.1:8090 node scripts/e2e-palette.js
 // (NOTEHOP_BROWSER=msedge uses the installed Edge instead of the bundled Chromium.)
@@ -16,7 +16,8 @@ const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) +
   for (const scheme of ['light', 'dark']) for (const pal of ['', 'mist', 'sand']) await guard(`${scheme} ${pal || 'classic'}`, async () => {
     const name = `${scheme}/${pal || 'classic'}`;
     const c = await b.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: scheme });
-    await c.addInitScript(p => { try { localStorage.setItem('nh_tour', '1'); if (p) localStorage.setItem('nh_palette', p); } catch (e) {} }, pal);
+    await c.addInitScript(() => { try { localStorage.setItem('nh_tour', '1'); } catch (e) {} });
+    await c.addCookies([{ name: 'hop_palette', value: pal || 'classic', url: BASE }]); // the family's cookie; without it the page is Mist
     const p = await c.newPage();
     await p.goto(BASE + '/new?lang=en'); await p.waitForTimeout(600);
     const el = await p.$('#create');
@@ -48,28 +49,36 @@ const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) +
     await c.close();
   });
 
-  // the choice in the menu: stays on other pages and after a reload; the classic one clears it
+  // the choice in the signed-in sidebar: stays on other pages and after a reload, for visitors' pages too
   await guard('palette menu', async () => {
     const c = await b.newContext({ viewport: { width: 1440, height: 900 } });
     await c.addInitScript(() => { try { localStorage.setItem('nh_tour', '1'); } catch (e) {} });
     const p = await c.newPage();
+    const now = () => p.evaluate(() => document.documentElement.dataset.palette || '');
+    const kept = async () => ((await c.cookies(BASE)).find(x => x.name === 'hop_palette') || {}).value;
+    const btn = v => p.locator(`#shell-side button[data-palette="${v}"]`);
     await p.goto(BASE + '/new?lang=en');
-    ok('no palette set: the classic one', (await p.evaluate(() => document.documentElement.dataset.palette || '')) === '');
-    await p.click('#lang-menu > button'); await p.click('[data-palette="mist"]'); await p.waitForTimeout(150);
-    ok('choosing Mist applies it at once', (await p.evaluate(() => document.documentElement.dataset.palette)) === 'mist');
+    ok('no palette chosen: Mist', (await now()) === 'mist' && (await kept()) === undefined);
+    await p.evaluate(() => localStorage.setItem('nh_palette', 'sand')); await p.reload();
+    ok('a choice from before the family cookie is taken over', (await now()) === 'sand' && (await kept()) === 'sand');
+    await c.clearCookies(); await p.goto(BASE + '/register?lang=en');
+    await p.fill('#username', 'pal' + Date.now().toString(36)); await p.fill('#password', 'palette-password-1'); await p.fill('#password2', 'palette-password-1');
+    await p.click('form button[type=submit]'); await p.waitForURL(/\/dashboard/, { timeout: 30000 });
+    ok('the sidebar marks Mist when nothing was chosen', (await btn('mist').getAttribute('aria-pressed')) === 'true' && (await btn('').getAttribute('aria-pressed')) === 'false');
+    await btn('sand').click();
+    ok('choosing Sand applies it at once', (await now()) === 'sand' && (await kept()) === 'sand', await now());
     await p.goto(BASE + '/about?lang=en');
-    ok('it follows to another page', (await p.evaluate(() => document.documentElement.dataset.palette)) === 'mist');
-    await p.reload();
-    ok('it survives a reload, and the menu shows it pressed', (await p.evaluate(() => document.documentElement.dataset.palette)) === 'mist');
-    await p.click('#lang-menu > button');
-    ok('the menu marks the chosen one', (await p.getAttribute('[data-palette="mist"]', 'aria-pressed')) === 'true' && (await p.getAttribute('[data-palette=""]', 'aria-pressed')) === 'false');
-    await p.click('[data-palette=""]'); await p.waitForTimeout(150);
-    ok('Classic clears it', (await p.evaluate(() => document.documentElement.dataset.palette || '')) === '' && (await p.evaluate(() => localStorage.getItem('nh_palette'))) === null);
-    // the menu fits a phone
-    await p.setViewportSize({ width: 375, height: 800 }); await p.goto(BASE + '/new?lang=de');
-    await p.click('#lang-menu > button');
-    const r = await p.$eval('#lang-menu .menu-list', e => { const b = e.getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth + 1 && b.bottom <= innerHeight + 1; });
-    ok('phone: the language menu with the palette row fits the screen', r);
+    ok('it follows to another page', (await now()) === 'sand');
+    await p.goto(BASE + '/dashboard?lang=en'); await p.reload();
+    ok('it survives a reload, and the sidebar marks it', (await now()) === 'sand' && (await btn('sand').getAttribute('aria-pressed')) === 'true' && (await btn('mist').getAttribute('aria-pressed')) === 'false');
+    await btn('').click(); await p.reload();
+    ok('Classic is kept too', (await now()) === '' && (await kept()) === 'classic' && (await btn('').getAttribute('aria-pressed')) === 'true');
+    // on a phone the picker is in the menu that slides in
+    await p.setViewportSize({ width: 375, height: 800 }); await p.goto(BASE + '/dashboard?lang=de');
+    await p.click('#shell-burger'); await btn('sand').scrollIntoViewIfNeeded(); await p.waitForTimeout(400);
+    const r = await p.$$eval('#shell-side button[data-palette]', l => l.every(e => { const x = e.getBoundingClientRect(); return x.left >= 0 && x.right <= innerWidth + 1 && x.top >= 0 && x.bottom <= innerHeight + 1; }));
+    await btn('mist').click();
+    ok('phone: the picker fits the screen and works', r && (await now()) === 'mist');
     await c.close();
   });
 

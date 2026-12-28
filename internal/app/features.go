@@ -61,6 +61,8 @@ type hookErr struct {
 	kv     []any
 }
 
+func (e *hookErr) Error() string { return e.key }
+
 type hookCtx struct {
 	app   *App
 	event string // for afterUpdate: updated, entry, check, suggestion, signature
@@ -163,7 +165,15 @@ func (a *App) apiConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := time.Now()
-	cfg, old := parseConfig(x.note.Config), parseConfig(x.note.Config)
+	// Read the settings again under the lock: somebody else may have saved one since access() read the note.
+	current, unlock, err := a.db.LockConfig(x.note.ID)
+	defer unlock()
+	if err != nil {
+		apiErr(w, http.StatusInternalServerError, "err.config_failed")
+		return
+	}
+	x.note.Config = current
+	cfg, old := parseConfig(current), parseConfig(current)
 	if q.LockAt != nil {
 		cfg.LockAt = *q.LockAt
 	}
@@ -252,7 +262,7 @@ func (a *App) apiConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	x.note.Config = cfg.String()
-	if err := a.db.SetConfig(x.note.ID, x.note.Config); err != nil {
+	if err := a.db.SetConfig(x.note.ID, x.note.Config); err != nil { // its fixed copies follow
 		apiErr(w, http.StatusInternalServerError, "err.config_failed")
 		return
 	}
@@ -262,7 +272,7 @@ func (a *App) apiConfig(w http.ResponseWriter, r *http.Request) {
 // checkTimes keeps timed features from contradicting each other or the
 // note's expiry. Zero means "not set".
 func checkTimes(c NoteConfig, expires, now int64) string {
-	inRange := func(t int64) bool { return t > now && time.Duration(t-now)*time.Second <= maxExpiry }
+	inRange := func(t int64) bool { return t > now && t-now <= int64(maxExpiry/time.Second) }
 	switch {
 	case c.OpenAt != 0 && !inRange(c.OpenAt):
 		return "err.open_at_range"

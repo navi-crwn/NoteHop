@@ -42,7 +42,7 @@ const closeMenus = p => p.evaluate(() => { document.querySelectorAll('.pick[open
   const ctx = await b.newContext({ acceptDownloads: true, viewport: { width: 1280, height: 900 } });
   await ctx.addInitScript(() => { try { localStorage.setItem('nh_tour', '1'); } catch (e) {} });
   const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); require('./e2e-dialogs')(p);
-  p.on('console', m => { if (m.type() === 'error' && !/40[134]/.test(m.text())) errs.push('console: ' + m.text()); });
+  p.on('console', m => { if (m.type() === 'error' && !/^https:\/\/hel\.ink\//.test(m.location().url) && !/40[134]/.test(m.text())) errs.push('console: ' + m.text()); });
 
   // ---------- Document: the right-click menu ----------
   await p.goto(BASE + '/new');
@@ -150,7 +150,9 @@ const closeMenus = p => p.evaluate(() => { document.querySelectorAll('.pick[open
   await p.click('#act-copy');
 
   // owner switches the type back to Document: saved and shown as Markdown
-  await p.goto(owner); await p.waitForSelector('[data-editor][data-type="code"]'); await p.keyboard.press('Escape');
+  await p.goto(owner); await p.waitForSelector('#note:not(.hide)');
+  if (await p.isVisible('#act-edit')) await p.click('#act-edit'); // the owner's note opens for reading
+  await p.waitForSelector('[data-editor][data-type="code"]'); await p.keyboard.press('Escape');
   await p.fill('.ed-src', '# Judul\n\n[merah]{.red}');
   await p.click('.ed-type-btn'); await p.click('.ed-type-list [data-type="doc"]');
   await p.waitForFunction(() => /Saved|Tersimpan/.test(document.body.innerText), null, { timeout: 8000 }).catch(() => {});

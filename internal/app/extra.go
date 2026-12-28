@@ -32,8 +32,13 @@ const (
 
 // checkIn pushes a dead man's switch forward whenever the admin shows up.
 func (a *App) checkIn(x access) {
-	cfg := parseConfig(x.note.Config)
-	if cfg.DMSDays <= 0 {
+	if parseConfig(x.note.Config).DMSDays <= 0 {
+		return
+	}
+	current, unlock, err := a.db.LockConfig(x.note.ID)
+	defer unlock()
+	cfg := parseConfig(current)
+	if err != nil || cfg.DMSDays <= 0 {
 		return
 	}
 	cfg.OpenAt = time.Now().Unix() + int64(cfg.DMSDays)*86400
@@ -77,7 +82,7 @@ func (a *App) openDecoy(w http.ResponseWriter, r *http.Request, x access, poll b
 	resp := openResp{metaResp: a.meta(r, x).asReader(), Content: d.Content, Checks: json.RawMessage("{}"), Entries: []db.Entry{}}
 	if burnable && n.Views >= n.MaxViews {
 		resp.Burned = true
-		if err := a.db.DeleteNote(n.ID); err != nil {
+		if err := a.db.BurnNote(n.ID); err != nil {
 			log.Printf("burn: %v", err)
 		}
 	}
@@ -90,13 +95,17 @@ func (a *App) openDecoy(w http.ResponseWriter, r *http.Request, x access, poll b
 // even when the request carries the owner link or the owner's session:
 // whoever forces the owner to open the note on the owner's own device must
 // not see an Owner badge, an editor, the link list or "someone opened the
-// decoy", or the decoy has given itself away.
+// decoy", or the decoy has given itself away. It can only be read, whatever
+// the link allows: what somebody wrote there would have nowhere to go. That
+// does not show, because the link says what it allows only to the real
+// password (see meta). Signing is left out for the same reason.
 func (m metaResp) asReader() metaResp {
 	m.Mode = modeRead
 	m.Admin, m.Owned = false, false
 	m.Links, m.Snapshots, m.Parent = nil, nil, ""
 	m.IPAllow, m.LastOpen, m.Suggestions, m.Decoy = nil, 0, 0, nil
 	m.Watch, m.WatchKey, m.Inbox = "", "", ""
+	m.SignOff = false
 	return m
 }
 
@@ -124,6 +133,7 @@ func (a *App) apiSetDecoy(w http.ResponseWriter, r *http.Request) {
 		apiErr(w, http.StatusInternalServerError, "err.save_failed")
 		return
 	}
+	a.live.closePeers(decoyRoom(x.note.ID), nil)
 	writeJSON(w, http.StatusOK, a.meta(r, x))
 }
 
@@ -136,6 +146,7 @@ func (a *App) apiDeleteDecoy(w http.ResponseWriter, r *http.Request) {
 		apiErr(w, http.StatusInternalServerError, "err.delete_failed")
 		return
 	}
+	a.live.closePeers(decoyRoom(x.note.ID), nil)
 	writeJSON(w, http.StatusOK, a.meta(r, x))
 }
 
@@ -144,11 +155,15 @@ func (a *App) apiDeleteDecoy(w http.ResponseWriter, r *http.Request) {
 // History is for those who can change the note: the admin, or edit links.
 // With a password the old texts are as private as the current one, so even the admin needs the password.
 func (a *App) canHistory(w http.ResponseWriter, x access) bool {
-	if (x.admin && (!x.note.Password || x.write)) || (x.link.Mode == modeEdit && x.write) {
-		return true
+	if !(x.admin && (!x.note.Password || x.write)) && !(x.link.Mode == modeEdit && x.write) {
+		apiErr(w, http.StatusForbidden, "err.not_allowed")
+		return false
 	}
-	apiErr(w, http.StatusForbidden, "err.not_allowed")
-	return false
+	if e := x.mayRead(); e != nil {
+		apiErr(w, e.status, e.key, e.kv...)
+		return false
+	}
+	return true
 }
 
 func (a *App) apiVersions(w http.ResponseWriter, r *http.Request) {
@@ -197,7 +212,7 @@ func (a *App) apiSuggest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !validContent(x.note.Encrypted, q.Content, maxContent, "t", "b") {
-		apiErr(w, http.StatusBadRequest, "err.bad_content")
+		apiErr(w, http.StatusBadRequest, contentErr(q.Content, maxContent))
 		return
 	}
 	if c, _ := a.db.CountSuggestions(x.note.ID); c >= maxSuggestions {
@@ -246,7 +261,9 @@ func (a *App) apiDeleteSuggestion(w http.ResponseWriter, r *http.Request) {
 // ---------- sign-off ----------
 
 // apiSign records a reader's signature on the current version. Each signed
-// version gets a frozen snapshot, so what was signed can't change later.
+// version gets a frozen snapshot, so what was signed can't change later. The
+// snapshot has the limits of the note (db.Freeze): a reader cannot sign a note
+// to keep it longer or open it more often than its owner allowed.
 func (a *App) apiSign(w http.ResponseWriter, r *http.Request) {
 	x, ok := a.access(w, r)
 	if !ok {
@@ -339,6 +356,7 @@ func (a *App) apiVote(w http.ResponseWriter, r *http.Request) {
 	}
 	votes, err := a.db.Vote(n.ID, q.Poll, q.Option, q.Voter, netHash(x.ip, n.ID), votersPerNet)
 	if errors.Is(err, db.ErrVoteLimit) {
+		w.Header().Set("Retry-After", "86400") // this network has used its votes on this poll: waiting a minute is no use
 		apiErr(w, http.StatusTooManyRequests, "err.vote_limit")
 		return
 	}
@@ -429,11 +447,9 @@ func (a *App) apiRevealBurn(w http.ResponseWriter, r *http.Request) {
 		apiErr(w, http.StatusForbidden, "err.bad_key")
 		return
 	}
-	if !x.admin {
-		if e := runBeforeRead(x.note, time.Now(), x.ip); e != nil {
-			apiErr(w, e.status, e.key, e.kv...)
-			return
-		}
+	if e := x.mayRead(); e != nil {
+		apiErr(w, e.status, e.key, e.kv...)
+		return
 	}
 	key, left, err := a.db.RevealBurnKey(x.note.ID, r.PathValue("id"), !x.admin)
 	if err != nil {
@@ -491,6 +507,6 @@ var voterRe = regexp.MustCompile(`^[A-Za-z0-9_-]{16,64}$`)
 
 // netHash identifies an address per note without storing the address.
 func netHash(ip string, note int64) string {
-	h := sha256.Sum256([]byte(ip + "/" + strconv.FormatInt(note, 10)))
+	h := sha256.Sum256([]byte(limitAddr(ip) + "/" + strconv.FormatInt(note, 10)))
 	return hex.EncodeToString(h[:8])
 }

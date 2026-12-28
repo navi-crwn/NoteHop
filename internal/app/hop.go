@@ -218,7 +218,7 @@ func (a *App) hopManifest(w http.ResponseWriter, r *http.Request, _ []byte) {
 		"app": "notehop", "name": a.cfg.Site, "icon": "note", "base_url": a.cfg.BaseURL,
 		"capabilities": []string{"admin_api", "events", "metrics", "zero_knowledge"},
 		"content_types": []map[string]any{
-			{"type": "note", "label": "Notes", "actions": []string{"delete", "takedown", "freeze", "set_expiry", "release_slug", "disable_inbox", "disable_watch"}},
+			{"type": "note", "label": "Notes", "actions": noteActions},
 			{"type": "file", "label": "Attachments", "actions": []string{"delete"}},
 		},
 		"extensions":      []string{"names", "files", "realtime", "integrations"},
@@ -363,9 +363,9 @@ func (a *App) settingsList() []hopSetting {
 		ro("telegram", "bool", a.cfg.TelegramToken != "", "Telegram bot (TELEGRAM_BOT_TOKEN)."),
 		ro("private_hooks", "bool", a.cfg.PrivateHooks, "Watch webhooks may reach private addresses (NOTEHOP_PRIVATE_HOOKS)."),
 		ro("ai", "string", a.cfg.aiMode(), "Writing help: on, device or off (NOTEHOP_AI)."),
-		ro("rate_create_per_min", "int", 30, "Notes one address may create per minute."),
-		ro("rate_write_per_min", "int", 120, "Changes one address may make per minute."),
-		ro("rate_upload_per_min", "int", 20, "Uploads one address may start per minute."),
+		ro("rate_create_per_min", "int", 30, "Notes a visitor without an account may create per minute; signed in, the limit for changes counts."),
+		ro("rate_write_per_min", "int", 120, "Changes one address or one account may make per minute."),
+		ro("rate_upload_per_min", "int", 20, "Uploads one address or one account may start per minute."),
 		ro("rate_report_per_hour", "int", reportsPerHour, "Reports one address may send per hour."),
 	}
 }
@@ -433,9 +433,9 @@ func (a *App) hopSearch(w http.ResponseWriter, r *http.Request, _ []byte) {
 		return
 	}
 	// An exact link token or name.
-	if n, l, err := a.db.NoteByLink(q); err == nil {
+	if n, _, err := a.db.NoteByLink(q); err == nil {
 		out = append(out, map[string]any{"kind": "content", "type": "note", "id": strconv.FormatInt(n.ID, 10),
-			"label": a.noteLabel(n, l.Token), "url": a.noteURL(l.Token)})
+			"label": a.noteLabel(n), "url": a.openURL(n.ID)})
 	}
 	// Public notes by title (never encrypted ones: there is no title to read).
 	if notes, err := a.db.PublicNotesMentioning(q, 20); err == nil {
@@ -444,8 +444,7 @@ func (a *App) hopSearch(w http.ResponseWriter, r *http.Request, _ []byte) {
 			if !strings.Contains(strings.ToLower(title), strings.ToLower(q)) {
 				continue
 			}
-			tok := a.db.FirstToken(n.ID)
-			out = append(out, map[string]any{"kind": "content", "type": "note", "id": strconv.FormatInt(n.ID, 10), "label": title, "url": a.noteURL(tok)})
+			out = append(out, map[string]any{"kind": "content", "type": "note", "id": strconv.FormatInt(n.ID, 10), "label": title, "url": a.openURL(n.ID)})
 		}
 	}
 	if users, err := a.db.ListUsers(strings.ToLower(q), 0, 20); err == nil {
@@ -529,11 +528,15 @@ func publicPreview(n *db.Note) string {
 	return string(r)
 }
 
-func (a *App) noteLabel(n *db.Note, token string) string {
+// noteLabel is a public note's title, else the address of its read-only link, else its number.
+func (a *App) noteLabel(n *db.Note) string {
 	if t := publicTitle(n); t != "" {
 		return t
 	}
-	return notePath(token)
+	if token := a.readToken(n.ID); token != "" {
+		return notePath(token)
+	}
+	return "#" + strconv.FormatInt(n.ID, 10)
 }
 
 var errHopUnknownAction = errors.New("unknown action")

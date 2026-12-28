@@ -1,9 +1,512 @@
 {
   "schema": 2,
   "sources": {
-    "NoteHop": "1.7.0"
+    "NoteHop": "1.8.0"
   },
   "entries": [
+    {
+      "kind": "tag",
+      "date": "2026-12-29T00:00:00Z",
+      "title": "Safer sharing, readable diagrams, and quick long notes",
+      "url": "https://github.com/navi-crwn/NoteHop/releases/tag/v1.8.0",
+      "id": "v1.8.0",
+      "app": "NoteHop",
+      "repo": "NoteHop",
+      "version": "1.8.0",
+      "summary": "",
+      "items": [
+        {
+          "type": "added",
+          "where": "Security: a notice when recovery codes may belong to an old username",
+          "text": "If your username changed after you made your codes and NoteHop cannot tell which name they belong to, the Security page says so and asks you to make new ones. The recovery page then has a field for the username you had when you made them."
+        },
+        {
+          "type": "added",
+          "where": "My notes: import shows how far it is",
+          "text": "Importing an export file shows how many notes are done, takes files with more than 500 notes, and offers to show which ones could not be imported."
+        },
+        {
+          "type": "added",
+          "where": "Fixed copies: a mark for copies that are not encrypted",
+          "text": "If you encrypted a note after making copies of it, the Share window shows which copies still open without the key."
+        },
+        {
+          "type": "added",
+          "where": "Installing on your own server: rescue-inbox",
+          "text": "This command takes lost inbox keys from a backup, so messages open again. With -dry-run it only says what it would do. See the self-hosting guide."
+        },
+        {
+          "type": "added",
+          "where": "Installing on your own server: notehop reports",
+          "text": "Lists what readers sent with \"Report this note\", for servers without a control center. Until now such reports could not be read there. With -done and its number a report is marked as handled, and notehop help lists all commands."
+        },
+        {
+          "type": "added",
+          "where": "Installing on your own server: --no-backup",
+          "text": "update.sh has this option for people who keep their own copy of the database."
+        },
+        {
+          "type": "changed",
+          "where": "Your public page: your username is the one from HOP ID",
+          "text": "Names with dots and dashes work here too now. If your HOP ID name cannot be used, NoteHop picks a neutral name. The address of your old page leads to the new one, and nobody else can take your old name for 90 days."
+        },
+        {
+          "type": "changed",
+          "where": "Your public page follows your HOP ID setting",
+          "text": "If you chose not to say who made what you share, your page is not shown."
+        },
+        {
+          "type": "changed",
+          "where": "My notes on a phone: titles have the full width",
+          "text": "The buttons stand below the title. A note you tick stays in sight above the selection bar, messages no longer cover the bar, and the bar is lower."
+        },
+        {
+          "type": "changed",
+          "where": "Limits on requests",
+          "text": "They now count per account as well as per connection, and a home connection with IPv6 counts as one. When something is refused, the page knows how long to wait, and large imports slow down instead of failing."
+        },
+        {
+          "type": "changed",
+          "where": "Attachments: visitors share half of the space",
+          "text": "People without an account can no longer fill all of it and keep everyone else from attaching files."
+        },
+        {
+          "type": "changed",
+          "where": "Home page: the GitHub numbers stay",
+          "text": "The last numbers are kept when GitHub cannot be reached or the site restarts, and there are no empty boxes when there are none."
+        },
+        {
+          "type": "changed",
+          "where": "Fixed copies follow the limits of the note",
+          "text": "A copy now has the same end date, view limit, opening time and networks as its note, and one count of views for both. Copies made by a signature before this update get the limits too. Copies you made yourself stay as they are."
+        },
+        {
+          "type": "changed",
+          "where": "Encrypting a basic note",
+          "text": "Fixed copies that open without a key have to be deleted first. Before, they stayed readable and nothing told you."
+        },
+        {
+          "type": "changed",
+          "where": "Duplicate keeps what protects the note",
+          "text": "The copy has the same password, content warning, view limit and lifetime."
+        },
+        {
+          "type": "changed",
+          "where": "\"Open it if I'm away\" and an end date",
+          "text": "When the note would be deleted before it opens, its owner now sees a warning."
+        },
+        {
+          "type": "changed",
+          "where": "Inbox: switched off means off",
+          "text": "When the people who run the site switch off the inbox of a note, its owner can no longer switch it on again."
+        },
+        {
+          "type": "changed",
+          "where": "Privacy page: more exact",
+          "text": "It says what the cookies are for, that your browser loads fonts and dialogs from hel.ink, that the server can read the names of folders and tags, and how long copies, reports and names stay after something is deleted. The FAQ now says the same."
+        },
+        {
+          "type": "changed",
+          "where": "Fixed copies: one name",
+          "text": "Some pages and messages called them snapshots."
+        },
+        {
+          "type": "changed",
+          "where": "Languages: one way of speaking to you",
+          "text": "Indonesian says \"kamu\" everywhere, Russian \"вы\", French \"vous\" and Chinese \"你\". They were mixed before. Indonesian also uses one word each for link, password and file."
+        },
+        {
+          "type": "changed",
+          "where": "Status page",
+          "text": "The line about the HOP watchdog is shown on hel.ink only, because it does not watch other servers."
+        },
+        {
+          "type": "changed",
+          "where": "Diagrams and text cleaning: newer libraries",
+          "text": "Mermaid 11.16.1 draws the diagrams and DOMPurify 3.5.0 keeps harmful code out of notes."
+        },
+        {
+          "type": "fixed",
+          "where": "Editing together: text typed without a connection is no longer lost",
+          "text": "If your connection dropped while somebody else was writing in the same note, NoteHop replaced what you had typed meanwhile with their text once you were back. Now both are put together, and where two people wrote at the same spot both texts stay. The same goes for a version saved from another app or from a tab without the live connection."
+        },
+        {
+          "type": "fixed",
+          "where": "Editing together: \"Saved together\" is now only shown when it is true",
+          "text": "With the same note open in another tab that only showed it, your changes could stay unsaved while the page said they were saved, and were lost when you closed it. Only a tab with the editor open saves for the others now. The others say \"Not saved\" until it is done and save by themselves after a few seconds if needed."
+        },
+        {
+          "type": "fixed",
+          "where": "Editing: a save that failed is tried again by itself",
+          "text": "Before, nothing happened until you typed the next letter. On a phone the note is also saved when you switch to another app."
+        },
+        {
+          "type": "fixed",
+          "where": "Inbox: messages stay readable when you switch it off",
+          "text": "Switching the inbox off, or off and on again, made every message it had received unreadable for good. The key now stays with the note. If you were hit by this, open the note with your owner link on a device where you had opened it before: when that device still has the key, the messages come back everywhere. Otherwise ask the people who run the site to look in their backups."
+        },
+        {
+          "type": "fixed",
+          "where": "Signatures no longer get around the limits of a note",
+          "text": "Signing kept a copy that never ended, also for a note with an end date, a view limit or a list of networks. The version history was open to people who could not open the note itself."
+        },
+        {
+          "type": "fixed",
+          "where": "Reports: a removed note takes its fixed copies with it",
+          "text": "They stayed online before."
+        },
+        {
+          "type": "fixed",
+          "where": "Deleted accounts",
+          "text": "Copies of notes made before you signed in are deleted too."
+        },
+        {
+          "type": "fixed",
+          "where": "My notes: more than 500 notes",
+          "text": "The list stopped at 500. It now shows all of them, and moving, tagging, exporting and deleting work on any number."
+        },
+        {
+          "type": "fixed",
+          "where": "My notes: exports have the ticks and the replies",
+          "text": "Importing puts the replies below the text, with name and date. A web page from the file stays a web page."
+        },
+        {
+          "type": "fixed",
+          "where": "Type of a note",
+          "text": "Changing it keeps the ticks."
+        },
+        {
+          "type": "fixed",
+          "where": "Messages are above an open window",
+          "text": "A message that appeared while the Share window was open was behind it and hard to read."
+        },
+        {
+          "type": "fixed",
+          "where": "notehop get, ssh and /raw print ticks and replies",
+          "text": "The notehop command can open a note with a content warning when you add -accept-warning."
+        },
+        {
+          "type": "fixed",
+          "where": "Inbox: \"Stop changes\" counts for messages too",
+          "text": "They were still added after that date."
+        },
+        {
+          "type": "fixed",
+          "where": "My notes: Edit opens the editor",
+          "text": "Since 1.7.0 it opened the note for reading, and you had to press Edit again. You also stay in the editor now after changing the link name or the type of a note."
+        },
+        {
+          "type": "fixed",
+          "where": "A new link name keeps the note on this device",
+          "text": "After you changed the name of a basic note's link, the list of notes on this device still had the old one, and NoteHop removed it there together with your owner link."
+        },
+        {
+          "type": "fixed",
+          "where": "Nearby devices: no endless \"connecting…\"",
+          "text": "When a device cannot be reached directly, for example because a VPN is on, the page says so after 20 seconds."
+        },
+        {
+          "type": "fixed",
+          "where": "Checklists: ticks from others stay",
+          "text": "Ticks that people set while the owner was writing were lost at the next save."
+        },
+        {
+          "type": "fixed",
+          "where": "Recovery codes work after a new username",
+          "text": "Changing your HOP ID username, or linking a HOP ID, could make all your recovery codes useless without a word. New codes no longer depend on the name, and codes you already have work again wherever the old name is known."
+        },
+        {
+          "type": "fixed",
+          "where": "Your public page never shows your e-mail address in its name",
+          "text": "For some accounts the username was made from the part before the @. Those get their HOP ID name at the next sign-in, or a neutral one."
+        },
+        {
+          "type": "fixed",
+          "where": "Notes stay open after a new username",
+          "text": "A browser that had your vault open no longer asks for the vault key again when your username changes."
+        },
+        {
+          "type": "fixed",
+          "where": "Suspended accounts: their public page and basic notes are not shown",
+          "text": "They come back when the account is active again. Encrypted notes still open for people who have their link. A suspension that was lifted while NoteHop was offline now ends at your next sign-in."
+        },
+        {
+          "type": "fixed",
+          "where": "Deleted accounts: files that were never part of a note are deleted too",
+          "text": "They stayed until they expired. The username of a deleted account is reserved for 90 days."
+        },
+        {
+          "type": "fixed",
+          "where": "New note on a phone",
+          "text": "In Russian the page was wider than the screen, because a settings button did not fit. Long button texts now take two lines."
+        },
+        {
+          "type": "fixed",
+          "where": "Features page: the cards fit",
+          "text": "On a computer the row of cards was wider than the page and ran to the right edge of the window. It is centred now."
+        },
+        {
+          "type": "fixed",
+          "where": "Import with a locked vault",
+          "text": "NoteHop now asks you to unlock the vault first. Before, encrypted notes from the file could not be opened afterwards."
+        },
+        {
+          "type": "fixed",
+          "where": "Counts in every language",
+          "text": "\"1 note\", \"2 notes\" and their forms in the other languages replace \"note(s)\"."
+        },
+        {
+          "type": "fixed",
+          "where": "Signing out",
+          "text": "A picture or a link on another site can no longer sign you out."
+        },
+        {
+          "type": "fixed",
+          "where": "Lock and Sign out: the browser forgets your account's notes",
+          "text": "Titles and full links of notes you made on a computer stayed there, so the next person could open and change them. They are removed now. Notes made without an account stay. If a key is only in this browser, it is saved in your vault first, or you are asked."
+        },
+        {
+          "type": "fixed",
+          "where": "Sign out: Back and other tabs show nothing of your account",
+          "text": "A note you had open came back with the Back button, and other tabs kept showing your list. They close now, after saving what you were writing. This also works when you sign out in another HOP app."
+        },
+        {
+          "type": "fixed",
+          "where": "Top bar: it fits every screen",
+          "text": "On small phones and tablets the bar was wider than the screen in most languages, and links took two lines. On the smallest phones \"Sign in\" is an icon now."
+        },
+        {
+          "type": "fixed",
+          "where": "Writing without the preview: the text field uses the whole width",
+          "text": "It stopped at a little more than half of the editor."
+        },
+        {
+          "type": "fixed",
+          "where": "\"More\" on a note: the keyboard stays where it was",
+          "text": "After closing History, Report, Delete or the question about a fixed copy, the focus is back on the button instead of at the top of the page."
+        },
+        {
+          "type": "fixed",
+          "where": "Attachments: the place where a photo was taken is always removed",
+          "text": "Dropped and chosen photos kept it, and small pasted ones too. The picture itself stays as it was."
+        },
+        {
+          "type": "fixed",
+          "where": "Offline copies of pages no longer keep the key of a note",
+          "text": "The browser stored the full address of each note page you opened, key included."
+        },
+        {
+          "type": "fixed",
+          "where": "Burn after reading: a check of the /raw address does not open the note",
+          "text": "\"curl -I\" and the preview of a chat app used up a basic note that can be read once, before anybody saw the text."
+        },
+        {
+          "type": "fixed",
+          "where": "Note settings: two changes at the same moment are both kept",
+          "text": "One of them could get lost, for example when the note was open in two tabs."
+        },
+        {
+          "type": "fixed",
+          "where": "Names in Japanese, Russian and other scripts are not cut in the middle of a letter",
+          "text": "A long name from your HOP ID ended in a broken character."
+        },
+        {
+          "type": "fixed",
+          "where": "Mock API: errors are sentences",
+          "text": "A note that opens later or allows other networks only answered with an internal name."
+        },
+        {
+          "type": "fixed",
+          "where": "Installing on your own server: signing out only leads to your own domain",
+          "text": "With a hub on a domain like example.co.uk, a prepared link could send people to any other .co.uk site afterwards."
+        },
+        {
+          "type": "fixed",
+          "where": "Second password: it no longer gives itself away",
+          "text": "The page with the fake text had no live bar, and kept trying to connect. What a link allows is now shown only after the real password, because the fake text always opens as view only."
+        },
+        {
+          "type": "fixed",
+          "where": "FAQ: what the server knows about a second password",
+          "text": "It said that the server cannot tell the real text from the fake one. The server can read neither, but it does know that a note has a second password and how often it was used."
+        },
+        {
+          "type": "fixed",
+          "where": "Every page: you can see where the keyboard is",
+          "text": "The line around a button, field or tab was too pale, and some boxes cut it off. It is a solid line now, in all three colour sets, light and dark."
+        },
+        {
+          "type": "fixed",
+          "where": "Note page: the title field has the whole width while you edit",
+          "text": "It ended after about half the page. The field for a reply does too, and the bar with the buttons shows no loose line on a tablet."
+        },
+        {
+          "type": "fixed",
+          "where": "Long notes open and save much faster",
+          "text": "A note of 700 KB with many headings and tasks took ten seconds to open and more to create. It opens in about two now, and pasting a long text no longer stops the page."
+        },
+        {
+          "type": "fixed",
+          "where": "My notes: quick with thousands of notes",
+          "text": "With 5,000 notes the page stood still for almost a second at some letters in the search."
+        },
+        {
+          "type": "fixed",
+          "where": "Commands with a slash",
+          "text": "The list no longer closes by itself while you type, for example when the text moves up for a new line. Enter then added a line instead of running the command."
+        },
+        {
+          "type": "fixed",
+          "where": "Top bar and Security page",
+          "text": "The links fit at every window width and long buttons fit a phone, also when the site's own font has not loaded."
+        },
+        {
+          "type": "fixed",
+          "where": "My notes on a tablet",
+          "text": "The details of a note are no longer cut off."
+        },
+        {
+          "type": "fixed",
+          "where": "Every page: warnings and small labels are easier to read",
+          "text": "The word \"Basic\", red messages and the labels in the pictures on the home page were too pale on a light background."
+        },
+        {
+          "type": "fixed",
+          "where": "Offline: pages also open when the connection says nothing",
+          "text": "On a hotel network that is connected but does not answer, the page stayed empty. After four seconds you now get the saved copy."
+        },
+        {
+          "type": "fixed",
+          "where": "Sign out: saved pages of your account are not shown without a connection",
+          "text": "This also goes for a sign-out in another HOP app."
+        },
+        {
+          "type": "fixed",
+          "where": "Installing on your own server: a folder with a space in its name",
+          "text": "The service did not start there, and the commands the scripts print for copying did not work."
+        },
+        {
+          "type": "fixed",
+          "where": "Installing on your own server: the self-test asks the new program",
+          "text": "When an older NoteHop still ran on the port, the installer could say that the new one had started and answered."
+        },
+        {
+          "type": "fixed",
+          "where": "Control center: it no longer gets the names of links that allow changes",
+          "text": "All links of a note share one key, so a moderator who also had the link for reading could have changed the note. The control center now gets the link for reading, and only the kind of the other links."
+        },
+        {
+          "type": "fixed",
+          "where": "Control center: it knows when the owner of a note is suspended",
+          "text": "The page of such a note is not found, and until now the control center still linked to it."
+        },
+        {
+          "type": "fixed",
+          "where": "My notes: notes you wrote before signing up are offered",
+          "text": "The question whether to add them to your account was only on the Vault page."
+        },
+        {
+          "type": "fixed",
+          "where": "New note: nothing is lost when your sign-in has ended",
+          "text": "If you were signed out on another device while you wrote, the note is saved in the list on this device, and My notes offers to add it to your account."
+        },
+        {
+          "type": "fixed",
+          "where": "Diagrams: readable in the dark look, and at their own size",
+          "text": "The words were light grey on a white card, and a diagram of two boxes was stretched over the whole page. Diagrams now stand in the middle, in dark ink on white, on paper too."
+        },
+        {
+          "type": "fixed",
+          "where": "Diagrams: line breaks in a label work",
+          "text": "A diagram with a line break or a hard space in the text of a box was an empty space on the page. Diagrams the browser cannot show now say so and show their source."
+        },
+        {
+          "type": "fixed",
+          "where": "Diagrams: one that cannot be drawn no longer blocks the others",
+          "text": "A Gantt chart that excluded every day of the week kept all diagrams after it on \"Loading…\" and could slow down other tabs."
+        },
+        {
+          "type": "fixed",
+          "where": "Notes that are too large say so",
+          "text": "The message was \"empty or damaged\", also over the API and in the command line tool."
+        },
+        {
+          "type": "fixed",
+          "where": "Command line: notehop new saves nothing it would change",
+          "text": "A file that is not UTF-8 text lost characters without a word, an empty text became an empty note, and options after the file name were ignored. Each of these is an error now. SSH refuses text that is not UTF-8 too."
+        },
+        {
+          "type": "fixed",
+          "where": "Command line: takedown in the wrong folder says that there is no database",
+          "text": "It made an empty one and answered \"no note\"."
+        },
+        {
+          "type": "fixed",
+          "where": "SSH: a note that opens later says when",
+          "text": "The answer was an internal name."
+        },
+        {
+          "type": "fixed",
+          "where": "Installing on your own server: the nginx example sends pages compressed",
+          "text": "The page for a new note is about 220 KB instead of 716."
+        },
+        {
+          "type": "fixed",
+          "where": "Installing on your own server: no empty database when a disk is not connected",
+          "text": "When the .env names a database that is not there, install.sh and update.sh say so and ask first. With --yes they stop."
+        },
+        {
+          "type": "fixed",
+          "where": "Installing on your own server: a changed setting reaches the right line",
+          "text": "With a comment above it that begins with the same name, install.sh wrote over the comment and the old value stayed in use."
+        },
+        {
+          "type": "fixed",
+          "where": "Installing on your own server: a hub whose .env you may not read",
+          "text": "install.sh ended without a word. It says now which file it cannot read."
+        },
+        {
+          "type": "fixed",
+          "where": "Installing on your own server: running install.sh again keeps everything",
+          "text": "It started to install a second hub, and it did not read some values in .env back the way it wrote them. Now the hub, name, address, port, data and the way NoteHop runs stay as they are. It never starts with an empty database next to an existing one without asking."
+        },
+        {
+          "type": "fixed",
+          "where": "Installing on your own server: a site name may have any character",
+          "text": "With an apostrophe or an ampersand in the name the server did not start."
+        },
+        {
+          "type": "fixed",
+          "where": "Installing on your own server: deploy/install.sh stops when the database cannot be copied",
+          "text": "It went on and restarted with the new version. Its messages are in English now."
+        },
+        {
+          "type": "fixed",
+          "where": "Installing on your own server: a damaged database is noticed",
+          "text": "notehop backup copied it without a word, with parts of notes missing. update.sh now uses that command when the sqlite3 tool is missing."
+        },
+        {
+          "type": "fixed",
+          "where": "Installing on your own server: uninstall.sh deletes only NoteHop's own files",
+          "text": "With --purge it deleted the whole data folder, with everything else in it. It now names each file before it asks, and lists what stays."
+        },
+        {
+          "type": "fixed",
+          "where": "Status page: the right version after update.sh with Docker",
+          "text": "It kept showing the version that was installed first."
+        },
+        {
+          "type": "fixed",
+          "where": "Installing on your own server: no update without a copy of the database",
+          "text": "update.sh and joining a HOP hub went on when the copy failed. They stop now, check the copy, and include what was written last. They say that there is nothing to copy only when that is certain, also when the database is in a Docker volume."
+        },
+        {
+          "type": "fixed",
+          "where": "Installing with Docker: the server starts",
+          "text": "A new install could not write to its data folder and stopped at once with \"unable to open database file\". It now runs as the owner of that folder. If yours does not start, run install.sh again."
+        }
+      ]
+    },
     {
       "kind": "tag",
       "date": "2026-12-27T00:00:00Z",
@@ -58,7 +561,7 @@
         {
           "type": "changed",
           "where": "My notes is one list",
-          "text": "Encrypted notes are now listed together with basic notes, each with a small lock. If your vault is locked in this browser, the page says how many private notes are waiting and offers Unlock, instead of \"No basic notes yet. Write the first one\". A new Private filter shows only the encrypted ones, and the Code, Snapshots and On this device filters are here too. The Vault page still lists only the encrypted notes."
+          "text": "Encrypted notes are now listed together with basic notes, each with a small lock. If your vault is locked in this browser, the page says how many private notes are waiting and offers Unlock, instead of \"No basic notes yet. Write the first one\". A new note started from here is private unless you choose otherwise, as everywhere else. A new Private filter shows only the encrypted ones, and the Code, Snapshots and On this device filters are here too. The Vault page still lists only the encrypted notes."
         },
         {
           "type": "changed",
@@ -126,7 +629,7 @@
         {
           "type": "added",
           "where": "Privacy page",
-          "text": "One new sentence explains that the Feedback link opens a form on the HOP ID site this NoteHop is connected to, that NoteHop receives nothing from it, and where that form's own privacy rules are written. The page appears in all nine languages. NoteHop still has no account tracking, no ads and no trackers: the browser only contacts the HOP ID site when you click the link."
+          "text": "One new sentence explains that the Feedback link opens a form on the HOP ID site this NoteHop is connected to, that NoteHop receives nothing from it, and where that form's own privacy rules are written. The page appears in all nine languages. NoteHop still has no account tracking, no ads and no trackers: the form opens only when you click the link."
         }
       ]
     },

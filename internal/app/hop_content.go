@@ -3,6 +3,7 @@ package app
 import (
 	"errors"
 	"net/http"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -16,16 +17,22 @@ import (
 // metadata; the title and a preview exist only for public notes, because an
 // encrypted note is ciphertext to this server.
 
-// hopNoteRow is one note as the control center lists it.
+// noteActions is what the control center offers for a note: the manifest and a note's own page list the same.
+// noteAction also knows release_slug, but that needs a name to release, so it is offered on the names page only.
+var noteActions = []string{"delete", "takedown", "freeze", "set_expiry", "disable_inbox", "allow_inbox", "disable_watch", "mark_nsfw", "unmark_nsfw", "mark_sensitive"}
+
+// hopNoteRow is one note as the control center lists it. All links of a note share one key, so whoever has the read-only
+// link and learns the name of the editing link can change the note. No answer under /hop/ names a link that allows more
+// than reading: of those it says only that they exist, and their mode.
 func (a *App) hopNoteRow(n *db.Note) map[string]any {
 	links, _ := a.db.Links(n.ID)
 	ls := make([]map[string]string, 0, len(links))
-	first := ""
 	for _, l := range links {
-		if first == "" {
-			first = l.Token
+		row := map[string]string{"mode": l.Mode}
+		if l.Mode == modeRead {
+			row["token"] = l.Token
 		}
-		ls = append(ls, map[string]string{"token": l.Token, "mode": l.Mode})
+		ls = append(ls, row)
 	}
 	cfg := parseConfig(n.Config)
 	var features []string
@@ -59,12 +66,12 @@ func (a *App) hopNoteRow(n *db.Note) map[string]any {
 		"id": strconv.FormatInt(n.ID, 10), "type": "note", "title": publicTitle(n), "owner": nil, "status": status, "encrypted": n.Encrypted,
 		"password": n.Password, "size": len(n.Content), "views": n.Views, "max_views": n.MaxViews, "expires": iso(n.Expires),
 		"created": iso(n.Created), "updated": iso(n.Updated), "last_open": iso(n.LastOpen), "links": ls, "features": features,
-		"url": a.noteURL(first), "preview": publicPreview(n), "flags": features,
+		"url": a.noteURL(a.readToken(n.ID)), "preview": publicPreview(n), "flags": features,
 		"content_warning": n.ContentWarning, "warning_reason": n.WarningReason,
 	}
 	if n.OwnerID.Valid {
 		if u, err := a.db.UserByID(n.OwnerID.Int64); err == nil {
-			row["owner"] = map[string]any{"sub": u.SSOID, "id": hopUserID(u), "username": u.Username}
+			row["owner"] = map[string]any{"sub": u.SSOID, "id": hopUserID(u), "username": u.Username, "status": u.Status}
 		}
 	}
 	return row
@@ -103,7 +110,7 @@ func (a *App) hopContent(w http.ResponseWriter, r *http.Request, _ []byte) {
 		f.OwnerID = u.ID
 	}
 	search := strings.TrimSpace(q.Get("q"))
-	// q matches the start of a link name, or words in a public note's title.
+	// q matches the start of a read-only link's name, the whole name of any link, or words in a public note's title.
 	// Two passes keep the SQL simple: by token first, then by title.
 	var notes []db.Note
 	seen := map[int64]bool{}
@@ -183,8 +190,11 @@ func (a *App) hopNote(w http.ResponseWriter, r *http.Request, _ []byte) {
 	row["entries"], row["versions"], row["suggestions"], row["reports_open"] = c.Entries, c.Versions, c.Suggestions, c.Reports
 	row["inbox"], row["watch"] = inboxErr == nil, cfg.Watch != ""
 	row["snapshots"], _ = a.db.Snapshots(n.ID)
-	row["parent"] = a.db.ParentToken(n)
-	row["actions"] = []string{"delete", "takedown", "freeze", "set_expiry", "release_slug", "disable_inbox", "disable_watch", "mark_nsfw", "unmark_nsfw", "mark_sensitive"}
+	row["parent"] = ""
+	if n.ParentID.Valid {
+		row["parent"] = a.readToken(n.ParentID.Int64)
+	}
+	row["actions"] = noteActions
 	hopOK(w, row)
 }
 
@@ -217,14 +227,29 @@ func (a *App) hopNoteAction(w http.ResponseWriter, r *http.Request, body []byte)
 	hopOK(w, res)
 }
 
+// takedown removes a note with its fixed copies. "copies" is how many went with it; "original_id" is the note a copy was
+// made from, when that one has another text by now and is still online: somebody has to look at it. "original" is its
+// address, when it has a read-only link.
+func (a *App) takedown(n *db.Note) (map[string]any, error) {
+	gone, original, err := a.db.Takedown(n.ID)
+	res := map[string]any{"id": strconv.FormatInt(n.ID, 10), "deleted": true, "hold_days": 365, "copies": max(gone-1, 0)}
+	if original != 0 {
+		res["original_id"] = strconv.FormatInt(original, 10)
+		if token := a.readToken(original); token != "" {
+			res["original"] = a.noteURL(token)
+		}
+	}
+	return res, err
+}
+
 func (a *App) noteAction(n *db.Note, q actionReq) (map[string]any, error) {
 	id := strconv.FormatInt(n.ID, 10)
 	switch q.Action {
 	case "delete":
 		return map[string]any{"id": id, "deleted": true}, a.db.DeleteNote(n.ID)
 	case "takedown":
-		// Like the CLI: the note goes, its link names are held for a year.
-		return map[string]any{"id": id, "deleted": true, "hold_days": 365}, a.db.Takedown(n.ID)
+		// Like the CLI: the note goes with its fixed copies, their link names are held for a year.
+		return a.takedown(n)
 	case "freeze":
 		return map[string]any{"id": id, "frozen": true}, a.db.SetFrozen(n.ID)
 	case "set_expiry":
@@ -241,9 +266,16 @@ func (a *App) noteAction(n *db.Note, q actionReq) (map[string]any, error) {
 		a.db.ReleaseSlug(slug)
 		return map[string]any{"slug": slug, "released": true}, nil
 	case "disable_inbox":
-		return map[string]any{"id": id, "inbox": false}, a.db.DeleteInbox(n.ID)
+		return map[string]any{"id": id, "inbox": false}, a.db.BlockInbox(n.ID, true) // the owner cannot switch it on again
+	case "allow_inbox":
+		return map[string]any{"id": id, "inbox_allowed": true}, a.db.BlockInbox(n.ID, false)
 	case "disable_watch":
-		cfg := parseConfig(n.Config)
+		current, unlock, err := a.db.LockConfig(n.ID)
+		defer unlock()
+		if err != nil {
+			return nil, err
+		}
+		cfg := parseConfig(current)
 		cfg.Watch, cfg.WatchKey = "", ""
 		return map[string]any{"id": id, "watch": false}, a.db.SetConfig(n.ID, cfg.String())
 	case "mark_nsfw":
@@ -301,13 +333,47 @@ func (a *App) hopFileAction(w http.ResponseWriter, r *http.Request, body []byte)
 
 // ---------- reports ----------
 
+// reportedNote is the note a report is about, nil once it is gone. A report outlives its note and SQLite may hand the
+// note's id to a new one, so a note made after the report is never the one that was reported.
+func (a *App) reportedNote(x *db.Report) *db.Note {
+	n, err := a.db.NoteByID(x.NoteID)
+	if err != nil || n.Created > x.Created {
+		return nil
+	}
+	return n
+}
+
 func (a *App) hopReportRow(x *db.Report) map[string]any {
 	row := map[string]any{"id": x.ID, "note_id": strconv.FormatInt(x.NoteID, 10), "token": x.Token, "reason": x.Reason, "note": x.Note,
-		"created": iso(x.Created), "status": x.Status, "url": a.noteURL(x.Token), "note_exists": false}
-	if n, err := a.db.NoteByID(x.NoteID); err == nil {
+		"created": iso(x.Created), "status": x.Status, "url": "", "note_exists": false}
+	if n := a.reportedNote(x); n != nil {
 		row["note_exists"], row["encrypted"], row["title"] = true, n.Encrypted, publicTitle(n)
+		row["token"], row["url"] = a.readToken(n.ID), a.openURL(n.ID)
+		row["note"] = a.hideLinks(n.ID, x.Note)
+	} else if _, l, err := a.db.NoteByLink(x.Token); err == nil && l.Mode != modeRead {
+		row["token"] = "" // the reported note is gone and another one has the name now
 	}
 	return row
+}
+
+// openURL is the address of a note's read-only link, "" when there is none or its page answers "not found".
+func (a *App) openURL(noteID int64) string {
+	token := a.readToken(noteID)
+	if _, _, err := a.noteByLink(token); err != nil {
+		return ""
+	}
+	return a.noteURL(token)
+}
+
+// hideLinks takes the names of a note's other links out of a text: a report often has the address of what it is about.
+func (a *App) hideLinks(noteID int64, text string) string {
+	links, _ := a.db.Links(noteID)
+	for _, l := range links {
+		if l.Mode != modeRead {
+			text = regexp.MustCompile("/"+regexp.QuoteMeta(l.Token)+`($|[^\w-])`).ReplaceAllString(text, "/["+l.Mode+"]$1")
+		}
+	}
+	return text
 }
 
 func (a *App) hopReports(w http.ResponseWriter, r *http.Request, _ []byte) {
@@ -352,13 +418,18 @@ func (a *App) hopReportAction(w http.ResponseWriter, r *http.Request, body []byt
 		status = "resolved"
 	case "takedown":
 		status = "resolved"
-		if n, err := a.db.NoteByID(x.NoteID); err == nil {
-			if err := a.db.Takedown(n.ID); err != nil {
+		if n := a.reportedNote(x); n != nil {
+			gone, err := a.takedown(n)
+			if err != nil {
 				hopServerErr(w, "report takedown", err)
 				return
 			}
 			a.dropGoneRooms()
-			res["deleted"], res["hold_days"] = true, 365
+			for k, v := range gone {
+				if k != "id" { // id is the report here
+					res[k] = v
+				}
+			}
 		} else {
 			res["deleted"] = false // already gone
 		}

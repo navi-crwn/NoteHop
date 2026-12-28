@@ -29,7 +29,7 @@
   var unlockHref = '/vault?next=/dashboard'; // the vault page asks a password account for its password
   function now() { return Date.now() / 1000; }
   function reload() { setTimeout(function () { location.reload(); }, 800); }
-  function lockAgain() { NH.store.del('nh_vault'); location.reload(); }
+  function lockAgain() { NH.lockVault().then(function () { location.reload(); }); }
   function enterAgain() { NH.store.del('nh_vault'); location.href = unlockHref; }
 
   // ---------- what the page says about the vault ----------
@@ -107,15 +107,21 @@
     if (r.text !== undefined) return Promise.resolve(r.text);
     if (!readable(r)) { r.text = null; return Promise.resolve(null); }
     var path = '/api/n/' + encodeURIComponent(r.n.token), hdr = r.a ? { 'X-Admin': r.a } : {};
-    return NH.api('GET', path, undefined, hdr).then(function (meta) {
-      if (!r.k) return NH.api('POST', path + '/open', { poll: true }).then(function (d) { return NHC.codec(false).decode(d.content); });
+    return NH.apiWait('GET', path, undefined, hdr).then(function (meta) {
+      if (!r.k) return NH.apiWait('POST', path + '/open', { poll: true }).then(function (d) { return whole(NHC.codec(false), d); });
       return NHC.noteKeys(r.k, r.p || '', meta.salt).then(function (keys) {
         hdr['X-Write'] = keys.write;
-        return NH.api('POST', path + '/open', { poll: !!(meta.max_views && !meta.admin) }, hdr).then(function (d) {
-          return NHC.codec(meta.encrypted, keys.aes).decode(d.content);
+        return NH.apiWait('POST', path + '/open', { poll: !!(meta.max_views && !meta.admin) }, hdr).then(function (d) {
+          return whole(NHC.codec(meta.encrypted, keys.aes), d);
         });
       });
-    }).then(function (v) { r.text = v.b || ''; r.type = v.y ? { y: v.y, l: v.l } : null; return r.text; }, function () { r.text = null; return null; });
+    }).then(function (v) { r.text = v.b; r.replies = v.replies; r.type = v.y ? { y: v.y, l: v.l } : null; return r.text; }, function () { r.text = null; return null; });
+  }
+  // The text with the ticks set through a checklist link, and the replies below it.
+  function whole(codec, d) {
+    return Promise.all([codec.decode(d.content), NHC.openEntries(codec, d)]).then(function (x) {
+      return { b: NHTasks.apply(x[0].b || '', d.checks), y: x[0].y, l: x[0].l, replies: x[1] };
+    });
   }
   // A few at a time, so a big account doesn't flood the server.
   function loadTexts(list) {
@@ -215,7 +221,21 @@
     delete selected[tok];
     drawLabelFilters();
   });
+  // The first rows at once, the others in small parts: with thousands of notes the page must still answer to every key
+  // in the search. A new draw drops what is left of the one before.
+  var turn = 0;
+  function fill(list, row) {
+    var mine = turn, i = 0;
+    (function part() {
+      if (mine !== turn) return;
+      var f = document.createDocumentFragment(), end = Math.min(list.length, i + (i ? 150 : 60)), first = !i;
+      for (; i < end; i++) f.appendChild(row(list[i]));
+      if (first) ul.replaceChildren(f); else ul.appendChild(f);
+      if (i < list.length) setTimeout(part, 0);
+    })();
+  }
   function draw() {
+    turn++;
     if (group === 'device') return drawDevice();
     var q = filter.value.trim().toLowerCase();
     if (!rows.length) {
@@ -241,7 +261,7 @@
       ul.replaceChildren(h('li.empty', kids));
       return;
     }
-    ul.replaceChildren.apply(ul, shown.map(function (r) {
+    fill(shown, function (r) {
       var n = r.n, info = NH.modeInfo[n.mode];
       var meta = [NH.t(n.encrypted ? 'pill.encrypted' : 'pill.public'), info.label, NH.t('meta.changed', { ago: NH.ago(n.updated) })];
       if (n.password) meta.splice(1, 0, NH.t('pill.password')); // a lock on a basic note, a second password on an encrypted one
@@ -269,7 +289,7 @@
         acts.appendChild(copy);
       }
       if (!n.encrypted && !n.frozen) {
-        var ownerHref = r.k && r.a ? NH.noteURL(n.token, { k: r.k, a: r.a }) : null;
+        var ownerHref = r.k && r.a ? NH.noteURL(n.token, { k: r.k, a: r.a, edit: '1' }) : null;
         var edit = ownerHref ? h('a.btn.sm', { href: ownerHref }, NH.icon('edit'), NH.t('dash.edit')) : h('button.btn.sm', { type: 'button' }, NH.icon('edit'), NH.t('dash.edit'));
         if (!ownerHref) edit.addEventListener('click', function () { takeover(r, edit); });
         acts.appendChild(edit);
@@ -288,11 +308,12 @@
       // A tick box to pick the note for the actions on many notes (move, tags, export, delete).
       var pick = h('input', { type: 'checkbox', 'aria-label': NH.t('bulk.pick', { title: shownName(r) }) });
       pick.checked = !!selected[n.token];
-      pick.addEventListener('change', function () { if (pick.checked) selected[n.token] = r; else delete selected[n.token]; row.classList.toggle('picked', pick.checked); drawBulk(); });
+      pick.addEventListener('change', function () { if (pick.checked) selected[n.token] = r; else delete selected[n.token]; row.classList.toggle('picked', pick.checked); drawBulk(); if (pick.checked) row.scrollIntoView({ block: 'nearest' }); });
       var body = h('div.note-main', link, labelRow);
-      var row = h('li.note-row' + (pick.checked ? '.picked' : ''), h('label.pick', pick), h('span.mode-ico', { title: info.label }, NH.icon(n.frozen ? 'snow' : info.icon)), body, acts);
+      // On a phone two or more actions get a line of their own, so the title keeps the width (app.css).
+      var row = h('li.note-row' + (acts.children.length > 1 ? '.acts-below' : '') + (pick.checked ? '.picked' : ''), h('label.pick', pick), h('span.mode-ico', { title: info.label }, NH.icon(n.frozen ? 'snow' : info.icon)), body, acts);
       return row;
-    }));
+    });
   }
 
 
@@ -359,7 +380,19 @@
     var all = $('#bulk-all');
     all.checked = lastShown.length > 0 && shownPicked === lastShown.length;
     all.indeterminate = shownPicked > 0 && shownPicked < lastShown.length;
+    placeBulk();
   }
+  // The bar floats over the list. Its height is room the list keeps free under a row that is ticked or reached with
+  // the keyboard, and messages (the toasts) go above the bar, wherever scrolling has put it.
+  function placeBulk() {
+    var css = document.documentElement.style;
+    if (bar.hidden) { css.removeProperty('--bulk-h'); css.removeProperty('--bulk-top'); return; }
+    var box = bar.getBoundingClientRect();
+    css.setProperty('--bulk-h', Math.ceil(box.height) + 'px');
+    css.setProperty('--bulk-top', Math.max(0, Math.ceil(innerHeight - box.top)) + 'px');
+  }
+  window.addEventListener('scroll', placeBulk, { passive: true });
+  window.addEventListener('resize', placeBulk);
   $('#bulk-all').addEventListener('change', function () {
     var on = this.checked;
     lastShown.forEach(function (r) { if (on) selected[r.n.token] = r; else delete selected[r.n.token]; });
@@ -369,8 +402,9 @@
   function bulkLabel(body) {
     var list = picked();
     body.action = 'label';
-    body.tokens = list.map(function (r) { return r.n.token; });
-    return NH.api('POST', '/api/me/notes/bulk', body).then(function () {
+    return NH.bulkParts(list.map(function (r) { return r.n.token; })).reduce(function (p, part) {
+      return p.then(function () { return NH.api('POST', '/api/me/notes/bulk', Object.assign({}, body, { tokens: part })); });
+    }, Promise.resolve()).then(function () {
       // The server answered with the whole change: apply the same rule here, so the list does not have to reload.
       list.forEach(function (r) {
         if (body.folder !== undefined) r.n.folder = body.folder;
@@ -470,14 +504,14 @@
     var n = r.n;
     NH.recent.add({ token: n.token, k: k, a: admin, t: name(r) || '', created: n.created, expires: n.expires, p: !!pw });
     // With the vault open the new keys go into it, so the account's other devices get them too (and do not
-    // take the note over again, which would cut this one off).
+    // take the note over again, which would cut this one off). Then this browser needs no copy of its own.
     var sealed = vault ? vault.seal({ t: name(r) || '', k: k, a: admin, p: pw }).then(function (blob) {
       return NH.api('POST', '/api/n/' + encodeURIComponent(n.token) + '/claim', { owner_blob: blob }, { 'X-Admin': admin });
-    }).catch(function () {}) : Promise.resolve();
+    }).then(function () { NH.recent.remove(n.token); }, function () {}) : Promise.resolve();
     return sealed.then(function () {
       // The note page asks for the password; hand it over without putting it in the address.
       if (pw) try { sessionStorage.setItem('nh_pw_' + n.token, pw); } catch (x) {}
-      location.href = NH.noteURL(n.token, { k: k, a: admin });
+      location.href = NH.noteURL(n.token, { k: k, a: admin, edit: '1' });
     });
   }
   function takeoverLocked(r, btn) {
@@ -523,26 +557,31 @@
       var rm = h('button.icon-btn.sm', { type: 'button', title: NH.t('new.forget_one'), 'aria-label': NH.t('new.forget_one') }, NH.icon('x'));
       rm.addEventListener('click', function () { NH.recent.remove(n.token); drawDevice(); offerClaim(); });
       acts.appendChild(rm);
-      kids.push(h('li.note-row' + (gone ? '.gone' : ''), h('span.mode-ico', NH.icon('phone')),
+      kids.push(h('li.note-row' + (acts.children.length > 1 ? '.acts-below' : '') + (gone ? '.gone' : ''), h('span.mode-ico', NH.icon('phone')),
         h('a.note-link', { href: NH.noteURL(n.token, { k: n.k, a: n.a }) }, h('b', n.t || NH.t('common.untitled')), h('small.muted', '/' + n.token + ' · ' + meta.join(' · '))),
         acts));
     });
     ul.replaceChildren.apply(ul, kids);
   }
 
-  NH.api('GET', '/api/me/notes').then(function (res) {
-    return Promise.all(res.notes.map(function (n) {
+  // A note the vault opened needs no second copy of its key in this browser (lists from before kept one).
+  function opened(n, v) {
+    if (NH.recent.all().some(function (x) { return x.token === n.token && x.k === v.k; })) NH.recent.remove(n.token);
+    return { n: n, title: v.t, k: v.k, a: v.a, p: v.p };
+  }
+  NH.myNotes().then(function (notes) {
+    return Promise.all(notes.map(function (n) {
       if (!n.encrypted) {
         // A basic note never needs the vault: named from its own text, linked by its address. The owner link is
         // known when the vault opens it or this device remembers it; otherwise Edit takes the note over (takeover()).
         var rec = NH.recent.all().filter(function (x) { return x.token === n.token; })[0] || {};
         var plain = { n: n, k: rec.k, a: rec.a };
         if (!n.blob || !vault) return plain;
-        return vault.open(n.blob).then(function (v) { return { n: n, title: v.t, k: v.k, a: v.a, p: v.p }; }, function () { return plain; });
+        return vault.open(n.blob).then(function (v) { return opened(n, v); }, function () { return plain; });
       }
       if (!n.blob) return { n: n, locked: true, why: 'nokey' };
       if (!vault) return { n: n, locked: true, why: 'closed' };
-      return vault.open(n.blob).then(function (v) { return { n: n, title: v.t, k: v.k, a: v.a, p: v.p }; },
+      return vault.open(n.blob).then(function (v) { return opened(n, v); },
         function () { return { n: n, locked: true, why: 'mismatch' }; });
     }));
   }).then(function (r) {
@@ -565,7 +604,7 @@
       $('#vault-mismatch').classList.remove('hide');
     }
     draw();
-    if (!basicView) { offerClaim(); offerReseal(); }
+    offerClaim(); offerReseal(); // also in My notes: that is where people land after signing up
   }, function (x) {
     ul.replaceChildren(h('li.muted', x.message));
   });
@@ -583,6 +622,7 @@
     loadTexts(list).then(function () {
       var notes = list.filter(function (r) { return r.text != null; }).map(function (r) {
         return { title: name(r), body: r.text, type: r.type || undefined, created: r.n.created, updated: r.n.updated,
+          replies: r.replies && r.replies.length ? r.replies.map(function (e) { return e.broken ? { name: '', text: NH.t(e.inbox ? 'entry.broken_inbox' : 'entry.broken'), created: e.created } : { name: e.n, text: e.b, created: e.created }; }) : undefined,
           folder: r.n.folder || undefined, tags: r.n.tags && r.n.tags.length ? r.n.tags : undefined,
           link: r.k ? NH.noteURL(r.n.token, { k: r.k }) : NH.noteURL(r.n.token, {}), admin: r.a ? NH.noteURL(r.n.token, { k: r.k, a: r.a }) : '' };
       });
@@ -598,6 +638,12 @@
       if (skipped) NH.toast(NH.t(vault ? 'dash.export_skipped' : 'dash.export_skipped_locked', { n: skipped }));
     }).finally(function () { btn.disabled = false; });
   }
+  // The new notes' keys go into the vault and nowhere else: without it they could never be opened again.
+  $('#import-file').addEventListener('click', function (e) {
+    if (vault) return;
+    e.preventDefault();
+    NH.toast(NH.t('dash.import_locked'), 'err');
+  });
   $('#import-file').addEventListener('change', function () {
     var file = this.files[0];
     this.value = '';
@@ -610,29 +656,57 @@
       return NH.confirm(NH.t('dash.import_confirm', { n: data.notes.length }), { ok: NH.t('dash.import') }).then(function (ok) { return ok ? importNotes(data.notes) : null; });
     }).catch(function (x) { NH.toast(x.message || NH.t('dash.import_bad'), 'err'); });
   });
-  // One at a time: new notes, new keys, encrypted here like any new note.
+  // One at a time: new notes, new keys, encrypted here like any new note. A line above the list counts along, and at
+  // the end the page says how many notes came in and how many did not.
   function importNotes(notes) {
-    // A row that is not an object (null, a number) is skipped instead of stopping the whole import.
-    return notes.filter(function (n) { return n && typeof n === 'object'; }).slice(0, 500).reduce(function (p, n) {
+    var line = h('p.alert.info', { role: 'status' }), labels = {}, failed = 0, why = '', leave = function (e) { e.preventDefault(); e.returnValue = ''; };
+    ul.parentNode.insertBefore(line, ul);
+    window.addEventListener('beforeunload', leave);
+    return notes.reduce(function (p, n, i) {
       return p.then(function (count) {
+        line.textContent = NH.t('dash.importing', { n: i + 1, max: notes.length });
+        // A row that is not an object (null, a number) is skipped instead of stopping the whole import.
+        if (!n || typeof n !== 'object') { failed++; return count; }
         var k = NHC.newKey(), admin = NHC.newKey(), title = String(n.title || '').slice(0, 200);
         return NHC.noteKeys(k, '', '').then(function (keys) {
           // A note type from the backup is kept only if it is one we know.
-          var y = n.type && (n.type.y === 'plain' || n.type.y === 'code') ? { y: n.type.y, l: String(n.type.l || '').slice(0, 32) } : {};
-          if (y.y === 'plain') delete y.l;
-          return Promise.all([NHC.codec(true, keys.aes).encode(Object.assign({ t: title, b: String(n.body || '') }, y)), vault ? vault.seal({ t: title, k: k, a: admin, p: '' }) : '']).then(function (r) {
-            return NH.api('POST', '/api/notes', { encrypted: true, password: false, salt: '', content: r[0], mode: 'read', admin: admin, write: keys.write, owner_blob: r[1] });
+          var y = n.type && /^(plain|code|web)$/.test(n.type.y) ? { y: n.type.y, l: String(n.type.l || '').slice(0, 32) } : {};
+          if (y.y !== 'code') delete y.l;
+          // Replies come back as text below the note, each with its name and date: a new reply would carry today's.
+          var body = String(n.body || '') + NH.repliesText((Array.isArray(n.replies) ? n.replies : []).filter(function (e) { return e && typeof e === 'object'; })
+            .map(function (e) { return { n: String(e.name || ''), b: String(e.text || ''), created: +e.created || 0 }; }));
+          return Promise.all([NHC.codec(true, keys.aes).encode(Object.assign({ t: title, b: body }, y)), vault ? vault.seal({ t: title, k: k, a: admin, p: '' }) : '']).then(function (r) {
+            return NH.apiWait('POST', '/api/notes', { encrypted: true, password: false, salt: '', content: r[0], mode: 'read', admin: admin, write: keys.write, owner_blob: r[1] });
           });
         }).then(function (made) {
-          // The folder and tags from the backup come back too (an export carries them).
-          var tags = Array.isArray(n.tags) ? n.tags.map(String) : [], folder = typeof n.folder === 'string' ? n.folder : '';
-          if (!made || !made.token || (!folder && !tags.length)) return;
-          return NH.api('POST', '/api/me/notes/bulk', { action: 'label', tokens: [made.token], folder: folder, add_tags: tags }).catch(function () {});
-        }).then(function () { return count + 1; }, function () { return count; });
+          // The folder and tags from the backup come back too (an export carries them): notes with the same ones together.
+          var tags = Array.isArray(n.tags) ? n.tags.map(String).slice(0, 10) : [], folder = typeof n.folder === 'string' ? n.folder : '';
+          if (made && made.token && (folder || tags.length)) {
+            var key = JSON.stringify([folder, tags]);
+            (labels[key] = labels[key] || { action: 'label', tokens: [], folder: folder, add_tags: tags }).tokens.push(made.token);
+          }
+          return count + 1;
+        }).catch(function (x) { failed++; why = why || x.message; return count; });
       });
     }, Promise.resolve(0)).then(function (count) {
-      NH.toast(NH.t('dash.imported', { n: count }), 'ok');
-      reload();
+      return Object.keys(labels).reduce(function (p, key) {
+        var all = labels[key], parts = [];
+        for (var i = 0; i < all.tokens.length; i += 500) parts.push(Object.assign({}, all, { tokens: all.tokens.slice(i, i + 500) }));
+        return parts.reduce(function (q, part) {
+          return q.then(function () { return NH.apiWait('POST', '/api/me/notes/bulk', part).catch(function () {}); });
+        }, p);
+      }, Promise.resolve()).then(function () {
+        window.removeEventListener('beforeunload', leave);
+        if (!failed) {
+          line.remove();
+          NH.toast(NH.t('dash.imported', { n: count }), 'ok');
+          return reload();
+        }
+        // Not reloaded: the line with what went wrong stays until it is read.
+        line.className = 'alert warn';
+        line.replaceChildren(NH.t('dash.imported', { n: count }) + ' ' + NH.t('dash.import_failed', { n: failed }) + (why ? ' ' + why : '') + ' ',
+          h('button.btn.sm', { type: 'button', onclick: function () { location.reload(); } }, NH.t('dash.import_show')));
+      });
     });
   }
 
@@ -642,10 +716,8 @@
   // for it; nothing reloads when nothing was added.
   function claimAll(list) {
     return Promise.all(list.map(function (n) {
-      return vault.seal({ t: n.t || '', k: n.k, a: n.a, p: '' }).then(function (blob) {
-        return NH.api('POST', '/api/n/' + encodeURIComponent(n.token) + '/claim', { owner_blob: blob }, { 'X-Admin': n.a }).then(function () { return 'added'; },
-          function (x) { if (x.status === 404) { NH.recent.remove(n.token); return 'gone'; } return 'failed'; });
-      });
+      return NH.recent.claim(n, vault).then(function () { NH.recent.remove(n.token); return 'added'; },
+        function (x) { if (x.status === 404) { NH.recent.remove(n.token); return 'gone'; } return 'failed'; });
     })).then(function (res) {
       var out = { added: 0, gone: 0, failed: 0 };
       res.forEach(function (k) { out[k]++; });

@@ -11,6 +11,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -23,7 +24,10 @@ var (
 	ErrLastLink = errors.New("a note needs at least one link")
 )
 
-type DB struct{ *sql.DB }
+type DB struct {
+	*sql.DB
+	cfgMu sync.Mutex // see LockConfig
+}
 
 const schema = `
 CREATE TABLE IF NOT EXISTS users (
@@ -93,10 +97,14 @@ func Open(path string) (*DB, error) {
 		sdb.Close()
 		return nil, err
 	}
-	d := &DB{sdb}
+	d := &DB{DB: sdb}
 	if err := d.migrate(); err != nil {
 		sdb.Close()
 		return nil, err
+	}
+	if err := d.fillRecoverySalts(); err != nil {
+		sdb.Close()
+		return nil, fmt.Errorf("recovery codes: %w", err)
 	}
 	return d, nil
 }
@@ -214,7 +222,49 @@ var migrations = []string{
 	// plain text the server can read, also for an encrypted note (the page says so where they are typed).
 	`CREATE TABLE note_labels (note_id INTEGER PRIMARY KEY REFERENCES notes(id) ON DELETE CASCADE,
 		folder TEXT NOT NULL DEFAULT '', tags TEXT NOT NULL DEFAULT '[]');`,
+	// 20: names can change, recovery codes must not notice.
+	//   recovery_codes.salt  what the browser mixed into the codes ("sub/<HOP ID>", or the username of a password
+	//                        account); '' when it is not certain, and then names lists every name it may have been
+	//                        (names.go fills both for older codes).
+	//   old_names            a name an account gave up: kept from others for a while, and /@name leads to the new one.
+	//   status_at, profile_at  when the hub made the newest status and profile applied here (unix ms, its clock).
+	//   show_owner           the hub's "say who made what I share"; off hides /@name.
+	//   inbox_blocked        the control center switched the note's inbox off, so its owner cannot switch it on.
+	`ALTER TABLE recovery_codes ADD COLUMN salt TEXT NOT NULL DEFAULT '';
+	ALTER TABLE recovery_codes ADD COLUMN names TEXT NOT NULL DEFAULT '';
+	CREATE TABLE old_names (name TEXT PRIMARY KEY, user_id INTEGER NOT NULL, owner TEXT NOT NULL, at INTEGER NOT NULL);
+	CREATE INDEX old_names_user ON old_names(user_id);
+	ALTER TABLE users ADD COLUMN status_at INTEGER NOT NULL DEFAULT 0;
+	ALTER TABLE users ADD COLUMN profile_at INTEGER NOT NULL DEFAULT 0;
+	ALTER TABLE users ADD COLUMN show_owner INTEGER NOT NULL DEFAULT 1;
+	ALTER TABLE notes ADD COLUMN inbox_blocked INTEGER NOT NULL DEFAULT 0;`,
+	// 21: what belongs to a note stays with it.
+	//   inbox_keys  every key pair a note's inbox ever had. Messages are sealed to one of them, so a pair stays as long
+	//               as the note, also while the inbox is off. inboxes holds only the address and the pair in use.
+	//   Fixed copies made before: they get the inbox keys of their note, and the owner of their note (a copy made before
+	//   the note was put in an account had none, and stayed behind when the account was deleted).
+	//   A signed copy (its link has 10 characters, the owner's own copies have 12) of a note that still exists takes over
+	//   that note's limits: it was made by a reader, who could not decide that the text stays.
+	`CREATE TABLE inbox_keys (note_id INTEGER NOT NULL REFERENCES notes(id) ON DELETE CASCADE, pub TEXT NOT NULL,
+		priv TEXT NOT NULL, created INTEGER NOT NULL, PRIMARY KEY (note_id, pub));
+	INSERT INTO inbox_keys (note_id, pub, priv, created) SELECT note_id, pub, priv, created FROM inboxes;
+	INSERT OR IGNORE INTO inbox_keys (note_id, pub, priv, created)
+		SELECT c.id, i.pub, i.priv, i.created FROM notes c JOIN inboxes i ON i.note_id = c.parent_id WHERE c.frozen = 1;
+	CREATE INDEX notes_admin ON notes(admin_hash);
+	UPDATE notes SET (owner_id, owner_blob) = (SELECT p.owner_id, p.owner_blob FROM notes p
+			WHERE p.admin_hash = notes.admin_hash AND p.owner_id IS NOT NULL ORDER BY p.id LIMIT 1)
+		WHERE frozen = 1 AND owner_id IS NULL
+		AND EXISTS (SELECT 1 FROM notes p WHERE p.admin_hash = notes.admin_hash AND p.owner_id IS NOT NULL);
+	UPDATE notes SET (expires, max_views, views, config) = (SELECT p.expires, p.max_views, p.views,
+			CASE WHEN json_valid(p.config) THEN json_patch('{}', json_object('open_at', json_extract(p.config, '$.open_at'),
+				'ip_allow', json_extract(p.config, '$.ip_allow'))) ELSE '{}' END FROM notes p WHERE p.id = notes.parent_id)
+		WHERE frozen = 1 AND parent_id IS NOT NULL
+		AND id IN (SELECT l.note_id FROM links l JOIN signatures s ON s.snapshot = l.token WHERE length(l.token) = 10);`,
 }
+
+// copyRules is the part of a note's settings (alias p) that its fixed copies follow: when it opens and for which networks.
+const copyRules = `CASE WHEN json_valid(p.config) THEN json_patch('{}', json_object('open_at', json_extract(p.config, '$.open_at'),
+	'ip_allow', json_extract(p.config, '$.ip_allow'))) ELSE '{}' END`
 
 // migrate applies pending migrations, each in its own transaction together
 // with the version bump, so a crash never leaves one half applied.
@@ -387,28 +437,63 @@ func (d *DB) NoteByLink(token string) (*Note, *Link, error) {
 }
 
 // TakeView counts one read. For burn-after-reading notes it refuses once the
-// limit is reached, so two readers can never both get the "last" view.
+// limit is reached, so two readers can never both get the "last" view. A note
+// and its fixed copies share one limit: opening any of them counts for all.
 func (d *DB) TakeView(n *Note) (int64, error) {
-	var views int64
-	err := d.QueryRow(`UPDATE notes SET views = views + 1, last_open = ? WHERE id = ? AND (max_views = 0 OR views < max_views) RETURNING views`,
-		now(), n.ID).Scan(&views)
-	if errors.Is(err, sql.ErrNoRows) {
-		return 0, ErrNotFound
-	}
-	return views, err
-}
-
-// UpdateContent replaces the body if nobody saved since baseVersion. Saving
-// folds checklist ticks into the text, so the override map is cleared.
-func (d *DB) UpdateContent(id, baseVersion int64, content string, ownerBlob *string) (int64, error) {
 	tx, err := d.Begin()
 	if err != nil {
 		return 0, err
 	}
 	defer tx.Rollback()
-	var old string
+	id, t := n.ID, now()
+	if n.MaxViews > 0 {
+		if id, err = limitRoot(tx, n.ID); err != nil {
+			return 0, err
+		}
+	}
+	var views int64
+	err = tx.QueryRow(`UPDATE notes SET views = views + 1, last_open = ? WHERE id = ? AND (max_views = 0 OR views < max_views) RETURNING views`,
+		t, id).Scan(&views)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, ErrNotFound
+	}
+	if err != nil {
+		return 0, err
+	}
+	if n.MaxViews > 0 {
+		if _, err := tx.Exec(`UPDATE notes SET views = ? WHERE parent_id = ? AND max_views > 0`, views, id); err != nil {
+			return 0, err
+		}
+	}
+	return views, tx.Commit()
+}
+
+// limitRoot is the note whose counter holds the view limit: for a fixed copy
+// with a limit the note it was made from, as long as that exists.
+func limitRoot(tx *sql.Tx, id int64) (int64, error) {
+	var root int64
+	err := tx.QueryRow(`SELECT COALESCE((SELECT p.id FROM notes p WHERE p.id = n.parent_id AND n.max_views > 0 AND p.max_views > 0), n.id)
+		FROM notes n WHERE n.id = ?`, id).Scan(&root)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, ErrNotFound
+	}
+	return root, err
+}
+
+// UpdateContent replaces the body if nobody saved since baseVersion. Saving
+// folds checklist ticks into the text, so the override map is cleared. folded
+// is what the editor took into its text: when somebody ticked something else
+// since, the save is refused, so the editor can take that in first and no tick
+// is lost. nil (a client from before that) clears them all.
+func (d *DB) UpdateContent(id, baseVersion int64, content string, ownerBlob *string, folded map[string]bool) (int64, error) {
+	tx, err := d.Begin()
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
+	var old, ticks string
 	var oldVersion, updated int64
-	if err := tx.QueryRow(`SELECT content, version, updated FROM notes WHERE id = ? AND frozen = 0`, id).Scan(&old, &oldVersion, &updated); err != nil {
+	if err := tx.QueryRow(`SELECT content, version, updated, checks FROM notes WHERE id = ? AND frozen = 0`, id).Scan(&old, &oldVersion, &updated, &ticks); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return 0, ErrConflict
 		}
@@ -416,6 +501,15 @@ func (d *DB) UpdateContent(id, baseVersion int64, content string, ownerBlob *str
 	}
 	if oldVersion != baseVersion {
 		return 0, ErrConflict
+	}
+	if folded != nil {
+		var stored map[string]bool
+		_ = json.Unmarshal([]byte(ticks), &stored)
+		for i, on := range stored {
+			if f, ok := folded[i]; !ok || f != on {
+				return 0, ErrConflict
+			}
+		}
 	}
 	q := `UPDATE notes SET content = ?, version = version + 1, checks = '{}', updated = ?`
 	args := []any{content, now()}
@@ -469,7 +563,8 @@ func (d *DB) DeleteNote(id int64) error { return d.deleteNote(id, false) }
 // "attachment expired". The janitor removes them once the time is up.
 const BurnGrace = 10 * 60
 
-// BurnNote deletes a note on its last allowed view, like DeleteNote, but leaves its attachments for BurnGrace.
+// BurnNote deletes a note on its last allowed view, like DeleteNote, but leaves its attachments for BurnGrace. The
+// fixed copies under the same limit go too, and the note itself when the last view was one of a copy.
 func (d *DB) BurnNote(id int64) error { return d.deleteNote(id, true) }
 
 func (d *DB) deleteNote(id int64, burn bool) error {
@@ -478,24 +573,37 @@ func (d *DB) deleteNote(id int64, burn bool) error {
 		return err
 	}
 	defer tx.Rollback()
-	if err := holdSlugs(tx, `n.id = ?`, id); err != nil {
+	where, args := `n.id = ?`, []any{id}
+	if burn {
+		if id, err = limitRoot(tx, id); err != nil {
+			if errors.Is(err, ErrNotFound) {
+				return nil // already gone
+			}
+			return err
+		}
+		where, args = `(n.id = ? OR (n.parent_id = ? AND n.max_views > 0))`, []any{id, id}
+	}
+	if err := holdSlugs(tx, where, args...); err != nil {
 		return err
 	}
 	if burn {
 		if _, err := tx.Exec(`UPDATE files SET expires = MIN(expires, ?) WHERE scope = 'note:' || ?`, now()+BurnGrace, id); err != nil {
 			return err
 		}
-	} else if err := dropNoteFiles(tx, `n.id = ?`, id); err != nil {
+	} else if err := dropNoteFiles(tx, where, args...); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(`DELETE FROM notes WHERE id = ?`, id); err != nil {
+	if _, err := tx.Exec(`DELETE FROM notes AS n WHERE `+where, args...); err != nil {
 		return err
 	}
 	return tx.Commit()
 }
 
 // Freeze copies the note as it is right now (text, ticks and appended entries)
-// into a permanent, read-only snapshot reachable through a new read link.
+// into a read-only snapshot reachable through a new read link. The text never
+// changes; who may read it, and for how long, follows the note: the same end
+// date, view limit, opening time and networks (SetConfig and SetExpires keep
+// them the same while the note exists).
 func (d *DB) Freeze(n *Note, token string) (*Link, error) {
 	tx, err := d.Begin()
 	if err != nil {
@@ -504,14 +612,20 @@ func (d *DB) Freeze(n *Note, token string) (*Link, error) {
 	defer tx.Rollback()
 	t := now()
 	res, err := tx.Exec(`INSERT INTO notes (owner_id, owner_blob, encrypted, password, salt, content, version, checks,
-		admin_hash, write_hash, parent_id, frozen, created, updated, content_warning, warning_reason)
-		SELECT owner_id, owner_blob, encrypted, password, salt, content, version, checks, admin_hash, write_hash, id, 1, ?, ?, content_warning, warning_reason
-		FROM notes WHERE id = ?`, t, t, n.ID)
+		admin_hash, write_hash, parent_id, frozen, created, updated, content_warning, warning_reason, expires, max_views, views, config)
+		SELECT owner_id, owner_blob, encrypted, password, salt, content, version, checks, admin_hash, write_hash, id, 1, ?, ?, content_warning, warning_reason,
+			expires, max_views, views, `+copyRules+`
+		FROM notes p WHERE id = ?`, t, t, n.ID)
 	if err != nil {
 		return nil, err
 	}
 	sid, _ := res.LastInsertId()
 	if _, err := tx.Exec(`INSERT INTO entries (note_id, content, created) SELECT ?, content, created FROM entries WHERE note_id = ? ORDER BY id`,
+		sid, n.ID); err != nil {
+		return nil, err
+	}
+	// The messages from the inbox among them stay readable in the copy.
+	if _, err := tx.Exec(`INSERT INTO inbox_keys (note_id, pub, priv, created) SELECT ?, pub, priv, created FROM inbox_keys WHERE note_id = ?`,
 		sid, n.ID); err != nil {
 		return nil, err
 	}
@@ -525,19 +639,20 @@ func (d *DB) Freeze(n *Note, token string) (*Link, error) {
 	return l, tx.Commit()
 }
 
-// SetNoteWarning changes the content warning classification and optional note for moderation.
+// SetNoteWarning changes the content warning classification and optional note for moderation, of the note and its fixed copies.
 func (d *DB) SetNoteWarning(id int64, warning, reason string) error {
-	_, err := d.Exec(`UPDATE notes SET content_warning = ?, warning_reason = ? WHERE id = ?`, warning, reason, id)
+	_, err := d.Exec(`UPDATE notes SET content_warning = ?1, warning_reason = ?2 WHERE id = ?3 OR (parent_id = ?3 AND frozen = 1)`, warning, reason, id)
 	return err
 }
 
 type Snapshot struct {
-	Token   string `json:"token"`
-	Created int64  `json:"created"`
+	Token     string `json:"token"`
+	Created   int64  `json:"created"`
+	Encrypted bool   `json:"encrypted"`
 }
 
 func (d *DB) Snapshots(noteID int64) ([]Snapshot, error) {
-	rows, err := d.Query(`SELECT (SELECT token FROM links WHERE note_id = n.id ORDER BY rowid LIMIT 1), n.created
+	rows, err := d.Query(`SELECT (SELECT token FROM links WHERE note_id = n.id ORDER BY rowid LIMIT 1), n.created, n.encrypted
 		FROM notes n WHERE n.parent_id = ? ORDER BY n.id DESC`, noteID)
 	if err != nil {
 		return nil, err
@@ -547,7 +662,7 @@ func (d *DB) Snapshots(noteID int64) ([]Snapshot, error) {
 	for rows.Next() {
 		var s Snapshot
 		var tok sql.NullString
-		if err := rows.Scan(&tok, &s.Created); err != nil {
+		if err := rows.Scan(&tok, &s.Created, &s.Encrypted); err != nil {
 			return nil, err
 		}
 		if tok.Valid {
@@ -683,6 +798,9 @@ type User struct {
 	Role        string // "admin" or "user" (migration 9)
 	Status      string // "active" or "suspended"
 	VaultEpoch  int64  // raised by every vault reset (migration 16)
+	StatusAt    int64  // when the hub made the status and the profile held here (migration 20)
+	ProfileAt   int64
+	ShowOwner   bool // off: nothing public says who this is
 }
 
 // Account roles and statuses.
@@ -693,11 +811,11 @@ const (
 	StatusSuspended = "suspended"
 )
 
-const userCols = `u.id, u.username, u.auth_hash, u.created, COALESCE(u.sso_id, ''), u.email, u.display_name, u.avatar, u.vault_check, u.vault_wrap, u.role, u.status, u.vault_epoch`
+const userCols = `u.id, u.username, u.auth_hash, u.created, COALESCE(u.sso_id, ''), u.email, u.display_name, u.avatar, u.vault_check, u.vault_wrap, u.role, u.status, u.vault_epoch, u.status_at, u.profile_at, u.show_owner`
 
 func scanUser(row interface{ Scan(...any) error }) (*User, error) {
 	u := &User{}
-	err := row.Scan(&u.ID, &u.Username, &u.AuthHash, &u.Created, &u.SSOID, &u.Email, &u.DisplayName, &u.Avatar, &u.VaultCheck, &u.VaultWrap, &u.Role, &u.Status, &u.VaultEpoch)
+	err := row.Scan(&u.ID, &u.Username, &u.AuthHash, &u.Created, &u.SSOID, &u.Email, &u.DisplayName, &u.Avatar, &u.VaultCheck, &u.VaultWrap, &u.Role, &u.Status, &u.VaultEpoch, &u.StatusAt, &u.ProfileAt, &u.ShowOwner)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -708,7 +826,12 @@ func scanUser(row interface{ Scan(...any) error }) (*User, error) {
 }
 
 func (d *DB) CreateUser(username, authHash string) (*User, error) {
-	u := &User{Username: username, AuthHash: authHash, Created: now(), Role: RoleUser, Status: StatusActive}
+	u := &User{Username: username, AuthHash: authHash, Created: now(), Role: RoleUser, Status: StatusActive, ShowOwner: true}
+	if held, err := nameHeld(d, username, ""); err != nil {
+		return nil, err
+	} else if held {
+		return nil, ErrTaken
+	}
 	res, err := d.Exec(`INSERT INTO users (username, auth_hash, created) VALUES (?, ?, ?)`, u.Username, u.AuthHash, u.Created)
 	if isUnique(err) {
 		return nil, ErrTaken
@@ -717,7 +840,7 @@ func (d *DB) CreateUser(username, authHash string) (*User, error) {
 		return nil, err
 	}
 	u.ID, _ = res.LastInsertId()
-	return u, nil
+	return u, freeName(d, username)
 }
 
 // CreateSSOUser makes an account for a single sign-on user. It has no
@@ -729,8 +852,13 @@ func (d *DB) CreateSSOUser(u *User) error {
 		u.Role = RoleUser
 	}
 	u.Status = StatusActive
-	res, err := d.Exec(`INSERT INTO users (username, auth_hash, created, sso_id, email, display_name, avatar, role)
-		VALUES (?, '', ?, ?, ?, ?, ?, ?)`, u.Username, u.Created, u.SSOID, u.Email, u.DisplayName, u.Avatar, u.Role)
+	if held, err := nameHeld(d, u.Username, nameOwner(u.SSOID, 0)); err != nil {
+		return err
+	} else if held {
+		return ErrTaken
+	}
+	res, err := d.Exec(`INSERT INTO users (username, auth_hash, created, sso_id, email, display_name, avatar, role, show_owner)
+		VALUES (?, '', ?, ?, ?, ?, ?, ?, ?)`, u.Username, u.Created, u.SSOID, u.Email, u.DisplayName, u.Avatar, u.Role, u.ShowOwner)
 	if isUnique(err) {
 		return ErrTaken
 	}
@@ -738,12 +866,12 @@ func (d *DB) CreateSSOUser(u *User) error {
 		return err
 	}
 	u.ID, _ = res.LastInsertId()
-	return nil
+	return freeName(d, u.Username)
 }
 
 // UpdateSSOProfile copies what the account server owns (email, name, photo).
 func (d *DB) UpdateSSOProfile(u *User) error {
-	_, err := d.Exec(`UPDATE users SET email = ?, display_name = ?, avatar = ? WHERE id = ?`, u.Email, u.DisplayName, u.Avatar, u.ID)
+	_, err := d.Exec(`UPDATE users SET email = ?, display_name = ?, avatar = ?, show_owner = ? WHERE id = ?`, u.Email, u.DisplayName, u.Avatar, u.ShowOwner, u.ID)
 	return err
 }
 
@@ -797,6 +925,13 @@ func (d *DB) SessionVerifiedAt(tokenHash string) (time.Time, error) {
 	return time.Unix(at, 0), err
 }
 
+// UnverifySession takes the account server's word back: the session is asked about there before it counts again.
+// It means nothing for a password account, whose session never needs that word.
+func (d *DB) UnverifySession(tokenHash string) error {
+	_, err := d.Exec(`UPDATE sessions SET verified_at = 0 WHERE token_hash = ?`, tokenHash)
+	return err
+}
+
 func (d *DB) UserBySession(tokenHash string) (*User, error) {
 	return scanUser(d.QueryRow(`SELECT `+userCols+` FROM sessions s JOIN users u ON u.id = s.user_id
 		WHERE s.token_hash = ? AND s.expires > ?`, tokenHash, now()))
@@ -831,6 +966,8 @@ type RecoveryCode struct {
 	Slot      int
 	ProofHash string
 	Wrap      string
+	Salt      string   // what the browser mixed into the code, '' when that is not certain
+	Names     []string // then: the usernames it may have been
 	Used      int64
 	Created   int64
 }
@@ -847,8 +984,9 @@ func (d *DB) SetRecoveryCodes(userID int64, codes []RecoveryCode) error {
 	}
 	t := now()
 	for i, c := range codes {
-		if _, err := tx.Exec(`INSERT INTO recovery_codes (user_id, slot, proof_hash, wrap, created) VALUES (?, ?, ?, ?, ?)`,
-			userID, i, c.ProofHash, c.Wrap, t); err != nil {
+		names, _ := json.Marshal(cleanNames(c.Names))
+		if _, err := tx.Exec(`INSERT INTO recovery_codes (user_id, slot, proof_hash, wrap, created, salt, names) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+			userID, i, c.ProofHash, c.Wrap, t, c.Salt, string(names)); err != nil {
 			return err
 		}
 	}
@@ -856,7 +994,7 @@ func (d *DB) SetRecoveryCodes(userID int64, codes []RecoveryCode) error {
 }
 
 func (d *DB) RecoveryCodes(userID int64) ([]RecoveryCode, error) {
-	rows, err := d.Query(`SELECT slot, proof_hash, wrap, used, created FROM recovery_codes WHERE user_id = ? ORDER BY slot`, userID)
+	rows, err := d.Query(`SELECT slot, proof_hash, wrap, used, created, salt, names FROM recovery_codes WHERE user_id = ? ORDER BY slot`, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -864,9 +1002,11 @@ func (d *DB) RecoveryCodes(userID int64) ([]RecoveryCode, error) {
 	var out []RecoveryCode
 	for rows.Next() {
 		var c RecoveryCode
-		if err := rows.Scan(&c.Slot, &c.ProofHash, &c.Wrap, &c.Used, &c.Created); err != nil {
+		var names string
+		if err := rows.Scan(&c.Slot, &c.ProofHash, &c.Wrap, &c.Used, &c.Created, &c.Salt, &names); err != nil {
 			return nil, err
 		}
+		_ = json.Unmarshal([]byte(names), &c.Names)
 		out = append(out, c)
 	}
 	return out, rows.Err()
@@ -906,6 +1046,7 @@ func (d *DB) Recover(userID int64, slot int, sso bool, hash, vaultWrap string) e
 // the dashboard can still name the note when the blob is empty or the
 // vault is closed; an encrypted note's title stays empty without the key.
 type OwnedNote struct {
+	ID        int64    `json:"-"`
 	Token     string   `json:"token"`
 	Mode      string   `json:"mode"`
 	Blob      string   `json:"blob"`
@@ -924,30 +1065,42 @@ type OwnedNote struct {
 	Tags      []string `json:"tags"`
 }
 
-func (d *DB) NotesByOwner(userID int64) ([]OwnedNote, error) {
+// NotesPage is how many rows NotesByOwner returns at once.
+const NotesPage = 500
+
+// NotesByOwner lists an account's notes, newest first. before is the next of
+// the page before (0 for the first page); next is 0 when this was the last one.
+// Pages go by the order notes were made in, so a note that changes or goes
+// away in between never makes another one missing.
+func (d *DB) NotesByOwner(userID, before int64) (list []OwnedNote, next int64, err error) {
 	// The row's link is the note's first read-only link when it has one: a
 	// basic note is shown through it without a key, so it must not be a link
 	// that could write. Only when every link can write is the first one used.
-	rows, err := d.Query(`SELECT l.token, l.mode, n.owner_blob, n.encrypted, n.password, CASE WHEN n.encrypted THEN '' ELSE n.content END,
+	rows, err := d.Query(`SELECT n.id, l.token, l.mode, n.owner_blob, n.encrypted, n.password, CASE WHEN n.encrypted THEN '' ELSE n.content END,
 			n.frozen, n.views, n.max_views, n.expires, n.created, n.updated, n.last_open, COALESCE(nl.folder, ''), COALESCE(nl.tags, '[]')
 		FROM notes n JOIN links l ON l.token = (SELECT token FROM links WHERE note_id = n.id ORDER BY (mode <> 'read'), rowid LIMIT 1)
 		LEFT JOIN note_labels nl ON nl.note_id = n.id
-		WHERE n.owner_id = ? AND (n.expires = 0 OR n.expires > ?) ORDER BY n.updated DESC LIMIT 500`, userID, now())
+		WHERE n.owner_id = ?1 AND (n.expires = 0 OR n.expires > ?2)
+		AND (?3 = 0 OR n.id < ?3) ORDER BY n.id DESC LIMIT ?4`, userID, now(), before, NotesPage+1)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	defer rows.Close()
 	out := []OwnedNote{}
 	for rows.Next() {
 		var o OwnedNote
 		var tags string
-		if err := rows.Scan(&o.Token, &o.Mode, &o.Blob, &o.Encrypted, &o.Password, &o.Content, &o.Frozen, &o.Views, &o.MaxViews, &o.Expires, &o.Created, &o.Updated, &o.LastOpen, &o.Folder, &tags); err != nil {
-			return nil, err
+		if err := rows.Scan(&o.ID, &o.Token, &o.Mode, &o.Blob, &o.Encrypted, &o.Password, &o.Content, &o.Frozen, &o.Views, &o.MaxViews, &o.Expires, &o.Created, &o.Updated, &o.LastOpen, &o.Folder, &tags); err != nil {
+			return nil, 0, err
 		}
 		o.Tags = decodeTags(tags)
 		out = append(out, o)
 	}
-	return out, rows.Err()
+	if len(out) > NotesPage {
+		out = out[:NotesPage]
+		next = out[NotesPage-1].ID
+	}
+	return out, next, rows.Err()
 }
 
 // Backup writes a consistent copy of the database to path while the server
@@ -955,6 +1108,14 @@ func (d *DB) NotesByOwner(userID int64) ([]OwnedNote, error) {
 // copy holds password hashes and webhook keys, so it is created readable by
 // its owner only, whatever the caller's umask.
 func (d *DB) Backup(path string) error {
+	// A copy of a damaged database is written without an error, with parts of the notes missing.
+	var state string
+	if err := d.QueryRow(`PRAGMA quick_check(1)`).Scan(&state); err != nil {
+		return err
+	}
+	if state != "ok" {
+		return fmt.Errorf("the database is damaged: %s", state)
+	}
 	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		return err
@@ -967,16 +1128,53 @@ func (d *DB) Backup(path string) error {
 	return nil
 }
 
-// SetConfig replaces a note's feature settings (JSON).
+// LockConfig returns a note's feature settings for a caller that changes some of them and writes all of them
+// back with SetConfig. Until unlock is called nobody else can do the same, so no change gets lost in between.
+// unlock is never nil.
+func (d *DB) LockConfig(id int64) (config string, unlock func(), err error) {
+	d.cfgMu.Lock()
+	err = d.QueryRow(`SELECT config FROM notes WHERE id = ?`, id).Scan(&config)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = ErrNotFound
+	}
+	return config, d.cfgMu.Unlock, err
+}
+
+// SetConfig replaces a note's feature settings (JSON). Use it between LockConfig and unlock. Its fixed copies follow
+// what it says about who may read it and when.
 func (d *DB) SetConfig(id int64, config string) error {
-	res, err := d.Exec(`UPDATE notes SET config = ? WHERE id = ?`, config, id)
+	tx, err := d.Begin()
 	if err != nil {
 		return err
 	}
-	if k, _ := res.RowsAffected(); k == 0 {
-		return ErrNotFound
+	defer tx.Rollback()
+	// Only copies that had the note's own rules until now: one the owner made before copies had rules stays as it was.
+	rows, err := tx.Query(`SELECT c.id FROM notes c JOIN notes p ON p.id = c.parent_id WHERE p.id = ? AND c.frozen = 1 AND c.config = `+copyRules, id)
+	if err != nil {
+		return err
 	}
-	return nil
+	var copies []int64
+	for rows.Next() {
+		var c int64
+		if err := rows.Scan(&c); err != nil {
+			rows.Close()
+			return err
+		}
+		copies = append(copies, c)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	if err := deleted(tx.Exec(`UPDATE notes SET config = ? WHERE id = ?`, config, id)); err != nil {
+		return err
+	}
+	for _, c := range copies {
+		if _, err := tx.Exec(`UPDATE notes SET config = (SELECT `+copyRules+` FROM notes p WHERE p.id = ?) WHERE id = ?`, id, c); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 // Sweep removes expired notes, sessions and attachments.

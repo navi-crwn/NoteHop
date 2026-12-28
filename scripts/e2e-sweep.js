@@ -16,7 +16,7 @@ async function open(b, opts) {
   await c.addInitScript(() => { try { localStorage.setItem('nh_tour', '1'); } catch (e) {} });
   const p = await c.newPage();
   p.on('pageerror', e => errs.push(e.message));
-  p.on('console', m => { if (m.type() === 'error' && !/status of (40[134]|503)|net::ERR_/.test(m.text())) errs.push(p.url() + ' :: ' + m.text()); });
+  p.on('console', m => { if (m.type() === 'error' && !/^https:\/\/hel\.ink\//.test(m.location().url) && !/status of (40[134]|503)|net::ERR_/.test(m.text())) errs.push(p.url() + ' :: ' + m.text()); });
   require('./e2e-dialogs')(p);
   return p;
 }

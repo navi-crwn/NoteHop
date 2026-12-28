@@ -28,7 +28,10 @@ import (
 //
 // Entry content: "x1." + base64url(ephemeral public key) + "." + base64url(iv ‖ ciphertext)
 
-const inboxMax = 64 << 10
+const (
+	inboxMax     = 64 << 10
+	maxInboxKeys = 20 // old pairs brought back to one note
+)
 
 var b64u = base64.RawURLEncoding
 
@@ -41,6 +44,55 @@ func (a *App) apiInboxOn(w http.ResponseWriter, r *http.Request) {
 		apiErr(w, http.StatusForbidden, "err.frozen")
 		return
 	}
+	if off, err := a.db.InboxBlocked(x.note.ID); err != nil || off {
+		if err != nil {
+			apiErr(w, http.StatusInternalServerError, "err.config_failed")
+			return
+		}
+		apiErr(w, http.StatusForbidden, "err.inbox_blocked")
+		return
+	}
+	var q struct {
+		Pub  string `json:"pub"`
+		Priv string `json:"priv"`
+		// The browser could not open the pair the note already has: use this one from now on.
+		Fresh bool `json:"fresh"`
+	}
+	if !readJSON(w, r, &q, 8192) {
+		return
+	}
+	if !inboxPair(q.Pub, q.Priv) {
+		apiErr(w, http.StatusBadRequest, "err.bad_request")
+		return
+	}
+	in := db.Inbox{Token: randToken(24), NoteID: x.note.ID, Pub: q.Pub, Priv: q.Priv}
+	if err := a.db.SetInbox(in, q.Fresh); err != nil {
+		apiErr(w, http.StatusInternalServerError, "err.config_failed")
+		return
+	}
+	writeJSON(w, http.StatusOK, a.meta(r, x))
+}
+
+// inboxPair checks the shape of a pair the browser made: a P-256 point and something sealed.
+func inboxPair(pub, priv string) bool {
+	raw, err := b64u.DecodeString(pub)
+	if err != nil || len(priv) < 40 || len(priv) > 4096 {
+		return false
+	}
+	_, err = ecdh.P256().NewPublicKey(raw)
+	return err == nil
+}
+
+// apiInboxKey takes back a key the note's inbox had before. Older versions
+// deleted it when the inbox was switched off or on again; a browser that kept
+// the note for reading offline may still have it, and gives it back once its
+// owner opens the note there. It opens old messages only: new ones are sealed
+// to the pair in use.
+func (a *App) apiInboxKey(w http.ResponseWriter, r *http.Request) {
+	x, ok := a.access(w, r)
+	if !ok || !a.requireAdmin(w, x) {
+		return
+	}
 	var q struct {
 		Pub  string `json:"pub"`
 		Priv string `json:"priv"`
@@ -48,21 +100,20 @@ func (a *App) apiInboxOn(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &q, 8192) {
 		return
 	}
-	raw, err := b64u.DecodeString(q.Pub)
-	if err != nil || len(q.Priv) < 40 || len(q.Priv) > 4096 {
-		apiErr(w, http.StatusBadRequest, "err.bad_request")
-		return
-	}
-	if _, err := ecdh.P256().NewPublicKey(raw); err != nil {
-		apiErr(w, http.StatusBadRequest, "err.bad_request")
-		return
-	}
-	in := db.Inbox{Token: randToken(24), NoteID: x.note.ID, Pub: q.Pub, Priv: q.Priv}
-	if err := a.db.SetInbox(in); err != nil {
+	keys, err := a.db.InboxKeys(x.note.ID)
+	if err != nil {
 		apiErr(w, http.StatusInternalServerError, "err.config_failed")
 		return
 	}
-	writeJSON(w, http.StatusOK, a.meta(r, x))
+	if !inboxPair(q.Pub, q.Priv) || len(keys) >= maxInboxKeys {
+		apiErr(w, http.StatusBadRequest, "err.bad_request")
+		return
+	}
+	if _, err := a.db.AddOldInboxKey(x.note.ID, q.Pub, q.Priv); err != nil {
+		apiErr(w, http.StatusInternalServerError, "err.config_failed")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
 func (a *App) apiInboxOff(w http.ResponseWriter, r *http.Request) {
@@ -118,6 +169,12 @@ func (a *App) deliverInbox(token, from, text string) error {
 	if err != nil || n.Frozen {
 		return errInboxGone
 	}
+	// "Stop changes" holds for messages from outside too. The list of networks does not: it is about readers, and
+	// the owner gave this address to a service that is somewhere else.
+	c := hookCtx{note: n, cfg: parseConfig(n.Config), now: time.Now()}
+	if e := scheduledLock.beforeWrite(c); e != nil {
+		return e
+	}
 	if c, _ := a.db.CountEntries(n.ID); c >= maxEntries {
 		return errors.New("full")
 	}
@@ -161,6 +218,11 @@ func (a *App) apiInbox(w http.ResponseWriter, r *http.Request) {
 		from = "webhook"
 	}
 	if err := a.deliverInbox(r.PathValue("inbox"), clipRunes(from, 80), text); err != nil {
+		var closed *hookErr
+		if errors.As(err, &closed) {
+			apiErr(w, closed.status, closed.key, closed.kv...)
+			return
+		}
 		if errors.Is(err, errInboxGone) {
 			apiErr(w, http.StatusNotFound, "err.not_found")
 			return

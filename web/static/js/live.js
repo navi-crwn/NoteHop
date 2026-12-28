@@ -1,6 +1,6 @@
 // Real-time collaboration over /api/n/{token}/live. Everything sent is
 // encrypted with the note key first (the server only relays), the shared
-// text is a Yjs document, and the oldest writer in the room saves it.
+// text is a Yjs document, and the oldest open editor in the room saves it.
 //   - presence: who is here, their caret and selection in the editor
 //   - chat: short messages that are never stored
 //   - present: others can follow your slides and scroll position
@@ -11,7 +11,7 @@
   var S = N.state;
 
   var COLORS = ['#22d3ee', '#a78bfa', '#f472b6', '#fb923c', '#4ade80', '#facc15', '#60a5fa', '#f87171'];
-  var ws = null, me = 0, canWrite = false, retry = 0, closed = false;
+  var ws = null, me = 0, canWrite = false, retry = 0, closed = false, started = false, alone = 0;
   var peers = {};           // id → {w, name, color, sel, title, presenting}
   var doc = null, ybody = null, ytitle = null, synced = false, waiting = [], needTimer = null;
   var last = { body: null, title: null };
@@ -34,12 +34,13 @@
   function start() {
     var m = S.meta;
     if (!S.keys || m.frozen || m.max_views > 0 || closed) return;
+    started = true;
     if (!navigator.onLine) { window.addEventListener('online', start, { once: true }); return; }
     var url = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/api/n/' + encodeURIComponent(N.token) + '/live';
     ws = new WebSocket(url);
     ws.onopen = function () {
       retry = 0;
-      ws.send(JSON.stringify({ t: 'auth', write: S.keys.write, admin: N.admin() || '' }));
+      ws.send(JSON.stringify({ t: 'auth', write: S.keys.write, admin: N.admin() || '', ed: !!N.editor() }));
     };
     ws.onmessage = function (e) {
       var m;
@@ -71,21 +72,26 @@
     switch (m.t) {
       case 'hello':
         me = m.id; canWrite = m.w;
-        m.peers.forEach(function (p) { peers[p.id] = peer(p.id, p.w); });
+        m.peers.forEach(function (p) { peers[p.id] = peer(p.id, p.w, p.c); });
         $('#live-bar').classList.remove('hide');
         need();
         announce();
         break;
       case 'join':
-        peers[m.id] = peer(m.id, m.w);
+        peers[m.id] = peer(m.id, m.w, m.c);
         announce();
         // A reader waiting for a writer: ask the newcomer's room for state.
-        if (m.w && !synced && !canWrite) need();
+        if (peers[m.id].c && !synced && !canWrite) need();
         break;
       case 'leave':
         if (following === m.id) stopFollowing();
-        var wasLeader = leader() === me;
+        var wasLeader = leader() === me, left = peers[m.id];
         delete peers[m.id];
+        // Reading along: the next editor may start a new document from the saved text, so follow whoever is there now.
+        if (!canWrite && left && left.c) {
+          if (doc) N.showBody(ytitle.toString(), ybody.toString()); // what just arrived may not be drawn yet
+          resetDoc();
+        }
         if (!synced) need(); // the peer we were waiting on may have left
         // Just became the one who saves: save now, the old leader may not have.
         else if (!wasLeader && leader() === me && N.editor()) N.edited();
@@ -101,7 +107,7 @@
         if (synced) sendState(m.from); else waiting.push(m.from);
         break;
       case 'sync':
-        open(m.d).then(function (o) { clearTimeout(needTimer); init(unb64(o.s)); drawPeers(); }, function () {});
+        open(m.d).then(function (o) { clearTimeout(needTimer); init(unb64(o.s), o.v); drawPeers(); }, function () {});
         break;
       case 'y':
         if (doc) open(m.d).then(function (o) { if (doc) Y.applyUpdate(doc, unb64(o.u), 'remote'); }, function () {});
@@ -119,11 +125,20 @@
         canWrite = false;
         location.reload();
         break;
+      case 'saved':
+        open(m.d).then(function (o) {
+          if (!synced) return;
+          if (o.behind) { if (leader() === me && N.editor() && o.behind > S.version) N.catchUp(); return; }
+          alone = 0;
+          N.savedBy(o);
+        }, function () {});
+        break;
     }
     drawPeers();
   }
 
-  function peer(id, w) { return { id: id, w: w, name: '…', color: COLORS[id % COLORS.length] }; }
+  // w: has the editor open and can be the one that saves; c: may change the text.
+  function peer(id, w, c) { return { id: id, w: w, c: c === undefined ? w : c, name: '…', color: COLORS[id % COLORS.length] }; }
 
   function need() {
     clearTimeout(needTimer);
@@ -134,12 +149,12 @@
     needTimer = setTimeout(function () { if (!synced) need(); }, 4000);
   }
 
-  function sendState(to) {
-    send('sync', { s: b64(Y.encodeStateAsUpdate(doc)) }, to);
+  function sendState(to) { // v: the saved version that is part of it
+    send('sync', { s: b64(Y.encodeStateAsUpdate(doc)), v: S.version }, to);
   }
 
   // ---------- the shared document ----------
-  function init(state) {
+  function init(state, version) {
     if (synced) return;
     var queued = waiting;
     resetDoc();
@@ -161,15 +176,14 @@
     ytitle.observe(function (ev) { if (ev.transaction.origin === 'remote') remoteChange('t', ev); });
 
     if (ed) {
-      // Unsaved local typing from before joining is not merged: show it
-      // as a copyable draft instead of silently losing it.
-      var shared = ybody.toString();
-      if (state && S.dirty && localBody !== shared) {
-        NH.copy(localBody, NH.t('live.draft_copied'));
+      last.body = ybody.toString(); last.title = ytitle.toString();
+      // What was written here without a connection goes into the shared text, next to what the others wrote.
+      if (state) {
+        var mine = S.version;
+        N.joined(version, last.title, last.body);
+        if (mine > S.version) { behind(mine); if (leader() === me) N.catchUp(); }
       }
-      last.body = shared; last.title = ytitle.toString();
-      if (ed.value !== shared) ed.value = shared;
-      if ($('#n-title-input').value !== last.title) $('#n-title-input').value = last.title;
+      if (S.dirty || ed.value !== last.body || $('#n-title-input').value !== last.title) N.edited();
       bindCursor(ed);
     } else {
       N.showBody(ytitle.toString(), ybody.toString());
@@ -179,16 +193,15 @@
     announce();
   }
 
-  // Local text → Yjs: one delete + one insert around the changed middle.
+  // Local text → Yjs: only what changed, from the end so that the places before it keep their numbers.
   function apply(ytext, before, after) {
     if (before === after) return;
-    var a = 0, max = Math.min(before.length, after.length);
-    while (a < max && before.charCodeAt(a) === after.charCodeAt(a)) a++;
-    var b = 0;
-    while (b < max - a && before.charCodeAt(before.length - 1 - b) === after.charCodeAt(after.length - 1 - b)) b++;
+    var steps = NHMerge.changes(before, after).reverse();
     doc.transact(function () {
-      if (before.length - a - b > 0) ytext.delete(a, before.length - a - b);
-      if (after.length - a - b > 0) ytext.insert(a, after.slice(a, after.length - b));
+      steps.forEach(function (c) {
+        if (c.del) ytext.delete(c.i, c.del);
+        if (c.ins) ytext.insert(c.i, c.ins);
+      });
     }, 'local');
   }
 
@@ -203,8 +216,9 @@
     return leader() === me ? 'leader' : 'follower';
   }
 
-  // The oldest writer saves; with several tabs that's one PUT, not N
-  // conflicting ones.
+  // The oldest open editor saves; with several tabs that's one PUT, not N
+  // conflicting ones. The others stay "not saved" until it says what it saved,
+  // and save themselves when it does not (note.js).
   function leader() {
     var ids = Object.keys(peers).filter(function (id) { return peers[id].w; }).map(Number);
     if (canWrite) ids.push(me);
@@ -216,7 +230,7 @@
     var ed = N.editor();
     if (!ed) {
       clearTimeout(remoteChange.t);
-      remoteChange.t = setTimeout(function () { N.showBody(ytitle.toString(), ybody.toString()); }, 80);
+      remoteChange.t = setTimeout(function () { if (doc) N.showBody(ytitle.toString(), ybody.toString()); }, 80);
       return;
     }
     // Web notes: the text box holds one file of the shared text, so offsets
@@ -250,6 +264,9 @@
     if (leader() === me) N.edited();
     drawCarets();
   }
+
+  // Tell the room that version v is saved and not in the shared text: the tab that saves takes it in.
+  function behind(v) { send('saved', { behind: v }); }
 
   // ---------- presence and carets ----------
   function announce() {
@@ -323,7 +340,7 @@
     mine.style.setProperty('--c', myColor);
     mine.addEventListener('click', rename);
     box.replaceChildren.apply(box, [mine].concat(list.map(function (p) {
-      var a = h('span.live-av', { title: p.name + (p.w ? '' : ' · ' + NH.t('live.reader')) }, initials(p.name));
+      var a = h('span.live-av', { title: p.name + (p.c ? '' : ' · ' + NH.t('live.reader')) }, initials(p.name));
       a.style.setProperty('--c', p.color);
       return a;
     })));
@@ -425,9 +442,19 @@
   window.NHLive = {
     edited: edited,
     active: function () { return synced; },
+    behind: behind,
+    wanted: function () { return started && !closed; }, // live, or about to be again
+    // A tab that should not be the one that saves had to: when that happens again, its connection may be dead without a
+    // word. Join anew, which puts the texts together.
+    savedAlone: function (yes) {
+      alone = yes && synced ? alone + 1 : 0;
+      if (alone > 1 && ws) { alone = 0; ws.close(); }
+    },
+    saved: function (o) { if (synced) send('saved', o); },
     leader: function () { return synced && leader() === me; },
     peers: function () { return Object.keys(peers).length; }
   };
+  window.addEventListener('offline', function () { if (ws) ws.close(); }); // do not wait minutes to notice
   window.addEventListener('pagehide', function () { closed = true; if (ws) ws.close(); });
   N.onReady(start);
 })();

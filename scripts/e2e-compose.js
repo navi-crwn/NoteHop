@@ -13,7 +13,7 @@ async function open(b, opts) {
   await c.addInitScript(() => { try { localStorage.setItem('nh_tour', '1'); } catch (e) {} });
   const p = await c.newPage();
   p.on('pageerror', e => errs.push(e.message));
-  p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+  p.on('console', m => { if (m.type() === 'error' && !/^https:\/\/hel\.ink\//.test(m.location().url)) errs.push(m.text()); });
   require('./e2e-dialogs')(p);
   return p;
 }
@@ -30,7 +30,7 @@ const val = (p, id) => p.$eval('#' + id + ' .pick-val', e => e.textContent.trim(
     const ed = document.querySelector('.editor-card').getBoundingClientRect();
     return ed.width >= document.getElementById('compose').getBoundingClientRect().width - 2 && !document.querySelector('aside.options');
   }));
-  ok('bar shows the chosen options', await val(p, 'opt-who') === 'Readers: View only' && await val(p, 'opt-kind') === 'Type: Encrypted' && await val(p, 'opt-password') === 'Password: none' && await val(p, 'opt-until') === 'Delete: never' && await val(p, 'opt-opens') === 'Opens: no limit',
+  ok('bar shows the chosen options', await val(p, 'opt-who') === 'People with the link can: View only' && await val(p, 'opt-kind') === 'Who can read it: only people with the link' && await val(p, 'opt-password') === 'Password: none' && await val(p, 'opt-until') === 'Deleted automatically: never' && await val(p, 'opt-opens') === 'Can be opened: no limit',
     [await val(p, 'opt-who'), await val(p, 'opt-kind'), await val(p, 'opt-password'), await val(p, 'opt-until'), await val(p, 'opt-opens')].join('/'));
   ok('menus start closed', !(await isOpen(p, 'opt-who')) && !(await isOpen(p, 'adv')));
 
@@ -39,13 +39,13 @@ const val = (p, id) => p.$eval('#' + id + ' .pick-val', e => e.textContent.trim(
     const pop = document.querySelector('#opt-who .pick-pop').getBoundingClientRect(), btn = document.querySelector('#opt-who > summary').getBoundingClientRect();
     return pop.height > 50 && pop.bottom <= btn.top;
   }));
-  await p.click('#opt-password > summary');
+  await p.waitForTimeout(150); await p.focus('#opt-password > summary'); await p.keyboard.press('Enter'); await p.waitForTimeout(150); // with a wide font the open menu lies over this button
   ok('only one menu open at a time', !(await isOpen(p, 'opt-who')) && await isOpen(p, 'opt-password'));
   await p.keyboard.press('Escape');
   ok('Escape closes the menu', !(await isOpen(p, 'opt-password')));
 
   await p.click('#opt-who > summary'); await p.click('label:has(input[name=mode][value=edit])');
-  ok('a choice closes its menu and updates the button', !(await isOpen(p, 'opt-who')) && await val(p, 'opt-who') === 'Readers: Can write');
+  ok('a choice closes its menu and updates the button', !(await isOpen(p, 'opt-who')) && await val(p, 'opt-who') === 'People with the link can: Can write');
   ok('button icon follows the choice', await p.$eval('#opt-who .pick-ico use', u => u.getAttribute('href')) === '#i-edit');
 
   await p.click('#opt-password > summary'); await p.click('label:has(input[data-feature=password])');
@@ -57,7 +57,7 @@ const val = (p, id) => p.$eval('#' + id + ' .pick-val', e => e.textContent.trim(
   await p.click('#opt-until > summary'); await p.click('label:has(input[name=until][value=other])');
   ok('"Other…" asks for a duration', await isOpen(p, 'opt-until') && await p.isVisible('#expires'));
   await p.selectOption('#expires', '3600');
-  ok('the button names the duration', await val(p, 'opt-until') === 'Delete: 1 hour', await val(p, 'opt-until'));
+  ok('the button names the duration', await val(p, 'opt-until') === 'Deleted automatically: 1 hour', await val(p, 'opt-until'));
   await p.keyboard.press('Escape');
 
   ok('More has no counter yet', await p.$eval('#adv-count', e => e.classList.contains('hide')));
@@ -76,7 +76,7 @@ const val = (p, id) => p.$eval('#' + id + ' .pick-val', e => e.textContent.trim(
   // a starter sets the bar and says what it is
   await p.click('#start-more > summary');
   await p.click('[data-starter=secret]');
-  ok('starter "Secret message" sets one view and encrypts', await val(p, 'opt-opens') === 'Opens: 1×' && await val(p, 'opt-kind') === 'Type: Encrypted' && await val(p, 'opt-who') === 'Readers: View only');
+  ok('starter "Secret message" sets one view and encrypts', await val(p, 'opt-opens') === 'Can be opened: 1×' && await val(p, 'opt-kind') === 'Who can read it: only people with the link' && await val(p, 'opt-who') === 'People with the link can: View only');
   ok('starter description shown', /once/i.test(await p.textContent('[data-starter=secret] small')), await p.textContent('[data-starter=secret] small'));
   await p.click('#start-more > summary');
   await p.click('[data-starter=signoff]');
@@ -110,7 +110,7 @@ const val = (p, id) => p.$eval('#' + id + ' .pick-val', e => e.textContent.trim(
   }));
   ok('phone: chips are finger-sized and say their value', await m.evaluate(() =>
     [...document.querySelectorAll('.pick > summary')].every(s => s.getBoundingClientRect().height >= 44) &&
-    document.querySelector('#opt-who .pick-val').textContent.trim() === 'Readers: View only'));
+    document.querySelector('#opt-who .pick-val').textContent.trim() === 'People with the link can: View only'));
   ok('phone: no sideways scroll', await m.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await m.tap('#opt-opens > summary'); await m.waitForTimeout(200);
   ok('phone: menu opens as a sheet', await m.evaluate(() => {
@@ -140,4 +140,4 @@ const val = (p, id) => p.$eval('#' + id + ' .pick-val', e => e.textContent.trim(
 
   console.log(R.join('\n')); console.log('errors:', errs); await b.close();
   process.exit(R.some(x => x.startsWith('FAIL')) || errs.length ? 1 : 0);
-})().catch(e => { console.log(R.join('\n')); console.error('FATAL', e.message.split('\n').slice(0, 5).join(' | ')); process.exit(1); });
+})().catch(e => { console.log(R.join('\n')); console.error('FATAL', e.message.split('\n').slice(0, 16).join(' | ')); process.exit(1); });

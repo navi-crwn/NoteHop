@@ -15,7 +15,7 @@ async function pickMode(p, m) { await p.evaluate(() => { ['opt-who', 'more-modes
 async function newPage(b, opts) {
   const ctx = (await b.newContext(Object.assign({ permissions: ['clipboard-read', 'clipboard-write'] }, opts || {})).then(async c => { await c.addInitScript(() => { try { localStorage.setItem('nh_tour', '1'); } catch (e) {} }); return c; }));
   const p = await ctx.newPage();
-  p.on('console', m => { if (m.type() === 'error') errs.push(p.url() + ' :: ' + m.text()); });
+  p.on('console', m => { if (m.type() === 'error' && !/^https:\/\/hel\.ink\//.test(m.location().url)) errs.push(p.url() + ' :: ' + m.text()); });
   p.on('pageerror', e => errs.push(p.url() + ' :: ' + e.message));
   require('./e2e-dialogs')(p);
   return p;
@@ -31,7 +31,7 @@ async function create(p, { title = '', body = '', mode = 'read', pw = '', burn =
   if (body) await p.fill('.ed-src', body);
   await pickMode(p, mode);
   if (!encrypt) { await p.click('#opt-kind > summary'); await p.click('label:has(input[name=kind][value=basic])'); }
-  if (pw) { await p.click('#opt-password > summary'); await p.click('label:has(input[data-feature=password])'); await p.fill('#password', pw); }
+  if (pw) { await p.evaluate(() => { document.getElementById('opt-who').open = false; }); await p.click('#opt-password > summary'); await p.click('label:has(input[data-feature=password])'); await p.fill('#password', pw); }
   if (burn !== '0') { await p.click('#opt-opens > summary'); await p.click('label:has(input[name=opens][value="' + burn + '"])'); }
   await closeMenus(p); await p.click('#create');
   await p.waitForURL(/#k=/, { timeout: 20000 });
@@ -67,7 +67,7 @@ const closeMenus = p => p.evaluate(() => { document.querySelectorAll('.pick[open
     await v.waitForFunction(() => document.querySelector('#n-view').textContent.includes('kode brankas 4321'), null, { timeout: 15000 });
     ok('PIN: right PIN opens block', true);
     await v.screenshot({ path: OUT + '/pin.png', fullPage: true });
-  } catch (e) { ok('PIN flow', false, e.message.split('\n')[0]); }
+  } catch (e) { ok('PIN flow', false, e.message.split('\n').slice(0,16).join(' ¦ ')); }
 
   // 2. checklist via check link
   try {
@@ -84,6 +84,7 @@ const closeMenus = p => p.evaluate(() => { document.querySelectorAll('.pick[open
     const states = await v.$$eval('#n-view input[type=checkbox]', xs => xs.map(x => x.checked));
     ok('Checklist: tick persists after reload', JSON.stringify(states) === '[false,false,true]', JSON.stringify(states));
     await p.reload(); await p.waitForSelector('#note:not(.hide)');
+    if (await p.isVisible('#act-edit')) { await p.click('#act-edit'); await p.waitForSelector('.ed-src'); await p.waitForTimeout(400); } // the owner's note opens for reading
     const src = await p.$eval('.ed-src', t => t.value);
     ok('Checklist: admin editor shows tick on the right line', /- \[x\] roti/.test(src) && /- \[ \] bukan tugas/.test(src), JSON.stringify(src));
     // read-only link must not allow ticking
@@ -138,7 +139,7 @@ const closeMenus = p => p.evaluate(() => { document.querySelectorAll('.pick[open
     await v2.waitForSelector('main h1');
     const msg = await v2.textContent('main');
     ok('Burn+pw: second open is gone', /doesn't exist|can't be opened|not found/i.test(msg), msg.replace(/\s+/g, ' ').slice(0, 80));
-  } catch (e) { ok('Burn flow', false, e.message.split('\n').slice(0,6).join(' ¦ ')); }
+  } catch (e) { ok('Burn flow', false, e.message.split('\n').slice(0,16).join(' ¦ ')); }
 
   // 5. account + dashboard
   try {
@@ -161,7 +162,8 @@ const closeMenus = p => p.evaluate(() => { document.querySelectorAll('.pick[open
     await p.click('#mine .note-row a.note-link'); await p.waitForSelector('#note:not(.hide)');
     ok('Dashboard: row opens note as admin', await p.isVisible('#act-share'));
     await p.goto(BASE + '/dashboard?view=vault'); await p.waitForSelector('#mine .note-row');
-    await p.click('#mine .note-row button[title=Delete]'); await p.waitForTimeout(800);
+    const gone = p.waitForResponse(r => r.request().method() === 'DELETE' || /delete/.test(r.url()), { timeout: 15000 }).catch(() => {});
+    await p.click('#mine .note-row button[title=Delete]'); await gone; await p.waitForTimeout(300); // a slow machine has not sent it yet after a fixed wait
     await p.reload(); await p.waitForSelector('#mine li');
     ok('Dashboard: delete removes note', !(await p.textContent('#mine')).includes('Catatan akun'));
   } catch (e) { ok('Account flow', false, e.message.split('\n').slice(0,4).join(' ¦ ')); }
@@ -191,7 +193,7 @@ const closeMenus = p => p.evaluate(() => { document.querySelectorAll('.pick[open
     await s.waitForSelector('#note:not(.hide)');
     const sv = await s.textContent('#n-view');
     ok('Freeze: snapshot keeps old text', sv.includes('versi satu') && !sv.includes('versi dua'), sv.slice(0, 60));
-    ok('Freeze: snapshot is read-only with banner', (await s.isHidden('#n-edit')) && (await s.textContent('#banner')).includes('Frozen'));
+    ok('Freeze: snapshot is read-only with banner', (await s.isHidden('#n-edit')) && (await s.textContent('#banner')).includes('Fixed copy'));
     const o = await newPage(b); await o.goto(visitorURL(admin)); await o.waitForSelector('#note:not(.hide)');
     ok('Freeze: original has new text', (await o.$eval('.ed-src', t => t.value)) === 'versi dua');
   } catch (e) { ok('QR/freeze flow', false, e.message.split('\n')[0]); }

@@ -19,7 +19,7 @@ async function pickMode(p, m) { await p.evaluate(() => { ['opt-who', 'more-modes
   const b = await chromium.launch(process.env.NOTEHOP_BROWSER ? { channel: process.env.NOTEHOP_BROWSER } : {}); const errs = [];
   const ctx = (await b.newContext({ permissions: ['clipboard-read', 'clipboard-write'], acceptDownloads: true }).then(async c => { await c.addInitScript(() => { try { localStorage.setItem('nh_tour', '1'); } catch (e) {} }); return c; }));
   const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); require('./e2e-dialogs')(p);
-  p.on('console', m => { if (m.type() === 'error' && !/40[134]/.test(m.text())) errs.push('console: ' + m.text()); });
+  p.on('console', m => { if (m.type() === 'error' && !/^https:\/\/hel\.ink\//.test(m.location().url) && !/40[134]/.test(m.text())) errs.push('console: ' + m.text()); });
   // account so wiki + dashboard work
   await p.goto(BASE + '/register'); await p.fill('#username', USER); await p.fill('#password', 'katasandi-panjang'); await p.fill('#password2', 'katasandi-panjang');
   await p.click('#auth-form button[type=submit]'); await p.waitForURL(/dashboard/, { timeout: 30000 });
@@ -98,6 +98,30 @@ async function pickMode(p, m) { await p.evaluate(() => { ['opt-who', 'more-modes
   await p.waitForTimeout(300);
   ok('clipper prefill', (await p.inputValue('#title')) === 'Artikel' && (await p.inputValue('.ed-src')).includes('> kutipan penting'));
   const href = await (await b.newPage()).goto(BASE + '/about').then(r => r.text()); ok('about has bookmarklet', /href="javascript:/.test(href));
+  // Labels with a line break or a hard space: the picture must have a size, not only be there.
+  { const q = await ctx.newPage(); await q.goto(BASE + '/new'); await q.waitForSelector('.ed-src');
+    await q.fill('.ed-src', ['one<br>two', 'one<br/>two', 'a&nbsp;b &amp; c', '<b>bold</b>', '日本語'].map(x => '```mermaid\nflowchart LR\n  A["' + x + '"] --> B\n```\n').join('\n'));
+    await q.click('#create'); await q.waitForURL(/#k=/); const u = q.url().replace(/&(a|edit)=[^&]*/g, '');
+    await q.goto('about:blank'); await q.goto(u);
+    const wide = () => q.$$eval('#n-view .mermaid-box img', xs => xs.filter(x => x.naturalWidth > 0).length);
+    for (let i = 0; i < 40 && await wide() < 5; i++) await q.waitForTimeout(500);
+    ok('diagrams: line breaks and hard spaces in labels', await wide() === 5, await wide());
+    // Two small boxes stay small, and the card is white in the dark look too: the words on it are dark.
+    const card = await q.$eval('#n-view .mermaid-box:last-of-type', x => { const i = x.querySelector('img'), b = x.getBoundingClientRect(), r = i.getBoundingClientRect();
+      return { fits: r.width < b.width / 2, middle: Math.abs((r.left + r.right) - (b.left + b.right)) < 6 }; });
+    await q.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+    const bg = await q.$eval('#n-view .mermaid-box', x => getComputedStyle(x).backgroundColor), src = await q.$eval('#n-view .mermaid-box img', x => decodeURIComponent(x.src));
+    ok('diagrams: own size, in the middle, dark ink on white', card.fits && card.middle && bg === 'rgb(255, 255, 255)' && src.includes('fill:#333'), JSON.stringify(card) + bg); await q.close(); }
+  // A chart that Mermaid never finishes must not keep the ones after it waiting. In a browser of its own: it keeps one busy.
+  { const own = await chromium.launch(process.env.NOTEHOP_BROWSER ? { channel: process.env.NOTEHOP_BROWSER } : {}), q = await own.newPage();
+    await q.addInitScript(() => { try { localStorage.setItem('nh_tour', '1'); localStorage.setItem('nh_view', '"write"'); } catch (e) {} });
+    await q.goto(BASE + '/new'); await q.waitForSelector('.ed-src');
+    await q.fill('.ed-src', '```mermaid\ngantt\n  dateFormat YYYY-MM-DD\n  excludes monday,tuesday,wednesday,thursday,friday,saturday,sunday\n  section A\n  Task :a1, 2024-01-01, 3d\n```\n\n```mermaid\nflowchart LR\n  A --> B\n```\n');
+    await q.click('#create'); await q.waitForURL(/#k=/); const u = q.url().replace(/&(a|edit)=[^&]*/g, '');
+    await q.goto('about:blank'); await q.goto(u); await q.waitForSelector('#n-view .mermaid-box img', { timeout: 30000 }).catch(() => {});
+    const boxes = await Promise.race([q.$$eval('#n-view .mermaid-box', xs => xs.map(x => x.querySelector('img') ? 'drawn' : x.querySelector('.calc-err') ? 'error' : 'waiting').join()), new Promise(r => setTimeout(r, 5000, 'the page does not answer'))]);
+    ok('diagrams: one that never ends says so, the next one is drawn', boxes === 'error,drawn', boxes);
+    own.close().catch(() => {}); }
   console.log(R.join('\n')); console.log('errors:', errs); await b.close();
   process.exit(R.some(r => r.startsWith('FAIL')) || errs.length ? 1 : 0);
 })().catch(e => { console.log(R.join('\n')); console.error('FATAL', e.message.split('\n').slice(0, 5).join(' | ')); process.exit(1); });

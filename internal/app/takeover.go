@@ -40,11 +40,10 @@ func (a *App) apiTakeover(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !a.limit.allow("t"+u.Username, 20) {
-		w.Header().Set("Retry-After", "60")
-		apiErr(w, http.StatusTooManyRequests, "err.rate_limited")
+		a.tooMany(w, "t"+u.Username)
 		return
 	}
-	n, _, err := a.db.NoteByLink(r.PathValue("token"))
+	n, _, err := a.noteByLink(r.PathValue("token"))
 	if err != nil {
 		if !errors.Is(err, db.ErrNotFound) {
 			log.Printf("takeover lookup: %v", err)
@@ -90,5 +89,6 @@ func (a *App) apiTakeover(w http.ResponseWriter, r *http.Request) {
 	a.pwTries.forget(n.ID) // a new password: the old guesses no longer mean anything
 	// Whoever was editing live with the old keys is cut off; the owner's page reconnects with the new ones.
 	a.live.closePeers(n.ID, nil)
+	a.live.closePeers(decoyRoom(n.ID), nil)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }

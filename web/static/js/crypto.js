@@ -45,9 +45,11 @@
       return b64u(concat(iv, new Uint8Array(ct)));
     });
   }
+  // Text that was never sealed (a note that changed type under an open page) fails like a wrong key: a rejected promise.
   function unseal(key, data) {
-    var raw = unb64u(data);
-    return subtle.decrypt({ name: 'AES-GCM', iv: raw.subarray(0, 12) }, key, raw.subarray(12)).then(function (pt) {
+    return Promise.resolve(data).then(unb64u).then(function (raw) {
+      return subtle.decrypt({ name: 'AES-GCM', iv: raw.subarray(0, 12) }, key, raw.subarray(12));
+    }).then(function (pt) {
       return dec.decode(pt);
     });
   }
@@ -174,6 +176,33 @@
       }).then(function (pt) { return JSON.parse(dec.decode(pt)); });
     },
 
+    // openEntries opens what was added below a note, whoever wrote it. data is the answer of /open. A message from the
+    // inbox opens with the key pair it was sealed to: the one in use, one the inbox had before, or one of more (keys
+    // this browser still had). used(sealed) hears which of those was needed.
+    openEntries: function (codec, data, more, used) {
+      var keys = [data.inbox_key].concat(data.inbox_old || [], more || []).filter(function (k, i, all) { return k && all.indexOf(k) === i; });
+      var jwks = {};
+      function jwk(sealed) { return jwks[sealed] || (jwks[sealed] = codec.decode(sealed).then(function (o) { return o.jwk; })); }
+      function inbox(content, i) {
+        if (i >= keys.length) return Promise.reject(new Error('no inbox key'));
+        return jwk(keys[i]).then(function (k) { return NHC.inboxOpen(k, content); }).then(function (v) {
+          if (used) used(keys[i]);
+          return v;
+        }, function () { return inbox(content, i + 1); });
+      }
+      return Promise.all((data.entries || []).map(function (e) {
+        var sealed = /^x1\./.test(e.content);
+        return (sealed ? inbox(e.content, 0) : codec.decode(e.content)).then(function (v) { return { id: e.id, created: e.created, n: v.n || '', b: v.b || '' }; },
+          function () { return { id: e.id, created: e.created, n: '', b: '', broken: true, inbox: sealed }; });
+      }));
+    },
+    // The public half of a private JWK, in the form the server keeps.
+    inboxPub: function (jwk) {
+      var x = unb64u(jwk.x), y = unb64u(jwk.y), p = new Uint8Array(65);
+      p[0] = 4; p.set(x, 1); p.set(y, 33);
+      return b64u(p);
+    },
+
     // Account: one PBKDF2 run, split into a local vault key and a login secret.
     account: function (username, password) {
       return pbkdf2(password, enc.encode('notehop/account/' + username.toLowerCase()), ACCOUNT_ITER, 512).then(function (b) {
@@ -196,7 +225,8 @@
     },
     sealVault: function (kek, vault) { return aesKey(unb64u(kek)).then(function (k) { return seal(k, vault); }); },
     // The key is kept with the vault's generation (the page's data-epoch): after a reset, a key of an older generation is dropped.
-    remember: function (username, vault) { NH.store.set('nh_vault', { u: username, k: vault, e: +document.body.dataset.epoch || 0 }); },
+    // A HOP ID account is told apart by its id, not by its name, which can change: the vault stays open after a rename.
+    remember: function (username, vault) { NH.store.set('nh_vault', { u: username, i: document.body.dataset.vid || '', k: vault, e: +document.body.dataset.epoch || 0 }); },
 
     // Recovery codes: 16 characters from an alphabet without look-alikes
     // (80 bits). HKDF turns a code into a key that seals the vault key and a
@@ -206,10 +236,13 @@
       for (var i = 0; i < 16; i++) out += (i && i % 4 === 0 ? '-' : '') + abc[r[i] % 32];
       return out;
     },
-    recoveryKeys: function (code, username) {
+    // salt: what the codes of this account are made with, always something that never changes: 'sub/' + the HOP ID, or
+    // the username of a password account. Codes of a HOP ID account from before that were made with the username of the
+    // day; the server keeps which (recovery.go).
+    recoveryKeys: function (code, salt) {
       var norm = String(code).toUpperCase().replace(/[^A-Z0-9]/g, '');
       return subtle.importKey('raw', enc.encode(norm), 'HKDF', false, ['deriveBits']).then(function (ikm) {
-        return subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: enc.encode('notehop/recovery/' + username.toLowerCase()),
+        return subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: enc.encode('notehop/recovery/' + salt),
           info: enc.encode('notehop/recovery') }, ikm, 512);
       }).then(function (b) {
         b = new Uint8Array(b);
@@ -222,7 +255,9 @@
     vault: function () {
       var v = window.NH && NH.store.get('nh_vault', null);
       var me = document.body.dataset.user;
-      if (!v || !v.k || !me || v.u !== me) return null;
+      var vid = document.body.dataset.vid || '', was = (document.body.dataset.was || '').split(' ');
+      if (!v || !v.k || !me || (vid && v.i ? v.i !== vid : v.u !== me && was.indexOf(v.u) < 0)) return null;
+      if (vid && !v.i) { v.i = vid; NH.store.set('nh_vault', v); } // kept by an older page, under the name alone
       if ((v.e || 0) !== (+document.body.dataset.epoch || 0)) { NH.store.del('nh_vault'); return null; }
       var keyP = aesKey(unb64u(v.k));
       return {

@@ -15,21 +15,23 @@ import (
 	"os"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"golang.org/x/crypto/ssh"
 
 	nhclient "github.com/navi-crwn/NoteHop/internal/client"
 	"github.com/navi-crwn/NoteHop/internal/db"
+	"github.com/navi-crwn/NoteHop/internal/i18n"
 )
 
-// SSH access for public notes, for terminals without the CLI:
+// SSH access for basic notes, for terminals without the CLI:
 //
-//	ssh -p 2222 note.example.com < todo.md       new public note, prints its links
+//	ssh -p 2222 note.example.com < todo.md       new basic note, prints its links
 //	ssh -p 2222 note.example.com new "Title" < f same, with a title
-//	ssh -p 2222 note.example.com get <link>      prints a public note
+//	ssh -p 2222 note.example.com get <link>      prints a basic note
 //
 // ⚠️ Not end-to-end: SSH encrypts the connection, but the server reads the
-// text to store it. Notes made here are public (like /raw) and expire after
+// text to store it. Notes made here are basic (like /raw) and expire after
 // 30 days. Anyone may connect; there are no accounts over SSH.
 
 const sshExpiry = 30 * 24 * time.Hour
@@ -48,7 +50,7 @@ func (a *App) ServeSSH(ctx context.Context, addr, keyPath string) error {
 		return err
 	}
 	go func() { <-ctx.Done(); ln.Close() }()
-	log.Printf("SSH for public notes on %s", addr)
+	log.Printf("SSH for basic notes on %s", addr)
 	for {
 		c, err := ln.Accept()
 		if err != nil {
@@ -141,10 +143,10 @@ wait: // until the client says what to run
 	ch.SendRequest("exit-status", false, status)
 }
 
-const sshHelp = `NoteHop over SSH (public notes only, not end-to-end encrypted):
-  ssh HOST < file.md            new public note from the file
+const sshHelp = `NoteHop over SSH (basic notes only: the server can read them):
+  ssh HOST < file.md            new basic note from the file
   ssh HOST new "Title" < file   same, with a title
-  ssh HOST get LINK-OR-SLUG     print a public note
+  ssh HOST get LINK-OR-SLUG     print a basic note
 For encrypted notes use the browser or the notehop CLI ("notehop new").
 `
 
@@ -164,9 +166,15 @@ func (a *App) sshRun(cmd string, stdin io.Reader, ip string) string {
 		return a.sshGet(args[0])
 	case "new":
 		title := strings.Trim(strings.Join(args, " "), `"'`)
-		raw, err := io.ReadAll(io.LimitReader(stdin, maxContent))
+		raw, err := io.ReadAll(io.LimitReader(stdin, maxContent+1))
 		if err != nil {
 			return "error: " + err.Error() + "\n"
+		}
+		if len(raw) > maxContent {
+			return "error: the text is too large; a note holds at most 1 MB\n"
+		}
+		if !utf8.Valid(raw) {
+			return "error: this is not UTF-8 text; convert it first, for example with iconv\n"
 		}
 		body := strings.TrimRight(string(raw), "\n")
 		if strings.TrimSpace(body) == "" {
@@ -183,7 +191,7 @@ func (a *App) sshRun(cmd string, stdin io.Reader, ip string) string {
 		if err != nil {
 			return "error: " + err.Error() + "\n"
 		}
-		return fmt.Sprintf("%s\nadmin (keep private): %s\nexpires in 30 days; public: the server can read it.\n", share, admin)
+		return fmt.Sprintf("%s\nadmin (keep private): %s\nexpires in 30 days; basic: the server can read it.\n", share, admin)
 	}
 	return "error: unknown command " + verb + "\n\n" + sshHelp
 }
@@ -196,7 +204,7 @@ func (a *App) createPublic(title, body string) (share, admin string, err error) 
 	}
 	content, _ := json.Marshal(nhclient.Note{Title: title, Body: body})
 	if len(content) > maxContent {
-		return "", "", errors.New("too large")
+		return "", "", errors.New("the text is too large; a note holds at most 1 MB")
 	}
 	n := &db.Note{Content: string(content), AdminHash: hashHex(adm), WriteHash: hashHex(keys.Write),
 		Expires: time.Now().Add(sshExpiry).Unix(), Config: "{}"}
@@ -208,7 +216,7 @@ func (a *App) createPublic(title, body string) (share, admin string, err error) 
 }
 
 func (a *App) sshGet(ref string) string {
-	n, _, err := a.db.NoteByLink(nhclient.Token(ref))
+	n, _, err := a.noteByLink(nhclient.Token(ref))
 	if err != nil {
 		return "error: not found\n"
 	}
@@ -225,10 +233,9 @@ func (a *App) sshGet(ref string) string {
 		return "error: self-destructing notes can't be read over SSH\n"
 	}
 	if e := runBeforeRead(n, time.Now(), ""); e != nil {
-		return "error: " + e.key + "\n"
+		return "error: " + i18n.T(i18n.Default, e.key, e.kv...) + "\n"
 	}
-	var c nhclient.Note
-	json.Unmarshal([]byte(n.Content), &c)
+	c := a.basicText(n)
 	if c.Title != "" {
 		return "# " + c.Title + "\n\n" + c.Body
 	}

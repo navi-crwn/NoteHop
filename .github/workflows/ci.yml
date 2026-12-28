@@ -15,10 +15,26 @@ jobs:
       - run: go vet ./...
       - run: go test -race ./...
       - run: make build
+      - name: Installing and updating stop without a good copy of the database
+        run: bash scripts/check-update-backup.sh && bash scripts/check-vps-update.sh
+      - name: Installing again keeps the hub, the address, the data and the way it runs
+        run: bash scripts/check-install-again.sh
+      - name: Uninstalling removes nothing that is not NoteHop's
+        run: bash scripts/check-uninstall.sh
+      - name: A fresh install with Docker comes up
+        run: bash scripts/check-docker-install.sh
       - name: Changelog is plain and current
         run: python3 scripts/build-changelog.py --repo NoteHop --check && python3 -m unittest scripts/test_build_changelog.py
-  e2e-web:
+  browser:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        suites:
+          - e2e e2e-features e2e-server-features e2e-files e2e-live e2e-blocks e2e-nearby
+          - e2e-offline e2e-worker e2e-basic e2e-types e2e-recovery e2e-ai e2e-integrations
+          - e2e-web e2e-compose e2e-palette e2e-share e2e-home e2e-keep e2e-moderate
+          - e2e-topbar e2e-sweep e2e-dashboard e2e-editor-layout e2e-signout e2e-focus
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -27,15 +43,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: go build -o "$RUNNER_TEMP/notehop" ./cmd/notehop
+      - name: Every script can be read
+        run: for f in web/static/js/*.js scripts/*.js; do node --check "$f" || exit 1; done
       - run: npm i --no-save playwright@1
       - run: npx playwright install --with-deps chromium
-      # Browser checks for web notes against a fresh server on an empty database.
-      - name: node scripts/e2e-web.js
-        run: |
-          "$RUNNER_TEMP/notehop" -addr 127.0.0.1:8090 -db "$RUNNER_TEMP/e2e.db" &
-          SERVER=$!
-          trap 'kill $SERVER 2>/dev/null' EXIT
-          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8090/ -o /dev/null && break; sleep 1; done
-          curl -sf http://127.0.0.1:8090/ -o /dev/null || { echo "server did not start" >&2; exit 1; }
-          NOTEHOP_URL=http://127.0.0.1:8090 node scripts/e2e-web.js
+      # The pages load fonts and dialogs from hel.ink. The suites test NoteHop as it is without them, and leave that site alone.
+      - run: echo "127.0.0.1 hel.ink" | sudo tee -a /etc/hosts
+      - run: ./scripts/e2e-all.sh ${{ matrix.suites }}

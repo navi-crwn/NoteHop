@@ -37,7 +37,7 @@
     { id: 'dms', group: 'time', ex: 'ex.dms', tech: 'dead man\'s switch', icon: 'clock', label: 'feat.dms', kind: 'number', field: 'dms_days', def: 30, min: 1, max: 365, unit: 'dms.days',
       active: function (m) { return m.dms_days > 0; },
       blocked: function (m) { return m.open_at && !m.dms_days ? NH.t('rule.dms_capsule') : ''; },
-      state: function (m) { return m.dms_days ? NH.t('dms.on', { n: m.dms_days, time: m.open_at }) : NH.t('dms.off'); },
+      state: function (m) { return NH.awayTooLate(m) || (m.dms_days ? NH.t('dms.on', { n: m.dms_days, time: m.open_at }) : NH.t('dms.off')); },
       clear: { dms_days: 0 }, saved: 'dms.saved', cleared: 'dms.cleared' },
     { id: 'reset', group: 'time', ex: 'ex.reset', tech: 'cron reset', icon: 'history', label: 'feat.reset', kind: 'select', field: 'reset', options: ['daily', 'weekly', 'monthly'],
       active: function (m) { return !!m.reset; },
@@ -75,7 +75,8 @@
     { id: 'profile', group: 'expert', ex: 'ex.profile', tech: '/@user', icon: 'globe', label: 'feat.profile', kind: 'bool', field: 'profile',
       active: function (m) { return !!m.profile; },
       blocked: function (m) { return m.password ? NH.t('rule.profile_locked') : m.encrypted || !m.owned ? NH.t('rule.profile_public') : ''; },
-      state: function (m) { return NH.t(m.profile ? 'profile.on' : 'profile.off', { name: document.body.dataset.user || '' }); },
+      // The account's "say who made what I share" at the hub is off: the page is not shown to anybody, so say that instead.
+      state: function (m) { return NH.t(m.profile && document.body.dataset.hideOwner ? 'profile.hidden' : m.profile ? 'profile.on' : 'profile.off', { name: document.body.dataset.user || '' }); },
       clear: { profile: false }, saved: 'profile.saved', cleared: 'profile.cleared' }
   ];
 
@@ -209,8 +210,11 @@
   // Inbox: a key pair made here; the server gets the public half and the
   // private half sealed with the note key (so every reader can open entries).
   function saveInbox(f) {
-    NHC.inboxKeys().then(function (k) {
-      return S.codec.encode({ jwk: k.jwk }).then(function (priv) { return N.api('POST', '/inbox', { pub: k.pub, priv: priv }); });
+    // A note that had an inbox before goes on with the pair it has, so its old messages and the new ones open with the
+    // same key. Only when this browser cannot open that pair is the new one used (the old one is kept all the same).
+    var kept = S.meta.inbox_key;
+    Promise.all([NHC.inboxKeys(), kept ? S.codec.decode(kept).then(function () { return false; }, function () { return true; }) : false]).then(function (r) {
+      return S.codec.encode({ jwk: r[0].jwk }).then(function (priv) { return N.api('POST', '/inbox', { pub: r[0].pub, priv: priv, fresh: r[1] }); });
     }).then(function (m) { applied(f, m, true); }, function (x) { NH.toast(x.message, 'err'); });
   }
   window.NHAdv = { draw: draw };

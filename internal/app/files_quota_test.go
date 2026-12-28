@@ -162,3 +162,45 @@ func TestAccountQuotaNegativeUsesDefault(t *testing.T) {
 		}
 	}
 }
+
+// One home connection has a whole IPv6 /64: every address in it draws on the same daily budget.
+func TestAttachmentBudgetIsPerNetwork(t *testing.T) {
+	srv, _ := quotaApp(t, Config{FileMB: 1, FilesPerIPMB: 1, TrustProxy: true})
+	c := newClient(t, srv)
+	from := func(ip string) int {
+		t.Helper()
+		req, _ := http.NewRequest("POST", srv.URL+"/api/files", bytes.NewReader(make([]byte, 600<<10)))
+		req.Header.Set("X-Upload-Draft", key())
+		req.Header.Set("X-Forwarded-For", ip)
+		res, err := c.hc.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		return res.StatusCode
+	}
+	if code := from("2001:db8:1:2::1"); code != 201 {
+		t.Fatalf("first: %d", code)
+	}
+	if code := from("2001:db8:1:2:aaaa::9"); code != 429 {
+		t.Errorf("another address of the same connection got a budget of its own: %d", code)
+	}
+	if code := from("2001:db8:1:3::1"); code != 201 {
+		t.Errorf("another connection: %d", code)
+	}
+}
+
+// Visitors can fill half of the shared space at most; people with an account can still attach.
+func TestVisitorsCannotFillTheSharedSpace(t *testing.T) {
+	srv, _ := quotaApp(t, Config{FileMB: 1, FilesTotalMB: 2})
+	ada, guest := signedIn(t, srv, "ada_lovelace"), newClient(t, srv)
+	if code, m := guest.upload(600 << 10); code != 201 {
+		t.Fatalf("visitor: %d %v", code, m)
+	}
+	if code, m := guest.upload(600 << 10); code != 507 || m["code"] != "err.files_full" {
+		t.Errorf("a visitor went past half of the space: %d %v", code, m)
+	}
+	if code, m := ada.upload(600 << 10); code != 201 {
+		t.Errorf("an account was kept out by visitors: %d %v", code, m)
+	}
+}

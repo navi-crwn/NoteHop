@@ -14,10 +14,24 @@
     var s = Object.prototype.hasOwnProperty.call(CAT, key) ? CAT[key] : key;
     if (vars) Object.keys(vars).forEach(function (k) {
       var v = k === 'time' ? NH.date(vars[k]) : vars[k];
-      s = s.split('{' + k + '}').join(v);
+      s = pick(s, k, v).split('{' + k + '}').join(v);
     });
     return s;
   };
+  // "{name|one|other}" is the word that goes with the number; Russian has three, "{name|one|few|many}". The same rule
+  // as in internal/i18n/i18n.go (pluralForm); a number written for people ("1,234") counts by its digits.
+  function pick(s, name, v) {
+    var parts = s.split('{' + name + '|');
+    return parts.length === 1 ? s : parts[0] + parts.slice(1).map(function (p) {
+      var end = p.indexOf('}'), forms = p.slice(0, end).split('|');
+      return forms[Math.min(pluralForm(v), forms.length - 1)] + p.slice(end + 1);
+    }).join('');
+  }
+  function pluralForm(v) {
+    var n = +String(v).replace(/\D/g, ''), d = n % 10, h = n % 100;
+    if (NH.lang === 'ru') return d === 1 && h !== 11 ? 0 : d >= 2 && d <= 4 && (h < 12 || h > 14) ? 1 : 2;
+    return n === 1 || (n === 0 && (NH.lang === 'fr' || NH.lang === 'pt-BR')) ? 0 : 1;
+  }
 
   NH.$ = function (s, r) { return (r || document).querySelector(s); };
   NH.$$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
@@ -59,11 +73,18 @@
     return s;
   };
 
+  // Messages go above everything, also above a dialog that is open now: the last thing shown is on top.
+  function raise(box) {
+    if (!box.showPopover) return;
+    if (box.matches(':popover-open')) box.hidePopover();
+    box.showPopover();
+  }
   NH.toast = function (msg, kind) {
     var box = document.getElementById('toasts');
     if (!box) return;
     var t = NH.h('div.toast' + (kind ? '.' + kind : ''), { role: 'status' }, msg);
     box.appendChild(t);
+    raise(box);
     setTimeout(function () { t.classList.add('out'); }, 2600);
     setTimeout(function () { t.remove(); }, 3000);
   };
@@ -79,6 +100,8 @@
       init.headers['Content-Type'] = 'application/json';
       init.body = JSON.stringify(body);
     }
+    // Sent while the page goes away: let the browser finish it (it allows 64 KB for that).
+    if (typeof init.body === 'string' && init.body.length < 20000 && (NH.leaving || document.visibilityState === 'hidden')) init.keepalive = true;
     return fetch(path, init).then(function (r) {
       return r.text().then(function (txt) {
         var data = null;
@@ -95,6 +118,7 @@
           var err = new Error(msg || ('HTTP ' + r.status));
           err.code = data && data.code;
           err.status = r.status;
+          err.retryAfter = +r.headers.get('Retry-After') || 0;
           throw err;
         }
         return data;
@@ -104,6 +128,64 @@
       err.status = 0;
       throw err;
     });
+  };
+
+  // dir="auto": the browser works out the direction of the text again for every piece that is put in, so a long note
+  // took ten seconds. This takes the attribute off while f fills el, and puts it back once.
+  NH.fill = function (el, f) {
+    var dir = el.getAttribute('dir');
+    if (dir !== 'auto') return f();
+    el.removeAttribute('dir');
+    try { return f(); } finally { el.setAttribute('dir', dir); }
+  };
+  NH.setText = function (field, text) { NH.fill(field, function () { field.value = text; }); };
+  // The same for a long text that somebody pastes: the browser puts it in itself, right after this event.
+  document.addEventListener('paste', function (e) {
+    var t = e.target, text = e.clipboardData && e.clipboardData.getData('text/plain');
+    if (!text || text.length < 20000 || !t.matches || !t.matches('textarea[dir=auto]')) return;
+    t.removeAttribute('dir');
+    setTimeout(function () { t.setAttribute('dir', 'auto'); }, 0);
+  }, true);
+
+  // "Open it if I'm away" on a note that ends first: it would be deleted without ever opening. What to tell its owner.
+  NH.awayTooLate = function (m) {
+    return m.dms_days > 0 && m.expires > 0 && m.open_at >= m.expires ? NH.t('dms.late', { expires: NH.date(m.expires), time: m.open_at }) : '';
+  };
+
+  // Replies as text below a note, for a file or a copy.
+  NH.repliesText = function (list) {
+    return !list.length ? '' : '\n\n---\n\n' + list.map(function (e) {
+      return '**' + (e.n || NH.t('entry.anon')) + '** · ' + new Date(e.created * 1000).toISOString().slice(0, 16).replace('T', ' ') + '\n\n' + e.b;
+    }).join('\n\n');
+  };
+
+  // Every note of the account; the server sends them 500 at a time.
+  NH.myNotes = function () {
+    var all = [];
+    return (function page(before) {
+      return NH.apiWait('GET', '/api/me/notes' + (before ? '?before=' + before : '')).then(function (r) {
+        all = all.concat(r.notes);
+        return r.next ? page(r.next) : all;
+      });
+    })('');
+  };
+  // One request about many notes, in parts the server takes (500 each).
+  NH.bulkParts = function (tokens) {
+    var parts = [];
+    for (var i = 0; i < tokens.length; i += 500) parts.push(tokens.slice(i, i + 500));
+    return parts;
+  };
+
+  // For work on many notes one after another (import, export): past the server's limit per minute it waits as long as
+  // the server says and asks again, so no note is left out for being too fast. A longer wait is an answer, not a pause.
+  NH.apiWait = function (method, path, body, headers) {
+    var tries = 0;
+    return (function go() {
+      return NH.api(method, path, body, headers).catch(function (x) {
+        if (x.status !== 429 || !x.retryAfter || x.retryAfter > 60 || ++tries > 5) throw x;
+        return new Promise(function (done) { setTimeout(done, x.retryAfter * 1000); }).then(go);
+      });
+    })();
   };
 
   // ---------- delete with Undo ----------
@@ -120,7 +202,8 @@
     if (document.body.dataset.epoch) hd['X-Vault-Epoch'] = document.body.dataset.epoch;
     var toks = p.tokens || [p.token];
     var done = function () { toks.forEach(function (t) { NH.recent.remove(t); if (NH.emit) NH.emit('note-deleted', t); }); };
-    // Several notes from My notes go in one request, which deletes only the signed-in account's own notes.
+    // Several notes from My notes go in one request (500 at a time), which deletes only the signed-in account's own notes.
+    if (p.tokens && p.tokens.length > 500) return NH.bulkParts(p.tokens).forEach(function (part) { sendDelete({ tokens: part }, keepalive); });
     var path = p.tokens ? '/api/me/notes/bulk' : '/api/n/' + encodeURIComponent(p.token);
     var method = p.tokens ? 'POST' : 'DELETE', body = p.tokens ? { action: 'delete', tokens: p.tokens } : undefined;
     if (keepalive) {
@@ -156,6 +239,7 @@
     var undo = NH.h('button.btn.sm', { type: 'button' }, NH.t('undo.btn'));
     var t = NH.h('div.toast.undo', { role: 'status' }, NH.h('span', p.tokens ? NH.t('undo.deleted_many', { n: p.tokens.length }) : p.t ? NH.t('undo.deleted_named', { title: p.t }) : NH.t('undo.deleted')), undo);
     box.appendChild(t);
+    raise(box);
     function close() { t.classList.add('out'); setTimeout(function () { t.remove(); }, 400); }
     undo.addEventListener('click', function () {
       clearTimeout(pendingTimer);
@@ -233,7 +317,9 @@
     del: function (k) { try { localStorage.removeItem(k); } catch (e) {} }
   };
 
-  // Admin links for notes made in this browser (opt-in at creation).
+  // Owner links this browser remembers, with the key: notes made without an account, and notes of an account whose key
+  // could not go into the vault (it was closed). A note whose key is in the account is not listed: whoever uses the
+  // browser after "Lock" or "Sign out" could open it.
   NH.recent = {
     all: function () { return NH.store.get('nh_recent', []); },
     add: function (item) {
@@ -245,7 +331,53 @@
       NH.store.set('nh_recent', NH.recent.all().map(function (x) { return x.token === token ? Object.assign(x, patch) : x; }));
     },
     remove: function (token) { NH.store.set('nh_recent', NH.recent.all().filter(function (x) { return x.token !== token; })); },
-    clear: function () { NH.store.del('nh_recent'); }
+    clear: function () { NH.store.del('nh_recent'); },
+    // Takes the account's notes off this browser's list, before the vault is locked or the account signed out. With the
+    // vault open a key that is only here goes into the account first. Resolves with the entries that had to stay, because
+    // nothing shows that the account has their key: throwing that away would close the note for good.
+    settle: function (notes) {
+      var list = NH.recent.all();
+      if (!list.length) return Promise.resolve([]);
+      return Promise.all([notes || NH.myNotes(), needCrypto()]).then(function (r) {
+        var mine = {}, vault = NHC.vault();
+        r[0].forEach(function (n) { mine[n.token] = n; });
+        return Promise.all(list.map(function (x) {
+          var n = mine[x.token];
+          if (!n) return null; // a guest's note
+          // The account can always give a basic note new keys (takeover.go).
+          var safe = !n.encrypted && n.blob ? Promise.resolve(true)
+            : !vault ? Promise.resolve(false)
+            : n.blob ? vault.open(n.blob).then(function (v) { return v.k === x.k; }, function () { return false; })
+            : NH.recent.claim(x, vault).then(function () { return true; }, function (e) { return e.status === 404; });
+          return safe.then(function (ok) { if (ok) { NH.recent.remove(x.token); return null; } return x; });
+        }));
+      }).then(function (left) { return left.filter(Boolean); });
+    },
+    // Puts the key of a note into the account's vault, with the owner link this browser has.
+    claim: function (x, vault) {
+      return vault.seal({ t: x.t || '', k: x.k, a: x.a, p: '' }).then(function (blob) {
+        return NH.api('POST', '/api/n/' + encodeURIComponent(x.token) + '/claim', { owner_blob: blob }, { 'X-Admin': x.a });
+      });
+    }
+  };
+  // Pages without notes of their own (help, status) do not load crypto.js; it comes from where this file came from.
+  var ownSrc = document.currentScript && document.currentScript.src;
+  function needCrypto() {
+    if (window.NHC) return Promise.resolve();
+    return new Promise(function (done, fail) {
+      var s = document.createElement('script');
+      s.src = ownSrc.replace('/app.js', '/crypto.js');
+      s.onload = done; s.onerror = fail;
+      document.head.appendChild(s);
+    });
+  }
+  // Not longer than ten seconds: a slow server must not keep anybody from signing out.
+  function settled() {
+    return Promise.race([NH.recent.settle(), new Promise(function (done, fail) { setTimeout(fail, 10000); })])
+      .catch(function () { return NH.recent.all(); });
+  }
+  NH.lockVault = function () {
+    return settled().then(function () { NH.store.del('nh_vault'); });
   };
 
   // Notes live at /TOKEN. Owner links stay on the main site; links for
@@ -334,6 +466,12 @@
       var list = menu.querySelector('.menu-list');
       if (open && list) { var r = list.getBoundingClientRect(); if (r.left < 8 || r.right > innerWidth - 8) menu.classList.add('flip'); }
     });
+    // A choice closes the menu. The focus goes to the button that opened it first: a dialog gives the focus back to
+    // where it was, and the menu item is hidden by then.
+    menu.addEventListener('click', function (e) {
+      if (!e.target.closest('.menu-list button, .menu-list a')) return;
+      [btn].concat(NH.$$('[data-for="' + menu.id + '"]')).some(function (b) { return b.offsetWidth && (b.focus(), true); });
+    }, true);
   });
   // Colour palette: one choice for the whole family, kept in the hop_palette cookie (theme.js reads it before paint).
   (function () {
@@ -387,12 +525,74 @@
     if (typed) return;
     location.replace('/auth/sso?prompt=none&next=' + encodeURIComponent(location.pathname + location.search));
   })();
+
+  // ---------- signed out: here, in another tab, or at the hub ----------
+  // nh_out is the time this browser last signed out. The hub signs people out of all its apps without opening a page
+  // of this one; the server leaves a cookie then (sso.go), and the next page does the rest.
+  var account = document.body.dataset.vid || document.body.dataset.user || '';
+  function forgetAccount() {
+    NH.store.del('nh_vault');
+    // Passwords on their way from one page to the next.
+    try { Object.keys(sessionStorage).forEach(function (k) { if (k.indexOf('nh_pw_') === 0) sessionStorage.removeItem(k); }); } catch (e) {}
+    NH.store.set('nh_out', Date.now());
+    // The offline worker's copies: pages with this account's name on them, and the account's notes.
+    if (!window.caches) return Promise.resolve();
+    return caches.keys().then(function (names) {
+      return Promise.all(names.map(function (name) {
+        return caches.open(name).then(function (c) {
+          return c.keys().then(function (reqs) {
+            return Promise.all(reqs.map(function (r) {
+              if (/\/(static|i18n)\//.test(r.url)) return null;
+              return c.match(r, { ignoreVary: true }).then(function (res) { return res ? res.text() : ''; }).then(function (t) {
+                if (/<body[^>]* data-user="/.test(t) || /"owned":true/.test(t) && /\/__(open|meta)\//.test(r.url)) return c.delete(r, { ignoreVary: true });
+              });
+            }));
+          });
+        });
+      }));
+    }).catch(function () {});
+  }
+  // The page goes from the screen at once: without a connection, or with one that says nothing, loading takes its time.
+  function reloadHidden() { document.documentElement.style.visibility = 'hidden'; location.reload(); }
+  if (/(^|; )nh_out=1/.test(document.cookie)) {
+    document.cookie = 'nh_out=; Path=/; Max-Age=0';
+    var forgot = forgetAccount();
+    if (account) { document.documentElement.style.visibility = 'hidden'; forgot.then(reloadHidden); } // a stored page of the account that was just signed out
+  }
+  var opened = Date.now();
+  // A page of the account must not stay on the screen: Back may bring it from memory, another tab may still show it.
+  // Text nobody has saved stays where it is.
+  function leaveIfOut() {
+    if (/(^|; )nh_out=1/.test(document.cookie)) { document.cookie = 'nh_out=; Path=/; Max-Age=0'; forgetAccount(); }
+    if (!account || !(NH.store.get('nh_out', 0) > opened)) return;
+    if (document.body.dataset.page === 'new' && NH.$$('#title, textarea').some(function (f) { return f.value.trim(); })) return;
+    (NH.finishWork ? NH.finishWork() : Promise.resolve()).then(reloadHidden, function () {});
+  }
+  window.addEventListener('pageshow', function (e) { if (e.persisted) leaveIfOut(); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) leaveIfOut(); });
+  window.addEventListener('storage', function (e) {
+    if (e.key === 'nh_out') leaveIfOut();
+    else if (e.key === 'nh_vault' && !e.newValue && document.body.dataset.page === 'dashboard') location.reload(); // locked in another tab
+  });
+  // A note of the account whose key the vault has: its full address is in this tab's history, and Back would open it for
+  // whoever comes next. The page marks that entry with the account, and does not open it once that account signed out here.
+  NH.markOwn = function () { if (account && window.NHC && NHC.vault()) history.replaceState(Object.assign({}, history.state, { own: account }), ''); };
+  NH.closedToYou = function () { var own = (history.state || {}).own; return !!own && own !== account && !!NH.store.get('nh_out', 0); };
+
   var logout = document.getElementById('logout');
   if (logout) logout.addEventListener('click', function () {
-    NH.store.del('nh_vault');
-    NH.api('POST', '/api/logout', {}).then(function (d) { location.href = (d && d.next) || '/'; }, function () { location.href = '/'; });
+    logout.disabled = true;
+    settled().then(function (left) {
+      return !left.length || NH.confirm({ title: NH.t('out.title'), message: NH.t('out.left', { n: left.length }), ok: NH.t('out.anyway'), danger: true });
+    }).then(function (go) {
+      if (!go) { logout.disabled = false; return; }
+      return NH.api('POST', '/api/logout', {}).then(function (d) {
+        account = ''; // this page is on its way out already
+        return forgetAccount().then(function () { location.href = (d && d.next) || '/'; });
+      });
+    }).catch(function (x) { logout.disabled = false; NH.toast(x.message, 'err'); }); // still signed in: say so
   });
-  // The vault in the account menu: the key stays in this browser until Sign out
+  // The vault in the account menu: the key and the account's notes stay in this browser until Sign out
   // or "Lock"; "Unlock" asks for it again (the vault page for a HOP ID account,
   // the sign-in page for a local one) and comes back here.
   var mv = document.getElementById('menu-vault');
@@ -402,7 +602,7 @@
     mv.querySelector('use').setAttribute('href', vaultOpen ? '#i-lock' : '#i-unlock');
     mv.classList.remove('hide');
     mv.addEventListener('click', function () {
-      if (vaultOpen) { NH.store.del('nh_vault'); location.reload(); return; }
+      if (vaultOpen) { mv.disabled = true; NH.lockVault().then(function () { location.reload(); }); return; }
       location.href = '/vault?next=' + encodeURIComponent(location.pathname);
     });
   }

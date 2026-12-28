@@ -9,15 +9,15 @@
 # before restarting and never overwrites /etc/notehop/notehop.env.
 set -eu
 
-[ "$(id -u)" = 0 ] || { echo "Jalankan sebagai root (sudo)." >&2; exit 1; }
-command -v systemctl >/dev/null || { echo "Butuh systemd." >&2; exit 1; }
+[ "$(id -u)" = 0 ] || { echo "Run this as root (sudo)." >&2; exit 1; }
+command -v systemctl >/dev/null || { echo "This needs systemd. For any other computer use ./install.sh in the main folder." >&2; exit 1; }
 cd "$(dirname "$0")/.."
 
 BIN_SRC="${1:-}"
 if [ -z "$BIN_SRC" ]; then
-	command -v go >/dev/null || { echo "Go tidak ada. Pasang Go, atau berikan binary: install.sh ./notehop" >&2; exit 1; }
+	command -v go >/dev/null || { echo "Go is not installed. Install it, or give a built program: install.sh ./notehop" >&2; exit 1; }
 	VERSION="$(git describe --tags --always --dirty 2>/dev/null || echo dev)"
-	echo "Membangun notehop $VERSION…"
+	echo "Building notehop $VERSION…"
 	CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$VERSION" -o bin/notehop ./cmd/notehop
 	BIN_SRC=bin/notehop
 fi
@@ -31,16 +31,22 @@ if [ ! -f /etc/notehop/notehop.env ]; then
 	sed "s/note\.example\.com/${DOMAIN:-note.example.com}/" deploy/notehop.env.example > /etc/notehop/notehop.env
 	chown root:notehop /etc/notehop/notehop.env
 	chmod 0640 /etc/notehop/notehop.env
-	echo "Dibuat: /etc/notehop/notehop.env (periksa NOTEHOP_BASE_URL)."
+	echo "Written: /etc/notehop/notehop.env (check NOTEHOP_BASE_URL)."
 fi
 
 UPDATE=0
 [ -x /usr/local/bin/notehop ] && UPDATE=1
-if [ "$UPDATE" = 1 ] && [ -f /var/lib/notehop/notehop.db ]; then
+DB="$(sed -n 's/^NOTEHOP_DB=//p' /etc/notehop/notehop.env | tail -n 1 | sed "s/^[\"']//; s/[\"']\$//")"
+DB="${DB:-/var/lib/notehop/notehop.db}"
+if [ "$UPDATE" = 1 ] && [ -f "$DB" ]; then
 	# The new binary may migrate the schema; keep a copy from before.
 	OUT="/var/lib/notehop/backups/pre-update-$(date -u +%Y%m%d-%H%M%S).db"
 	install -d -m 0700 -o notehop -g notehop /var/lib/notehop/backups
-	runuser -u notehop -- /usr/local/bin/notehop backup -db /var/lib/notehop/notehop.db "$OUT" && echo "Backup sebelum update: $OUT"
+	runuser -u notehop -- /usr/local/bin/notehop backup -db "$DB" "$OUT" || {
+		echo "The database could not be copied (see above), so nothing was updated. Free some space or repair $DB, then run this again." >&2
+		exit 1
+	}
+	echo "Database copied to $OUT"
 fi
 
 install -m 0755 "$BIN_SRC" /usr/local/bin/notehop
@@ -52,11 +58,12 @@ if [ "$UPDATE" = 1 ]; then systemctl restart notehop; else systemctl enable --no
 
 ADDR="$(sed -n 's/^NOTEHOP_ADDR=//p' /etc/notehop/notehop.env)"
 for i in 1 2 3 4 5 6 7 8 9 10; do
-	if curl -fsS "http://${ADDR:-127.0.0.1:8090}/healthz" >/dev/null 2>&1; then
-		echo "OK: $(/usr/local/bin/notehop -version) berjalan di ${ADDR:-127.0.0.1:8090}."
+	sleep 1
+	# The service has to run as well: another program on this port would answer too.
+	if systemctl is-active --quiet notehop && curl -fsS "http://${ADDR:-127.0.0.1:8090}/healthz" >/dev/null 2>&1; then
+		echo "OK: $(/usr/local/bin/notehop -version) runs on ${ADDR:-127.0.0.1:8090}."
 		exit 0
 	fi
-	sleep 1
 done
-echo "notehop belum menjawab. Lihat: journalctl -u notehop -n 50" >&2
+echo "notehop does not answer yet. Look at: journalctl -u notehop -n 50" >&2
 exit 1

@@ -8,8 +8,7 @@
 //   :::locked Title       →  PIN-encrypted block (payload made by NHC.pinSeal)
 //   <payload>
 //   :::
-// Checkboxes are numbered in document order outside fenced code; the server's
-// applyChecks uses the same rule.
+// Checkboxes: see tasks.js.
 (function () {
   'use strict';
   marked.setOptions({ gfm: true, breaks: true });
@@ -42,7 +41,6 @@
     }
   }] });
 
-  var TASK = /^(\s*(?:[-*+]|\d+[.)])\s+)\[([ xX])\]/;
   var FENCE = /^\s*(```|~~~)/;
 
   function esc(s) {
@@ -51,31 +49,34 @@
     });
   }
 
-  // Walks lines outside fenced code, calling fn(line, index) for task lines.
-  function eachTask(src, fn) {
-    var lines = src.split('\n'), fence = null, n = 0;
-    for (var i = 0; i < lines.length; i++) {
-      var f = lines[i].match(FENCE);
-      if (f) {
-        if (!fence) fence = f[1]; else if (f[1] === fence) fence = null;
-        continue;
+  var eachTask = NHTasks.each, setTask = NHTasks.set, applyChecks = NHTasks.apply;
+
+  // foldChecks puts ticks set on base into cur, which somebody has been editing since: each one goes to the task it was set
+  // on, also when lines were added, moved up or down, or removed around it.
+  function foldChecks(base, cur, checks) {
+    var a = [], b = [], to = {};
+    eachTask(base, function (line, i, m) { a.push(line.slice(m[0].length).trim()); });
+    eachTask(cur, function (line, i, m) { b.push(line.slice(m[0].length).trim()); });
+    var s = 0, ea = a.length, eb = b.length;
+    while (s < ea && s < eb && a[s] === b[s]) { to[s] = s; s++; }
+    while (ea > s && eb > s && a[ea - 1] === b[eb - 1]) to[--ea] = --eb;
+    // Between them: the longest list of tasks both have in the same order, and then the ones whose words were changed.
+    var n = ea - s, k = eb - s, i, j, L = [];
+    if (n * k <= 1e6) {
+      for (i = n; i >= 0; i--) {
+        L[i] = [];
+        for (j = k; j >= 0; j--) L[i][j] = i === n || j === k ? 0 : a[s + i] === b[s + j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
       }
-      if (fence) continue;
-      var m = lines[i].match(TASK);
-      if (m) { var r = fn(lines[i], n, m); if (r != null) lines[i] = r; n++; }
+      var gi = 0, gj = 0;
+      var gap = function (ti, tj) { if (ti - gi === tj - gj) while (gi < ti) to[s + gi++] = s + gj++; gi = ti + 1; gj = tj + 1; };
+      for (i = 0, j = 0; i < n && j < k;) {
+        if (a[s + i] === b[s + j]) { gap(i, j); to[s + i] = s + j; i++; j++; } else if (L[i + 1][j] >= L[i][j + 1]) i++; else j++;
+      }
+      gap(n, k);
     }
-    return lines.join('\n');
-  }
-
-  function setTask(line, m, checked) {
-    return m[1] + '[' + (checked ? 'x' : ' ') + ']' + line.slice(m[0].length);
-  }
-
-  function applyChecks(src, checks) {
-    if (!checks || !Object.keys(checks).length) return src;
-    return eachTask(src, function (line, i, m) {
-      return Object.prototype.hasOwnProperty.call(checks, i) ? setTask(line, m, checks[i]) : null;
-    });
+    var out = {};
+    Object.keys(checks).forEach(function (c) { if (to[c] !== undefined) out[to[c]] = checks[c]; });
+    return applyChecks(cur, out);
   }
 
   function toggleTask(src, index, checked) {
@@ -371,32 +372,56 @@
   // Rendered in a sandboxed frame (see mermaid-frame.js), loaded only when a
   // note has a diagram. The source goes there by postMessage, never to the
   // server; the SVG comes back and is shown as an image, so it stays inert.
-  var frame = null, frameReady = null, jobs = {}, jobN = 0;
+  // One at a time, each with a time limit: some sources keep Mermaid busy for ever (a Gantt chart that excludes every
+  // day of the week), and the diagrams after it would never be drawn. Then the frame is thrown away and a new one made.
+  var DRAW_MS = 15000, frame = null, frameReady = null, queue = [], job = null, jobN = 0, endless = {};
   function mermaidFrame() {
     if (!frameReady) frameReady = new Promise(function (ok) {
-      frame = NH.h('iframe.mermaid-frame', { src: '/render/mermaid', sandbox: 'allow-scripts', title: 'Mermaid', 'aria-hidden': 'true', tabindex: '-1' });
+      var mine = frame = NH.h('iframe.mermaid-frame', { src: '/render/mermaid', sandbox: 'allow-scripts', title: 'Mermaid', 'aria-hidden': 'true', tabindex: '-1' });
       window.addEventListener('message', function (e) {
-        if (!frame || e.source !== frame.contentWindow) return;
+        if (mine !== frame || e.source !== frame.contentWindow) return;
         var d = e.data || {};
         if (d.type === 'nh-mermaid-ready') return ok();
-        if (d.type === 'nh-mermaid' && jobs[d.id]) { jobs[d.id](d); delete jobs[d.id]; }
+        if (d.type === 'nh-mermaid' && job && d.id === job.id) drawn(d.svg);
       });
       document.body.appendChild(frame);
     });
     return frameReady;
   }
-  function mermaidBlock(code) {
-    var src = code.textContent, box = NH.h('div.mermaid-box', NH.h('p.faint', NH.t('common.loading')));
-    code.parentNode.replaceWith(box);
-    var dark = (document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')) === 'dark';
+  function drawn(svg) {
+    var j = job;
+    clearTimeout(j.timer);
+    job = null;
+    var failed = function () { j.box.replaceChildren(NH.h('p.calc-err', NH.t('md.diagram_error')), NH.h('pre', NH.h('code', j.src))); j.box.classList.remove('drawn'); };
+    if (svg) {
+      var img = NH.h('img', { alt: NH.t('md.diagram') });
+      img.onerror = failed;   // a picture the browser cannot read would be an empty space
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+      j.box.replaceChildren(img);
+      j.box.classList.add('drawn');
+    } else failed();
+    nextDiagram();
+  }
+  function nextDiagram() {
+    if (job || !queue.length) return;
+    var j = job = queue.shift();
     mermaidFrame().then(function () {
-      var id = ++jobN;
-      jobs[id] = function (d) {
-        if (d.svg) box.replaceChildren(NH.h('img', { src: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(d.svg), alt: NH.t('md.diagram') }));
-        else box.replaceChildren(NH.h('p.calc-err', NH.t('md.diagram_error')), NH.h('pre', NH.h('code', src)));
-      };
-      frame.contentWindow.postMessage({ type: 'nh-mermaid', id: id, src: src, dark: dark }, '*');
+      // The preview was drawn again while this one waited, or the same text took too long before.
+      if (!j.box.isConnected || endless[j.src]) return drawn('');
+      j.timer = setTimeout(function () {
+        endless[j.src] = true;
+        frame.remove();
+        frame = frameReady = null;
+        drawn('');
+      }, DRAW_MS);
+      frame.contentWindow.postMessage({ type: 'nh-mermaid', id: j.id, src: j.src }, '*');
     });
+  }
+  function mermaidBlock(code) {
+    var box = NH.h('div.mermaid-box', NH.h('p.faint', NH.t('common.loading')));
+    queue.push({ id: ++jobN, src: code.textContent, box: box });
+    code.parentNode.replaceWith(box);
+    nextDiagram();
   }
 
   // ---------- polls ----------
@@ -459,7 +484,8 @@
 
   // render(el, src, {checks, interactive, onCheck, copy, vars, wiki})
   //   vars: values for {{name}} template fields; wiki: title → note URL
-  function render(el, src, opts) {
+  function render(el, src, opts) { NH.fill(el, function () { draw(el, src, opts); }); }
+  function draw(el, src, opts) {
     opts = opts || {};
     src = src || '';
     if (opts.vars) src = fillVars(src, opts.vars, true);
@@ -519,6 +545,6 @@
     render(el, src, opts);
   }
 
-  window.NHMD = { render: render, renderAs: renderAs, html: html, applyChecks: applyChecks, toggleTask: toggleTask, SPAN: SPAN,
+  window.NHMD = { render: render, renderAs: renderAs, html: html, applyChecks: applyChecks, foldChecks: foldChecks, toggleTask: toggleTask, SPAN: SPAN,
     templateVars: templateVars, fillVars: fillVars, calcLine: calcLine, parseNum: parseNum };
 })();

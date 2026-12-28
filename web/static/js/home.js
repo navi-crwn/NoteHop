@@ -80,7 +80,7 @@
             content_warning: $('#quick-warning').value, warning_reason: $('#quick-warning-reason').value });
         });
       }).then(function (res) {
-        NH.recent.add({ token: res.token, k: k, a: admin, t: t, created: Math.floor(Date.now() / 1000), expires: res.expires });
+        if (!vault || !res.owned) NH.recent.add({ token: res.token, k: k, a: admin, t: t, created: Math.floor(Date.now() / 1000), expires: res.expires });
         NH.store.del(KEY);
         location.href = NH.noteURL(res.token, { k: k, a: admin, new: '1' });
       }, function (x) { btn.disabled = false; err.textContent = x.message; err.classList.remove('hide'); });
@@ -206,7 +206,7 @@
     dev: function (el) {
       var term = h('div.mterm'), host = location.host;
       el.appendChild(term);
-      var L = [['p', '$ notehop new -t "Server" < notes.txt'], ['o', 'https://' + host + '/qR7xP2mLzA#k=8f…  # ' + NH.t('home.m_d_1')], ['p', '$ curl ' + host + '/raw/server-status'],
+      var L = [['p', '$ notehop new -title "Server" < notes.txt'], ['o', 'https://' + host + '/qR7xP2mLzA#k=8f…  # ' + NH.t('home.m_d_1')], ['p', '$ curl ' + host + '/raw/server-status'],
         ['o', NH.t('home.m_d_2')], ['p', '$ curl ' + host + '/mock/menu/0/name'], ['o', JSON.stringify(NH.t('home.m_d_3'))]], li = 0, ci = 0, cur = null;
       return setInterval(function () {
         if (li >= L.length) { if (++ci > 30) { term.replaceChildren(); li = ci = 0; } return; }
@@ -313,8 +313,9 @@
         lab.style.setProperty('--c', c);
         legend.appendChild(lab);
       });
+      bar.hidden = legend.hidden = !(s.langs || []).length;
       var w = (s.weeks || []).slice(-52), max = Math.max.apply(null, w.concat([1]));
-      if (!w.length) { $('#h-weeks-p').classList.add('hide'); return; }
+      if (!w.length) { weeks.hidden = true; $('#h-weeks-p').classList.add('hide'); return; }
       w.forEach(function (v, i) {
         var cell = h('i' + (v ? '.l' + Math.min(3, Math.ceil(v / max * 3)) : ''), { title: NH.t('home.o_week', { n: v }) });
         cell.style.transitionDelay = (i * 12) + 'ms';
@@ -322,7 +323,9 @@
       });
       M.once(weeks, function () { weeks.classList.add('in'); });
     }, function () {
-      NH.$$('dd[data-k]', box).forEach(function (dd) { dd.textContent = '–'; });
+      // No numbers at all (a new server that has not reached GitHub yet): only what is known stays, and a line says why.
+      box.classList.add('no-numbers');
+      NH.$$('dd[data-k]', box).forEach(function (dd) { dd.parentNode.hidden = true; });
       $('#h-weeks-p').textContent = NH.t('home.o_offline');
     });
   })();

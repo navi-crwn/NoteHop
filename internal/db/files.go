@@ -59,6 +59,17 @@ func (d *DB) AddFileFor(f File, limit, ownerLimit int64) (bool, error) {
 			return false, nil
 		}
 	}
+	// Visitors without an account share half of the space: whoever fills that from many addresses does not keep the
+	// people with an account from attaching anything.
+	if f.OwnerID == 0 && limit > 0 {
+		var used int64
+		if err := tx.QueryRow(`SELECT COALESCE(SUM(size), 0) FROM files WHERE owner_id = 0`).Scan(&used); err != nil {
+			return false, err
+		}
+		if used+f.Size > limit/2 {
+			return false, nil
+		}
+	}
 	if f.OwnerID != 0 && ownerLimit > 0 {
 		var used int64
 		if err := tx.QueryRow(`SELECT COALESCE(SUM(size), 0) FROM files WHERE owner_id = ? AND expires > ?`, f.OwnerID, now()).Scan(&used); err != nil {
@@ -105,6 +116,10 @@ func (d *DB) GetFile(id string) (*File, error) {
 // Inbox lets outside services add entries to a note (webhook-to-note). Pub
 // is the note's P-256 public key; Priv is its private key sealed by the
 // browser with the note key, kept here only so every reader can fetch it.
+//
+// An entry can only be opened with the private key of the pair it was sealed
+// to, so a pair is never deleted or replaced while the note exists: inbox_keys
+// keeps every one the note had, inboxes only the address and the pair in use.
 type Inbox struct {
 	Token  string
 	NoteID int64
@@ -112,13 +127,79 @@ type Inbox struct {
 	Priv   string
 }
 
-func (d *DB) SetInbox(in Inbox) error {
-	_, err := d.Exec(`INSERT INTO inboxes (token, note_id, pub, priv, created) VALUES (?, ?, ?, ?, ?)
-		ON CONFLICT(note_id) DO UPDATE SET token = excluded.token, pub = excluded.pub, priv = excluded.priv, created = excluded.created`,
-		in.Token, in.NoteID, in.Pub, in.Priv, now())
-	return err
+// SetInbox gives the note an inbox at the address in.Token; an inbox that is
+// on keeps the address it has. A note that had an inbox before goes on with the
+// pair it has; in's own pair is used for a note without one, or when fresh says
+// that the kept one cannot be opened any more.
+func (d *DB) SetInbox(in Inbox, fresh bool) error {
+	tx, err := d.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if !fresh {
+		err := tx.QueryRow(`SELECT pub, priv FROM inbox_keys WHERE note_id = ? ORDER BY created DESC, rowid DESC LIMIT 1`, in.NoteID).Scan(&in.Pub, &in.Priv)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+	}
+	if _, err := tx.Exec(`INSERT OR IGNORE INTO inbox_keys (note_id, pub, priv, created) VALUES (?, ?, ?, ?)`, in.NoteID, in.Pub, in.Priv, now()); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`INSERT INTO inboxes (token, note_id, pub, priv, created) VALUES (?, ?, ?, ?, ?)
+		ON CONFLICT(note_id) DO UPDATE SET pub = excluded.pub, priv = excluded.priv`,
+		in.Token, in.NoteID, in.Pub, in.Priv, now()); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
+// InboxKeys are the sealed private keys of every pair the note's inbox had, the newest first.
+func (d *DB) InboxKeys(noteID int64) ([]string, error) {
+	rows, err := d.Query(`SELECT priv FROM inbox_keys WHERE note_id = ? ORDER BY created DESC, rowid DESC`, noteID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var k string
+		if err := rows.Scan(&k); err != nil {
+			return nil, err
+		}
+		out = append(out, k)
+	}
+	return out, rows.Err()
+}
+
+// AddOldInboxKey gives a note back a pair its inbox had before, found on a
+// device of its owner, and its fixed copies too. created 1 sorts it after every pair in use.
+func (d *DB) AddOldInboxKey(noteID int64, pub, priv string) (added bool, err error) {
+	res, err := d.Exec(`INSERT OR IGNORE INTO inbox_keys (note_id, pub, priv, created)
+		SELECT id, ?1, ?2, 1 FROM notes WHERE id = ?3 OR (parent_id = ?3 AND frozen = 1)`, pub, priv, noteID)
+	if err != nil {
+		return false, err
+	}
+	k, _ := res.RowsAffected()
+	return k > 0, nil
+}
+
+// BlockInbox switches a note's inbox off for good, or allows one again (the control center's decision, not the owner's).
+func (d *DB) BlockInbox(noteID int64, blocked bool) error {
+	if err := deleted(d.Exec(`UPDATE notes SET inbox_blocked = ? WHERE id = ?`, blocked, noteID)); err != nil || !blocked {
+		return err
+	}
+	return d.DeleteInbox(noteID)
+}
+
+func (d *DB) InboxBlocked(noteID int64) (bool, error) {
+	var b bool
+	err := d.QueryRow(`SELECT inbox_blocked FROM notes WHERE id = ?`, noteID).Scan(&b)
+	return b, err
+}
+
+// DeleteInbox takes the address away. The key pair stays: the messages that
+// already came in are sealed to it.
 func (d *DB) DeleteInbox(noteID int64) error {
 	_, err := d.Exec(`DELETE FROM inboxes WHERE note_id = ?`, noteID)
 	return err
@@ -224,26 +305,56 @@ func (d *DB) ReleaseSlug(slug string) {
 	d.Exec(`DELETE FROM slug_holds WHERE slug = ?`, slug)
 }
 
-// Takedown removes a reported note. Its link names are held for a year for
-// everyone, its owner included, so the same content can't come straight back
-// under the same address.
-func (d *DB) Takedown(noteID int64) error {
+// Takedown removes a reported note with its fixed copies. When the reported
+// note is itself a fixed copy, everything with the very same text goes: the
+// other copies of that version, and the note they were made from (with all its
+// copies) if its text has not changed since. Link names are held for a year for
+// everyone, the owner included, so the same content can't come straight back
+// under the same address. It returns how many notes went, copies included, and
+// the id of the note the copy was made from when that one is still online.
+func (d *DB) Takedown(noteID int64) (gone, original int64, err error) {
 	tx, err := d.Begin()
 	if err != nil {
-		return err
+		return 0, 0, err
 	}
 	defer tx.Rollback()
+	// top: the note itself, or the note a copy was made from when both hold the same text.
+	var top, parent int64
+	err = tx.QueryRow(`SELECT n.id, COALESCE(p.id, 0) FROM notes n LEFT JOIN notes p ON p.id = n.parent_id AND n.frozen = 1 WHERE n.id = ?`, noteID).Scan(&top, &parent)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, 0, ErrNotFound
+	}
+	if err != nil {
+		return 0, 0, err
+	}
+	if parent != 0 {
+		var same bool
+		if err := tx.QueryRow(`SELECT (SELECT content FROM notes WHERE id = ?) = (SELECT content FROM notes WHERE id = ?)`, parent, noteID).Scan(&same); err != nil {
+			return 0, 0, err
+		}
+		if same {
+			top = parent
+		} else {
+			original = parent
+		}
+	}
+	const where = `(n.id = ? OR (n.frozen = 1 AND (n.parent_id = ?
+		OR (n.admin_hash = (SELECT admin_hash FROM notes WHERE id = ?) AND n.content = (SELECT content FROM notes WHERE id = ?)))))`
+	args := []any{top, top, noteID, noteID}
 	if _, err := tx.Exec(`INSERT OR REPLACE INTO slug_holds (slug, owner_id, until)
-		SELECT token, NULL, ? FROM links WHERE note_id = ? AND token NOT GLOB '*[A-Z]*'`, now()+365*86400, noteID); err != nil {
-		return err
+		SELECT l.token, NULL, ? FROM links l JOIN notes n ON n.id = l.note_id WHERE `+where+` AND l.token NOT GLOB '*[A-Z]*'`,
+		append([]any{now() + 365*86400}, args...)...); err != nil {
+		return 0, 0, err
 	}
-	if err := dropNoteFiles(tx, `n.id = ?`, noteID); err != nil {
-		return err
+	if err := dropNoteFiles(tx, where, args...); err != nil {
+		return 0, 0, err
 	}
-	if _, err := tx.Exec(`DELETE FROM notes WHERE id = ?`, noteID); err != nil {
-		return err
+	res, err := tx.Exec(`DELETE FROM notes WHERE id IN (SELECT n.id FROM notes n WHERE `+where+`)`, args...)
+	if err != nil {
+		return 0, 0, err
 	}
-	return tx.Commit()
+	gone, _ = res.RowsAffected()
+	return gone, original, tx.Commit()
 }
 
 // DeleteFile removes an attachment before its 24 hours are up.

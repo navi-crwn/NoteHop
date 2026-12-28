@@ -48,13 +48,20 @@ func (d *DB) SetStatus(userID int64, status string) error {
 	return deleted(d.Exec(`UPDATE users SET status = ? WHERE id = ?`, status, userID))
 }
 
-// SetUsername renames an account; ErrTaken when the name is in use.
-func (d *DB) SetUsername(userID int64, username string) error {
-	_, err := d.Exec(`UPDATE users SET username = ? WHERE id = ?`, username, userID)
-	if isUnique(err) {
-		return ErrTaken
+// SetHubTimes records when the account server made the newest status and profile applied to an account (unix
+// milliseconds by its clock), so an older message that arrives late changes nothing. 0 leaves a value as it is.
+func (d *DB) SetHubTimes(userID, statusAt, profileAt int64) error {
+	return deleted(d.Exec(`UPDATE users SET status_at = MAX(status_at, ?), profile_at = MAX(profile_at, ?) WHERE id = ?`, statusAt, profileAt, userID))
+}
+
+// OwnerSuspended reports whether the account a note belongs to is suspended.
+func (d *DB) OwnerSuspended(n *Note) (bool, error) {
+	if !n.OwnerID.Valid {
+		return false, nil
 	}
-	return err
+	var c int
+	err := d.QueryRow(`SELECT COUNT(*) FROM users WHERE id = ? AND status = ?`, n.OwnerID.Int64, StatusSuspended).Scan(&c)
+	return c > 0, err
 }
 
 // ClearVaultCheck forgets the vault phrase check so the account sets a new
@@ -85,11 +92,15 @@ func (d *DB) DeleteNotesByOwner(userID int64) (int64, error) {
 	return k, tx.Commit()
 }
 
-// DeleteUser removes the account row; sessions, margins and recovery codes
-// go with it (foreign keys), notes must be deleted first or they stay as
-// ownerless notes. Link names still held for the account are held for
-// everyone from now on: SQLite hands the id of a deleted last row to the next
-// account, which would otherwise inherit them.
+// DeleteUser removes the account row; sessions, margins, reminders and
+// recovery codes go with it (foreign keys), notes must be deleted first or
+// they stay as ownerless notes. SQLite hands the id of a deleted last row to
+// the next account, so everything else that names the id lets go of it here:
+//   - link names still held for the account are held for everyone;
+//   - attachments it uploaded to a draft that never became a note are deleted,
+//     and one it added to somebody else's note stays with that note, without
+//     counting towards any account;
+//   - a NOTEHOP_ADMINS name it had when first listed grants nothing any more.
 func (d *DB) DeleteUser(userID int64) error {
 	tx, err := d.Begin()
 	if err != nil {
@@ -97,6 +108,37 @@ func (d *DB) DeleteUser(userID int64) error {
 	}
 	defer tx.Rollback()
 	if _, err := tx.Exec(`UPDATE slug_holds SET owner_id = NULL WHERE owner_id = ?`, userID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`DELETE FROM files WHERE owner_id = ? AND scope NOT LIKE 'note:%'`, userID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`UPDATE files SET owner_id = 0 WHERE owner_id = ?`, userID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`UPDATE admin_seeds SET user_id = 0 WHERE user_id = ?`, userID); err != nil {
+		return err
+	}
+	// The name stays reserved for a while, so nobody can pass for this person the next day. What is kept is the name, the
+	// date and a hash of the HOP ID, by which the same person can have it back.
+	var name, sso string
+	if err := tx.QueryRow(`SELECT username, COALESCE(sso_id, '') FROM users WHERE id = ?`, userID).Scan(&name, &sso); err != nil {
+		if isNoRows(err) {
+			return ErrNotFound
+		}
+		return err
+	}
+	owner := ""
+	if sso != "" {
+		owner = nameOwner(sso, userID)
+	}
+	if _, err := tx.Exec(`UPDATE old_names SET user_id = 0, owner = ? WHERE user_id = ?`, owner, userID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`INSERT OR REPLACE INTO old_names (name, user_id, owner, at) VALUES (?, 0, ?, ?)`, name, owner, now()); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`DELETE FROM old_names WHERE user_id = 0 AND at < ?`, now()-NameHoldDays*86400); err != nil {
 		return err
 	}
 	if err := deleted(tx.Exec(`DELETE FROM users WHERE id = ?`, userID)); err != nil {
@@ -148,7 +190,7 @@ func like(q string) string {
 
 // NoteFilter narrows ListNotes. Zero values mean "any".
 type NoteFilter struct {
-	Token   string // link token or name starts with this
+	Token   string // a read-only link's name starts with this, or any link's name is this
 	Title   string // public notes whose text mentions this (title match is finished in the app layer)
 	OwnerID int64
 	Status  string // encrypted, public, expiring, frozen, burn
@@ -162,7 +204,7 @@ func (d *DB) ListNotes(f NoteFilter) ([]Note, error) {
 		where, args = append(where, `n.id < ?`), append(args, f.Cursor)
 	}
 	if f.Token != "" {
-		where, args = append(where, `EXISTS (SELECT 1 FROM links l WHERE l.note_id = n.id AND l.token LIKE ?)`), append(args, like(f.Token)+"%")
+		where, args = append(where, `EXISTS (SELECT 1 FROM links l WHERE l.note_id = n.id AND (l.token = ? OR (l.mode = 'read' AND l.token LIKE ?)))`), append(args, f.Token, like(f.Token)+"%")
 	}
 	if f.Title != "" {
 		where, args = append(where, `n.encrypted = 0 AND n.password = 0 AND n.content LIKE ?`), append(args, "%"+like(f.Title)+"%")
@@ -216,9 +258,21 @@ func (d *DB) SetFrozen(noteID int64) error {
 	return deleted(d.Exec(`UPDATE notes SET frozen = 1, updated = ? WHERE id = ?`, now(), noteID))
 }
 
-// SetExpires changes when a note disappears (0: never).
+// SetExpires changes when a note disappears (0: never), and its fixed copies that had the same date with it.
 func (d *DB) SetExpires(noteID, expires int64) error {
-	return deleted(d.Exec(`UPDATE notes SET expires = ? WHERE id = ?`, expires, noteID))
+	tx, err := d.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`UPDATE notes SET expires = ?1 WHERE parent_id = ?2 AND frozen = 1
+		AND expires = (SELECT expires FROM notes WHERE id = ?2)`, expires, noteID); err != nil {
+		return err
+	}
+	if err := deleted(tx.Exec(`UPDATE notes SET expires = ? WHERE id = ?`, expires, noteID)); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // FirstToken is a note's oldest link, the one shown as its address.
@@ -379,24 +433,22 @@ func (d *DB) Audits(cursor int64, limit int) ([]Audit, error) {
 	return out, rows.Err()
 }
 
-// FirstEvent remembers an event id and reports whether it was new, so a
-// retried webhook is answered without acting twice.
-func (d *DB) FirstEvent(id string) (bool, error) {
-	_, err := d.Exec(`INSERT INTO hop_events_seen (id, at) VALUES (?, ?)`, id, now())
-	if isUnique(err) {
-		return false, nil
-	}
-	if err != nil {
-		return false, err
+// EventSeen reports whether an event was already handled, so a delivery that comes twice is answered without acting twice.
+func (d *DB) EventSeen(id string) (bool, error) {
+	var n int
+	err := d.QueryRow(`SELECT COUNT(*) FROM hop_events_seen WHERE id = ?`, id).Scan(&n)
+	return n > 0, err
+}
+
+// MarkEvent records an event as handled. Called after the change it asked for: when the server stops in between, the
+// event comes again and is applied again, which changes nothing, and it is never lost.
+func (d *DB) MarkEvent(id string) error {
+	if _, err := d.Exec(`INSERT OR IGNORE INTO hop_events_seen (id, at) VALUES (?, ?)`, id, now()); err != nil {
+		return err
 	}
 	// Keep the table small: ids older than a month are of no use to anyone.
 	_, _ = d.Exec(`DELETE FROM hop_events_seen WHERE at < ?`, now()-30*86400)
-	return true, nil
-}
-
-// ForgetEvent lets an event be delivered again after handling it failed.
-func (d *DB) ForgetEvent(id string) {
-	_, _ = d.Exec(`DELETE FROM hop_events_seen WHERE id = ?`, id)
+	return nil
 }
 
 // Setting returns a run-time setting, or ok=false when it was never set.
