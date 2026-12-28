@@ -26,8 +26,8 @@ What changed in NoteHop, newest first, written for the people who use it.
 - **Duplicate keeps what protects the note.** The copy has the same password, content warning, view limit and lifetime.
 - **"Open it if I'm away" and an end date.** When the note would be deleted before it opens, its owner now sees a warning.
 - **Inbox: switched off means off.** When the people who run the site switch off the inbox of a note, its owner can no longer switch it on again.
-
 - **Privacy page: more exact.** It says what the cookies are for, that your browser loads fonts and dialogs from hel.ink, that the server can read the names of folders and tags, and how long copies, reports and names stay after something is deleted. The FAQ now says the same.
+- **Languages: one way of speaking to you.** Indonesian says "kamu" everywhere, Russian "вы", French "vous" and Chinese "你". They were mixed before. Indonesian also uses one word each for link, password and file.
 - **Status page.** The line about the HOP watchdog is shown on hel.ink only, because it does not watch other servers.
 
 ### Fixed
