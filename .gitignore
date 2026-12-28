@@ -8,6 +8,7 @@
 # Written by install.sh / update.sh
 /start.sh
 /backups/
+/.env
 /.env.backup-*
 /compose.local.yml
 /deploy/generated/
