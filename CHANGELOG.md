@@ -40,10 +40,10 @@ What changed in NoteHop, newest first, written for the people who use it.
 - **Inbox: messages stay readable when you switch it off.** Switching the inbox off, or off and on again, made every message it had received unreadable for good. The key now stays with the note. If you were hit by this, open the note with your owner link on a device where you had opened it before: when that device still has the key, the messages come back everywhere. Otherwise ask the people who run the site to look in their backups.
 - **Signatures no longer get around the limits of a note.** Signing kept a copy that never ended, also for a note with an end date, a view limit or a list of networks. The version history was open to people who could not open the note itself.
 - **Reports: a removed note takes its fixed copies with it.** They stayed online before.
-- **Deleted accounts: copies of notes made before you signed in are deleted too.**
+- **Deleted accounts.** Copies of notes made before you signed in are deleted too.
 - **My notes: more than 500 notes.** The list stopped at 500. It now shows all of them, and moving, tagging, exporting and deleting work on any number.
 - **My notes: exports have the ticks and the replies.** Importing puts the replies below the text, with name and date. A web page from the file stays a web page.
-- **Changing the type of a note keeps the ticks.**
+- **Type of a note.** Changing it keeps the ticks.
 - **Messages are above an open window.** A message that appeared while the Share window was open was behind it and hard to read.
 - **notehop get, ssh and /raw print ticks and replies.** The notehop command can open a note with a content warning when you add -accept-warning.
 - **Inbox: "Stop changes" counts for messages too.** They were still added after that date.
@@ -79,9 +79,9 @@ What changed in NoteHop, newest first, written for the people who use it.
 - **Note page: the title field has the whole width while you edit.** It ended after about half the page. The field for a reply does too, and the bar with the buttons shows no loose line on a tablet.
 - **Long notes open and save much faster.** A note of 700 KB with many headings and tasks took ten seconds to open and more to create. It opens in about two now, and pasting a long text no longer stops the page.
 - **My notes: quick with thousands of notes.** With 5,000 notes the page stood still for almost a second at some letters in the search.
-- **My notes: the details of a note are no longer cut off on a tablet.**
+- **My notes on a tablet.** The details of a note are no longer cut off.
 - **Every page: warnings and small labels are easier to read.** The word "Basic", red messages and the labels in the pictures on the home page were too pale on a light background.
-- **Offline: pages also open when the connection says nothing.** On a train or a hotel network that is connected but does not answer, the page stayed empty. After four seconds you now get the saved copy.
+- **Offline: pages also open when the connection says nothing.** On a hotel network that is connected but does not answer, the page stayed empty. After four seconds you now get the saved copy.
 - **Sign out: saved pages of your account are not shown without a connection.** This also goes for a sign-out in another HOP app.
 - **Installing on your own server: a folder with a space in its name.** The service did not start there, and the commands the scripts print for copying did not work.
 - **Installing on your own server: the self-test asks the new program.** When an older NoteHop still ran on the port, the installer could say that the new one had started and answered.
@@ -90,7 +90,7 @@ What changed in NoteHop, newest first, written for the people who use it.
 - **My notes: notes you wrote before signing up are offered.** The question whether to add them to your account was only on the Vault page.
 - **New note: nothing is lost when your sign-in has ended.** If you were signed out on another device while you wrote, the note is saved in the list on this device, and My notes offers to add it to your account.
 - **Diagrams: readable in the dark look, and at their own size.** The words were light grey on a white card, and a diagram of two boxes was stretched over the whole page. Diagrams now stand in the middle, in dark ink on white, on paper too.
-- **Diagrams: line breaks in a label work.** A diagram with `<br>` or a hard space in the text of a box was an empty space on the page. Diagrams the browser cannot show now say so and show their source.
+- **Diagrams: line breaks in a label work.** A diagram with a line break or a hard space in the text of a box was an empty space on the page. Diagrams the browser cannot show now say so and show their source.
 - **Diagrams: one that cannot be drawn no longer blocks the others.** A Gantt chart that excluded every day of the week kept all diagrams after it on "Loading…" and could slow down other tabs.
 - **Notes that are too large say so.** The message was "empty or damaged", also over the API and in the command line tool.
 - **Command line: notehop new saves nothing it would change.** A file that is not UTF-8 text lost characters without a word, an empty text became an empty note, and options after the file name were ignored. Each of these is an error now. SSH refuses text that is not UTF-8 too.
