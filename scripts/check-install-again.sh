@@ -118,5 +118,18 @@ if [ "$(id -u)" != 0 ]; then
   fresh; chmod 000 "$hub/.env"; inst $join --run foreground --port 18931; chmod 600 "$hub/.env"
   check "the hub's .env belongs to another user: says so and stops" "$([ "$rc" != 0 ] && is grep -q 'hub/.env cannot be read' "$tmp/log" || echo 0)"
 fi
+# The commands it prints are copied by hand: they have to work in "my notes" as well
+goes() { eval "set -- $1"; [ "$1" = cd ] && [ "$2" = "$app" ] && [ "$3" = then ] && echo 1 || echo 0; }
+fresh; inst $join --run foreground --port 18931; line="$(sed -n 's/.*Start it:[^c]*//p' "$tmp/log")"
+check "the printed command to start it works in a folder with a space" "$(goes "${line/&&/then}")"
+inst --run docker; line="$(sed -n 's/.*Start it:[^c]*//p' "$tmp/log")"; check "  in Docker too" "$(goes "${line/&&/then}")"
+inst --run foreground; line="$(sed -n 's/.*Stop that one:  //p' "$tmp/log")"; check "  and the one that stops the old container" "$(goes "${line/&&/then}")"
+inst --run systemd; line="$(sed -n 's/^ *sudo cp \(.*\) .etc.systemd.*/\1/p' "$tmp/log")"; eval "set -- ${line:-none}"
+check "  and the one that installs the service" "$([ $# = 1 ] && [ "$1" = "$app/deploy/generated/notehop.service" ] && echo 1 || echo 0)"
+check "  and the service starts the program in that folder" "$(is grep -qxF "ExecStart=\"$app/bin/notehop\"" "$app/deploy/generated/notehop.service")"
+# The port answers, but it is not the new program that does
+fresh; stub go 'case "$1" in env) echo go9.9; exit;; esac; printf "#!/bin/sh\necho address already in use; exit 1\n" >bin/notehop; chmod +x bin/notehop'
+inst $join --run foreground --port 18931
+check "another program answers on the port while the new one cannot start: says so" "$([ "$rc" = 1 ] && ! grep -q 'started and answered' "$tmp/log" && is grep -q 'address already in use' "$tmp/log" || echo 0)"
 for o in --port --hub-url --data --name; do fresh; inst $o; check "$o without a value: says so and stops" "$([ "$rc" = 2 ] && is grep -q -- "$o needs a value" "$tmp/log" || echo 0)"; done
 exit $bad

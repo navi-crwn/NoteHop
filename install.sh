@@ -24,6 +24,8 @@ warn() { printf ' %s!%s %s\n' "$Y" "$Z" "$*" >&2; }
 bad()  { printf ' %s✗%s %s\n' "$R" "$Z" "$*" >&2; }
 die()  { bad "$*"; exit 1; }
 have() { command -v "$1" >/dev/null 2>&1; }
+# A path inside a command that is printed for copying: "my notes" becomes my\ notes.
+q()    { printf '%q' "$1"; }
 # PHP_BIN: the PHP that runs the hub's artisan, chosen as the hub installer does: PHP_BIN from the
 # environment, else php8.3 when it is installed, else php.
 if [ -z "${PHP_BIN:-}" ]; then if have php8.3; then PHP_BIN=php8.3; else PHP_BIN=php; fi; fi
@@ -114,6 +116,7 @@ get_env() {
 }
 
 port_free() {
+  (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null && return 1   # somebody answers; lsof does not show what other users run
   if have lsof; then ! lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1
   elif have ss; then ! ss -ltn "sport = :$1" 2>/dev/null | grep -q LISTEN
   else ! (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; fi
@@ -261,10 +264,10 @@ hub_install_new() {
 hub_register() {
   [ -n "$HUB_DIR" ] || return 0
   local here; here="$(pwd)"
-  if [ "$DRY" = 1 ]; then say "   (dry run) cd $HUB_DIR && $PHP_BIN artisan hop:app-add $HOP_SLUG --url $URL --dir $here --port $PORT --print-secret"; return 0; fi
+  if [ "$DRY" = 1 ]; then say "   (dry run) cd $(q "$HUB_DIR") && $PHP_BIN artisan hop:app-add $HOP_SLUG --url $URL --dir $(q "$here") --port $PORT --print-secret"; return 0; fi
   have "$PHP_BIN" || die "PHP ($PHP_BIN) is needed to add $APP to the hub in $HUB_DIR."
   (cd "$HUB_DIR" && "$PHP_BIN" artisan list --raw 2>/dev/null | grep -q '^hop:app-add ') \
-    || die "The hub in $HUB_DIR is too old to add apps by itself. Update it first:  cd $HUB_DIR && ./update.sh   (then run this again)"
+    || die "The hub in $HUB_DIR is too old to add apps by itself. Update it first:  cd $(q "$HUB_DIR") && ./update.sh   (then run this again)"
   local s
   s="$(cd "$HUB_DIR" && "$PHP_BIN" artisan hop:app-add "$HOP_SLUG" --url "$URL" --dir "$here" --port "$PORT" --print-secret)" \
     || die "Could not add $APP to the hub in $HUB_DIR (see above)."
@@ -311,13 +314,13 @@ hub_db_to_env() {
 }
 hub_closing() {
   if [ -n "$HUB_DIR" ]; then
-    say "  ${B}Start the hub and every app:${Z}  $HUB_DIR/start-all.sh     (sign in at $HUB_URL${ADMIN:+ with $ADMIN}, then open $APP)"
+    say "  ${B}Start the hub and every app:${Z}  $(q "$HUB_DIR")/start-all.sh     (sign in at $HUB_URL${ADMIN:+ with $ADMIN}, then open $APP)"
   else
     say "  ${B}At the hub ($HUB_URL):${Z} $APP must be added there once, if that is not done yet: the hub's Admin → Apps page, or on the hub's computer:"
     say "    php artisan hop:app-add $HOP_SLUG --url $URL"
   fi
   say "  ${B}Admin tools:${Z} $APP is managed (users, reports, settings) in Imperium, the HOP admin panel."
-  if [ -n "$HUB_DIR" ]; then say "    Install it with:  $HUB_DIR/install-family.sh --add imperium"; else say "    See https://github.com/navi-crwn/Imperium"; fi
+  if [ -n "$HUB_DIR" ]; then say "    Install it with:  $(q "$HUB_DIR")/install-family.sh --add imperium"; else say "    See https://github.com/navi-crwn/Imperium"; fi
 }
 # HUB=new (or --apps): offer the family checklist to install more HOP apps next to this one.
 hub_offer_family() {
@@ -326,12 +329,12 @@ hub_offer_family() {
   [ "$YES" = 1 ] && f+=(--yes); [ "$DRY" = 1 ] && f+=(--dry-run)
   if [ "$APPS_SET" = 1 ]; then
     hdr "More HOP apps"
-    bash "$HUB_DIR/install-family.sh" "${f[@]}" --apps "$APPS" || warn "Not every app was installed (see above): $HUB_DIR/install-family.sh --add APP"
+    bash "$HUB_DIR/install-family.sh" "${f[@]}" --apps "$APPS" || warn "Not every app was installed (see above): $(q "$HUB_DIR")/install-family.sh --add APP"
   elif [ "$HUB" = new ] && [ "$YES" = 0 ] && [ "$INTERACTIVE" = 1 ]; then
     if confirm "Install other HOP apps next to $APP now? (you get a checklist)" n; then
-      bash "$HUB_DIR/install-family.sh" "${f[@]}" || warn "Not every app was installed (see above): $HUB_DIR/install-family.sh --add APP"
+      bash "$HUB_DIR/install-family.sh" "${f[@]}" || warn "Not every app was installed (see above): $(q "$HUB_DIR")/install-family.sh --add APP"
     else
-      say "  ${D}Later: $HUB_DIR/install-family.sh --add APP${Z}"
+      say "  ${D}Later: $(q "$HUB_DIR")/install-family.sh --add APP${Z}"
     fi
   fi
 }
@@ -583,7 +586,7 @@ START
   # Another way to run than before: the file of the old way goes aside, or update.sh would go on with it.
   if [ "$RUN" != docker ] && [ -f compose.local.yml ]; then
     mv compose.local.yml compose.local.yml.old
-    warn "NoteHop ran in Docker until now. Stop that one:  cd $DIR && docker compose -f compose.local.yml.old down"
+    warn "NoteHop ran in Docker until now. Stop that one:  cd $(q "$DIR") && docker compose -f compose.local.yml.old down"
   fi
   if [ "$RUN" != systemd ] && [ -f deploy/generated/notehop.service ]; then
     mv deploy/generated/notehop.service deploy/generated/notehop.service.old
@@ -615,6 +618,7 @@ COMPOSE
   fi
   if [ "$RUN" = systemd ]; then
     mkdir -p deploy/generated
+    UDIR="${DIR//%/%%}"   # systemd replaces %h and the like, and in a command $NAME too
     cat >deploy/generated/notehop.service <<UNIT
 [Unit]
 Description=NoteHop
@@ -623,9 +627,9 @@ Wants=network-online.target
 
 [Service]
 User=$(id -un)
-WorkingDirectory=$DIR
-EnvironmentFile=$DIR/.env
-ExecStart=$DIR/bin/notehop
+WorkingDirectory=$UDIR
+EnvironmentFile=$UDIR/.env
+ExecStart="${UDIR//\$/\$\$}/bin/notehop"
 Restart=on-failure
 NoNewPrivileges=true
 ProtectSystem=full
@@ -640,16 +644,16 @@ fi
 
 # --- 8. Self-test: start it, ask it, stop it ---------------------------------------------
 if [ "$DRY" = 0 ] && [ "$RUN" != docker ] && ! port_free "$PORT"; then
-  warn "Something runs on port $PORT, so the new program was not tried out. If that is NoteHop, restart it (see below)."
+  warn "Something runs on port $PORT, so the new program was not tried out. If that is NoteHop, it is still the old version: stop it, then start it again (see below)."
 elif [ "$DRY" = 0 ] && [ "$RUN" != docker ] && have curl; then
   hdr "Self-test"
   LOG="$(mktemp)"
   ( set -a; . ./.env; set +a; exec ./bin/notehop ) >"$LOG" 2>&1 &
   TESTPID=$!
   UP=0; for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
-    if curl -fsS "http://127.0.0.1:$PORT/healthz" >/dev/null 2>&1; then UP=1; break; fi
-    kill -0 "$TESTPID" 2>/dev/null || break
     sleep 1
+    kill -0 "$TESTPID" 2>/dev/null || break   # it ended: whoever answers now is another program
+    if curl -fsS "http://127.0.0.1:$PORT/healthz" >/dev/null 2>&1; then UP=1; break; fi
   done
   kill "$TESTPID" 2>/dev/null || true; wait "$TESTPID" 2>/dev/null || true
   if [ "$UP" = 1 ]; then ok "NoteHop started and answered on port $PORT"; else bad "It did not answer. Log: $LOG"; tail -5 "$LOG" >&2; exit 1; fi
@@ -660,10 +664,10 @@ hdr "Done"
 if [ "$DRY" = 1 ]; then ok "Dry run finished: nothing was installed"; else ok "NoteHop is installed in $DIR"; fi
 say ""
 case "$RUN" in
-  foreground) say "  ${B}Start it:${Z}   cd $DIR && ./start.sh" ;;
-  systemd)    say "  ${B}Run it as a service:${Z}"; say "    sudo cp $DIR/deploy/generated/notehop.service /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable notehop && sudo systemctl restart notehop" ;;
-  docker)     say "  ${B}Start it:${Z}   cd $DIR && docker compose -f compose.local.yml up -d --build" ;;
-  none)       say "  ${B}Start it:${Z}   cd $DIR && ./start.sh   ${D}(or run bin/notehop with the variables in .env)${Z}" ;;
+  foreground) say "  ${B}Start it:${Z}   cd $(q "$DIR") && ./start.sh" ;;
+  systemd)    say "  ${B}Run it as a service:${Z}"; say "    sudo cp $(q "$DIR")/deploy/generated/notehop.service /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable notehop && sudo systemctl restart notehop" ;;
+  docker)     say "  ${B}Start it:${Z}   cd $(q "$DIR") && docker compose -f compose.local.yml up -d --build" ;;
+  none)       say "  ${B}Start it:${Z}   cd $(q "$DIR") && ./start.sh   ${D}(or run bin/notehop with the variables in .env)${Z}" ;;
 esac
 say "  ${B}Open it:${Z}    $URL"
 hub_closing

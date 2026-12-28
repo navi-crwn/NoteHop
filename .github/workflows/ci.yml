@@ -19,6 +19,8 @@ jobs:
         run: bash scripts/check-update-backup.sh && bash scripts/check-vps-update.sh
       - name: Installing again keeps the hub, the address, the data and the way it runs
         run: bash scripts/check-install-again.sh
+      - name: Uninstalling removes nothing that is not NoteHop's
+        run: bash scripts/check-uninstall.sh
       - name: A fresh install with Docker comes up
         run: bash scripts/check-docker-install.sh
       - name: Changelog is plain and current

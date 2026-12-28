@@ -58,11 +58,12 @@ if [ "$UPDATE" = 1 ]; then systemctl restart notehop; else systemctl enable --no
 
 ADDR="$(sed -n 's/^NOTEHOP_ADDR=//p' /etc/notehop/notehop.env)"
 for i in 1 2 3 4 5 6 7 8 9 10; do
-	if curl -fsS "http://${ADDR:-127.0.0.1:8090}/healthz" >/dev/null 2>&1; then
+	sleep 1
+	# The service has to run as well: another program on this port would answer too.
+	if systemctl is-active --quiet notehop && curl -fsS "http://${ADDR:-127.0.0.1:8090}/healthz" >/dev/null 2>&1; then
 		echo "OK: $(/usr/local/bin/notehop -version) runs on ${ADDR:-127.0.0.1:8090}."
 		exit 0
 	fi
-	sleep 1
 done
 echo "notehop does not answer yet. Look at: journalctl -u notehop -n 50" >&2
 exit 1

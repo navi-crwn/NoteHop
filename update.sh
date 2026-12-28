@@ -19,6 +19,8 @@ warn() { printf ' %s!%s %s\n' "$Y" "$Z" "$*" >&2; }
 bad()  { printf ' %s✗%s %s\n' "$R" "$Z" "$*" >&2; }
 die()  { bad "$*"; exit 1; }
 have() { command -v "$1" >/dev/null 2>&1; }
+# A path inside a command that is printed for copying: "my notes" becomes my\ notes.
+q()    { printf '%q' "$1"; }
 
 YES=0; DRY=0; STAR=ask; INTERACTIVE=0
 [ -t 0 ] && INTERACTIVE=1
@@ -106,6 +108,7 @@ get_env() {
 }
 
 port_free() {
+  (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null && return 1   # somebody answers; lsof does not show what other users run
   if have lsof; then ! lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1
   elif have ss; then ! ss -ltn "sport = :$1" 2>/dev/null | grep -q LISTEN
   else ! (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; fi
@@ -269,7 +272,8 @@ AFTER="$(git describe --tags --always 2>/dev/null || git rev-parse --short HEAD)
 hdr "Done"
 ok "NoteHop updated: $BEFORE → $AFTER"
 if [ "$DOCKER" = 0 ]; then
-  if have systemctl && systemctl is-active --quiet notehop 2>/dev/null; then say "  It runs as a service: sudo systemctl restart notehop"; else say "  Stop it (Ctrl+C) and start it again with ./start.sh"; fi
+  if have systemctl && systemctl is-active --quiet notehop 2>/dev/null; then say "  The old version runs until you restart the service:  sudo systemctl restart notehop"
+  else say "  If NoteHop runs now, that is still the old version. Stop it (Ctrl+C) and start it again:  cd $(q "$SELF_DIR") && ./start.sh"; fi
 fi
 
 hop_join_offer
