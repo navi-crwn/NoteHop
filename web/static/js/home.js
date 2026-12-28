@@ -206,7 +206,7 @@
     dev: function (el) {
       var term = h('div.mterm'), host = location.host;
       el.appendChild(term);
-      var L = [['p', '$ notehop new -t "Server" < notes.txt'], ['o', 'https://' + host + '/qR7xP2mLzA#k=8f…  # ' + NH.t('home.m_d_1')], ['p', '$ curl ' + host + '/raw/server-status'],
+      var L = [['p', '$ notehop new -title "Server" < notes.txt'], ['o', 'https://' + host + '/qR7xP2mLzA#k=8f…  # ' + NH.t('home.m_d_1')], ['p', '$ curl ' + host + '/raw/server-status'],
         ['o', NH.t('home.m_d_2')], ['p', '$ curl ' + host + '/mock/menu/0/name'], ['o', JSON.stringify(NH.t('home.m_d_3'))]], li = 0, ci = 0, cur = null;
       return setInterval(function () {
         if (li >= L.length) { if (++ci > 30) { term.replaceChildren(); li = ci = 0; } return; }
