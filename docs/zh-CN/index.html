@@ -79,13 +79,13 @@
     <section id="features" aria-labelledby="features-h">
       <span class="section-number" aria-hidden="true">01</span><h2 id="features-h">NoteHop 功能亮点</h2>
       <ul class="features">
-        <li><strong>客户端 AES-256-GCM 加密</strong><p>内容在浏览器内直接完成加密再保存。密钥仅保存在 URL 片段 (#) 中，从不传输给服务器。</p></li>
+        <li><strong>在浏览器中加密</strong><p>笔记保存前，你的浏览器会用 AES-256-GCM 对它加密。打开它的密钥在链接 # 后面的部分，永远不会发送到服务器。</p></li>
         <li><strong>无法读取加密笔记的服务器</strong><p>加密笔记在服务器上只有密文，所以运营者和数据库转储都无法读取它的标题或正文。基础笔记以纯文本保存，并会标明为基础笔记。</p></li>
         <li><strong>阅后即焚与自毁定时</strong><p>支持阅读一次后即刻销毁，或在 10 分钟、1 小时、1 天或 30 天后自动过期。</p></li>
-        <li><strong>细粒度链接权限</strong><p>为同一份便签签发不同权限的链接：所有者、仅只读、可编辑、仅回复或清单仅勾选。</p></li>
+        <li><strong>细粒度链接权限</strong><p>为同一篇笔记发出不同的链接：所有者、只读、可编辑、仅回复，或清单仅可勾选。</p></li>
         <li><strong>实时协同编辑</strong><p>通过 WebSocket 中继实时协作。在加密笔记中，中继转发的所有内容都是加密的。</p></li>
-        <li><strong>丰富的便签类型</strong><p>Markdown 笔记、交互式任务清单、投票、表单、代码便签与沙箱化 Web 便签。</p></li>
-        <li><strong>全生态统一登录：HOP ID</strong><p>使用 HOP ID 单点登录账户畅行 HOP 全家族应用，亦支持完全匿名的游客便签。</p></li>
+        <li><strong>丰富的便签类型</strong><p>Markdown 文本、可勾选的清单、投票、表单、带语法着色的代码笔记，以及在隔离框架中运行的网页笔记。可以用文件夹和标签整理笔记，也可以把任何笔记显示为二维码，方便身边的手机打开。</p></li>
+        <li><strong>全生态统一登录：HOP ID</strong><p>用 HOP ID 登录，在所有 HOP 应用中使用同一个账号；也可以不注册，以访客身份使用 NoteHop。</p></li>
         <li><strong>单一 Go 二进制私有化运行</strong><p>一个约 20 MB 的 Go 可执行文件，内置 SQLite，无需安装其他东西，并提供一条命令即可完成的安装脚本。</p></li>
       </ul>
     </section>
@@ -112,7 +112,7 @@
       </details>
       <details>
         <summary>我可以部署在自己的服务器上吗？</summary>
-        <p>完全可以。NoteHop 编译为单一独立二进制文件，无外部运行时依赖。参见 GitHub 仓库说明。</p>
+        <p>可以。NoteHop 会构建成一个 Go 程序，运行时不需要再安装其他东西。仓库里的 README 说明了如何部署。</p>
       </details>
       <details>
         <summary>如何报告问题或安全漏洞？</summary>
@@ -122,7 +122,7 @@
 
     <section id="family" aria-labelledby="family-h">
       <h2 id="family-h">HOP 家族</h2>
-      <p>NoteHop 是 HOP 的一员。HOP 是一套轻量、可自建且共享统一账户的工具家族。</p>
+      <p>NoteHop 是 HOP 的一部分。HOP 是一组可以自己托管、共用一个登录的小工具。</p>
       <div class="table-wrap">
         <table>
           <thead>

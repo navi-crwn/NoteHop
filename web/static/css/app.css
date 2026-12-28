@@ -513,6 +513,8 @@ details.spoiler[open] { padding-bottom: 4px; }
 .note-row .pick input, .bulk-bar .pick-all input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
 .note-main { flex: 1; min-width: 0; display: grid; gap: 5px; }
 .label-row { display: flex; flex-wrap: wrap; gap: 5px; }
+#label-dlg [hidden] { display: none; }
+#label-have-list .check-row { min-width: 0; overflow-wrap: anywhere; }
 .label-chip { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--bg-2); color: var(--muted); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; max-width: 14em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .label-chip:hover, .label-chip:focus-visible { color: var(--text); border-color: var(--accent); }
 .label-chip.folder { color: var(--text); }
@@ -648,6 +650,8 @@ body.zen main { padding-top: 24px; }
 .dash-tools .search { flex: 1 1 200px; }
 .dash-tools .filter { margin: 0; height: var(--hop-ctl-h-sm); }
 .dash-tools .sort select { margin: 0; height: var(--hop-ctl-h-sm); padding-block: 0; width: auto; font-size: 13px; font-weight: 600; }
+.dash-tools .sort { min-width: 0; max-width: 100%; } .dash-tools .sort select { max-width: 100%; text-overflow: ellipsis; }
+.note-main > * { min-width: 0; }
 /* an encrypted row in My notes: a small lock before the title */
 .note-link b .lock-ico { width: 14px; height: 14px; margin-inline-end: 5px; vertical-align: -2px; color: var(--accent); }
 .groups .chip .ico { width: 13px; height: 13px; margin-inline-end: 4px; vertical-align: -2px; }
@@ -789,6 +793,8 @@ button.live-av { cursor: pointer; }
 .nearby-peer { display: flex; align-items: center; gap: 12px; padding: 10px 14px; }
 .nearby-dev svg { width: 22px; height: 22px; color: var(--accent); }
 .nearby-who { display: grid; flex: 1; min-width: 0; }
+.nearby-who b { overflow-wrap: anywhere; }
+#nb-rename { max-width: 100%; white-space: normal; } #nb-name { overflow-wrap: anywhere; min-width: 0; text-align: start; }
 .nearby-pad { width: 100%; }
 .nearby-files li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: .9rem; }
 .nearby-files progress { flex: 1; min-width: 120px; }

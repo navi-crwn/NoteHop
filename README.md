@@ -112,6 +112,7 @@ How far "the server cannot read it" goes:
 - Writing help, optional: summarize, rewrite, translate and fix spelling. It uses your browser's built-in AI, which stays on your device, or your own API key for Claude, ChatGPT, Gemini, OpenRouter or Ollama. The text and the key go from your browser to the provider and never through NoteHop.
 - Content warnings: mark a note 18+ or sensitive, with an optional reason. Readers confirm before the note opens, and `/raw` and the mock API honour the same check.
 - Attachments: drop files or images into a note. They are encrypted in the browser, kept for 24 hours by default (`NOTEHOP_FILE_TTL_HOURS`), and limited to 20 MB per note (one file may use all of it), with a shared storage budget and a per-account limit (`NOTEHOP_FILES_ACCOUNT_MB`, 100 MB by default) that the operator can set.
+- My notes: put notes in folders and add tags, tick several notes to move, tag, export or delete them together (with Undo), and sort the list. A QR button on the note bar shows the note's link as a QR code.
 - Accounts are optional. With one, your list of notes is encrypted with a key that only your password can open. Eight one-time recovery codes get you back in if you forget the password. Operators can also connect a single sign-on account server, such as HOP ID.
 - Extra privacy: a decoy password that opens a fake note, access only from certain networks, a leak tracer that shows which link a copied text came from, and version history with differences.
 - Nearby: send a pad or files to a device on the same network, directly from browser to browser.
@@ -241,7 +242,7 @@ Everything NoteHop needs is in public repositories: no private repository, no to
 | [Imperium](https://github.com/navi-crwn/Imperium) | Optional | Admin panel for the whole family; needs the hub |
 | Family fonts and tiles | Nothing to install: loaded from `hel.ink/hop-assets` | Without hel.ink: system fonts, no floating tiles |
 
-- **Install order**: NoteHop alone with `./install.sh`. For HOP ID sign-in, the [hub](https://github.com/navi-crwn/HEL.ink) first: `./install.sh --hub new` installs one next to it.
+- **Install order**: `./install.sh` asks whether NoteHop should join a HOP hub you already run (`--hub existing`) or install the [hub](https://github.com/navi-crwn/HEL.ink) together with NoteHop (`--hub new`). Installing NoteHop on its own is no longer offered.
 - **Minimum settings**: `NOTEHOP_BASE_URL`; with the hub: `NOTEHOP_SSO_URL`, `NOTEHOP_SSO_CLIENT=notehop`, `NOTEHOP_SSO_SECRET`.
 - **Alone or in the family**: NoteHop runs alone with its own accounts. With a hub, people can also sign in with HOP ID and sign out of every app at once.
 - **Without Imperium**: NoteHop keeps working; take a note down with `notehop takedown` and `notehop backup` on the server.

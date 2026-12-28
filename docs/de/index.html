@@ -79,13 +79,13 @@
     <section id="features" aria-labelledby="features-h">
       <span class="section-number" aria-hidden="true">01</span><h2 id="features-h">Was NoteHop kann</h2>
       <ul class="features">
-        <li><strong>AES-256-GCM im Client</strong><p>Dein Browser verschlüsselt den Inhalt vor dem Speichern. Der Schlüssel reist im Link-Fragment (#) und wird nie an den Server gesendet.</p></li>
+        <li><strong>Im Browser verschlüsselt</strong><p>Dein Browser verschlüsselt die Notiz mit AES-256-GCM, bevor sie gespeichert wird. Der Schlüssel steht im Teil des Links nach dem # und wird nie an den Server geschickt.</p></li>
         <li><strong>Ein Server, der verschlüsselte Notizen nicht lesen kann</strong><p>Bei einer verschlüsselten Notiz speichert der Server nur den Geheimtext, sodass Betreiber und Datenbank-Dumps weder Titel noch Text lesen können. Einfache Notizen werden als Klartext gespeichert und sind als einfach gekennzeichnet.</p></li>
         <li><strong>Selbstzerstörung & Löschen nach dem Lesen</strong><p>Notizen können sich direkt nach dem ersten Lesen löschen oder automatisch nach 10 Minuten, 1 Stunde, 1 Tag oder 30 Tagen ablaufen.</p></li>
-        <li><strong>Fein abgestufte Rechte pro Link</strong><p>Erstelle für dieselbe Notiz verschiedene Links: Inhaber, nur lesen, schreiben, nur antworten oder nur abhaken bei Checklisten.</p></li>
+        <li><strong>Fein abgestufte Rechte pro Link</strong><p>Gib verschiedene Links zur selben Notiz aus: Besitzer, nur lesen, darf schreiben, nur antworten oder nur abhaken bei Checklisten.</p></li>
         <li><strong>Gemeinsames Bearbeiten live</strong><p>Schreibt gemeinsam in Echtzeit über ein WebSocket-Relay. In einer verschlüsselten Notiz ist alles verschlüsselt, was das Relay weiterreicht.</p></li>
-        <li><strong>Vielfältige Notizarten</strong><p>Markdown-Text, interaktive Checklisten, Umfragen, Formulare, Code-Notizen mit Syntaxfarben und Web-Notizen in einer abgeschotteten Umgebung.</p></li>
-        <li><strong>Eine Anmeldung für alle Apps: HOP ID</strong><p>Melde dich nahtlos mit deinem einheitlichen HOP-ID-Konto in der gesamten HOP-Familie an, oder nutze NoteHop anonym als Gast.</p></li>
+        <li><strong>Vielfältige Notizarten</strong><p>Markdown-Text, Checklisten zum Abhaken, Umfragen, Formulare, Code-Notizen mit Syntaxfarben und Web-Notizen, die in einem abgeschotteten Rahmen laufen. Ordne deine Notizen in Ordner und Tags und zeig jede Notiz als QR-Code für ein Handy neben dir.</p></li>
+        <li><strong>Eine Anmeldung für alle Apps: HOP ID</strong><p>Melde dich mit HOP ID an und nutze dasselbe Konto in jeder HOP-App, oder nutze NoteHop als Gast ohne Konto.</p></li>
         <li><strong>Selbst hosten mit einem einzigen Go-Programm</strong><p>Ein Go-Programm von etwa 20 MB mit eingebautem SQLite, nichts weiter zu installieren, und ein Installer, der mit einem Befehl auskommt.</p></li>
       </ul>
     </section>
@@ -112,7 +112,7 @@
       </details>
       <details>
         <summary>Kann ich NoteHop auf meinem eigenen Server betreiben?</summary>
-        <p>Ja. NoteHop wird zu einem einzigen eigenständigen Go-Programm ohne externe Abhängigkeiten kompiliert. Die Einrichtung steht in der README des Repositorys.</p>
+        <p>Ja. NoteHop wird zu einem einzelnen Go-Programm gebaut, das sonst nichts installiert braucht. Die README im Repository erklärt die Einrichtung.</p>
       </details>
       <details>
         <summary>Wo melde ich Sicherheitslücken oder Fehler?</summary>
@@ -122,7 +122,7 @@
 
     <section id="family" aria-labelledby="family-h">
       <h2 id="family-h">Die HOP-Familie</h2>
-      <p>NoteHop gehört zu HOP, einer schlanken Sammlung fokussierter, selbst hostbarer Werkzeuge mit gemeinsamer Anmeldung.</p>
+      <p>NoteHop gehört zu HOP, einer Reihe kleiner Werkzeuge zum Selbsthosten, die sich eine Anmeldung teilen.</p>
       <div class="table-wrap">
         <table>
           <thead>

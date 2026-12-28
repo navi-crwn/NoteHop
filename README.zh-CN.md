@@ -112,6 +112,7 @@ curl -fsSL https://raw.githubusercontent.com/navi-crwn/NoteHop/main/install.sh |
 - 写作助手（可选）：摘要、改写、翻译、拼写检查。它使用浏览器内置的 AI（留在你的设备上），或者你自己的 Claude、ChatGPT、Gemini、OpenRouter 或 Ollama API 密钥。文本和密钥从你的浏览器直接发往服务商，不经过 NoteHop。
 - 内容警告：把笔记标为 18+ 或敏感内容，可附原因。读者确认后笔记才会打开，`/raw` 和模拟 API 也遵守同样的检查。
 - 附件：把文件或图片拖进笔记。它们在浏览器里加密，保存 24 小时，每篇笔记最大 20 MB（一个文件可用满），并有一个由运营者设定的共享存储额度。
+- 我的笔记：把笔记放进文件夹并加上标签，勾选多篇笔记后一起移动、加标签、导出或删除（可撤销），还能给列表排序。笔记栏上的 QR 按钮会把笔记链接显示为二维码。
 - 账号是可选的。有了账号，你的笔记列表会用只有你的密码才能打开的密钥加密。忘记密码时，8 个一次性恢复码可以让你重新进入。运营者还可以接入单点登录账户服务器，例如 HOP ID。
 - 额外的隐私：打开假笔记的诱饵密码、仅限特定网络访问、能指出复制的文本来自哪条链接的泄露追踪，以及带差异对比的版本历史。
 - 附近设备：直接在浏览器之间，把记事板或文件发给同一网络里的设备。
@@ -225,7 +226,7 @@ NoteHop 所需的一切都在公开仓库中：不需要私有仓库、令牌或
 | [Imperium](https://github.com/navi-crwn/Imperium) | 可选 | 整个家族的管理面板；需要中心 |
 | 家族字体与浮动图块 | 无需安装：从 `hel.ink/hop-assets` 加载 | 无法访问 hel.ink 时：使用系统字体，没有浮动图块 |
 
-- **安装顺序**：用 `./install.sh` 单独安装 NoteHop。如需 HOP ID 登录，先装[中心](https://github.com/navi-crwn/HEL.ink)：`./install.sh --hub new` 会在旁边装一个。
+- **安装顺序**：`./install.sh` 会询问 NoteHop 是加入你已在运行的 HOP 中心（`--hub existing`），还是和 NoteHop 一起安装[中心](https://github.com/navi-crwn/HEL.ink)（`--hub new`）。不再提供单独安装 NoteHop 的选项。
 - **最少设置**：`NOTEHOP_BASE_URL`; 连接中心时: `NOTEHOP_SSO_URL`, `NOTEHOP_SSO_CLIENT=notehop`, `NOTEHOP_SSO_SECRET`。
 - **单独运行或加入家族**：NoteHop 可带自己的账户单独运行。连接中心后，用户还可以用 HOP ID 登录，并一次退出所有应用。
 - **没有 Imperium 时**：NoteHop 照常运行；下架笔记可用 服务器上的 `notehop takedown` 和 `notehop backup`。
