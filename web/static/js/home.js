@@ -80,7 +80,7 @@
             content_warning: $('#quick-warning').value, warning_reason: $('#quick-warning-reason').value });
         });
       }).then(function (res) {
-        if (!vault) NH.recent.add({ token: res.token, k: k, a: admin, t: t, created: Math.floor(Date.now() / 1000), expires: res.expires });
+        if (!vault || !res.owned) NH.recent.add({ token: res.token, k: k, a: admin, t: t, created: Math.floor(Date.now() / 1000), expires: res.expires });
         NH.store.del(KEY);
         location.href = NH.noteURL(res.token, { k: k, a: admin, new: '1' });
       }, function (x) { btn.disabled = false; err.textContent = x.message; err.classList.remove('hide'); });

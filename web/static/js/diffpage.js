@@ -21,7 +21,7 @@
           expires_in: 0, max_views: 0, admin: admin, write: keys.write, owner_blob: r[1] });
       });
     }).then(function (res) {
-      if (!vault) NH.recent.add({ token: res.token, k: k, a: admin, t: title, created: Math.floor(Date.now() / 1000), expires: 0 });
+      if (!vault || !res.owned) NH.recent.add({ token: res.token, k: k, a: admin, t: title, created: Math.floor(Date.now() / 1000), expires: 0 });
       NH.copy(NH.noteURL(res.token, { k: k }), NH.t('diffpage.shared'));
       NH.toast(NH.t('copy.key_hint'));
     }, function (x) { NH.toast(x.message, 'err'); });
