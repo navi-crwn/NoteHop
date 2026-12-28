@@ -162,7 +162,8 @@ const closeMenus = p => p.evaluate(() => { document.querySelectorAll('.pick[open
     await p.click('#mine .note-row a.note-link'); await p.waitForSelector('#note:not(.hide)');
     ok('Dashboard: row opens note as admin', await p.isVisible('#act-share'));
     await p.goto(BASE + '/dashboard?view=vault'); await p.waitForSelector('#mine .note-row');
-    await p.click('#mine .note-row button[title=Delete]'); await p.waitForTimeout(800);
+    const gone = p.waitForResponse(r => r.request().method() === 'DELETE' || /delete/.test(r.url()), { timeout: 15000 }).catch(() => {});
+    await p.click('#mine .note-row button[title=Delete]'); await gone; await p.waitForTimeout(300); // a slow machine has not sent it yet after a fixed wait
     await p.reload(); await p.waitForSelector('#mine li');
     ok('Dashboard: delete removes note', !(await p.textContent('#mine')).includes('Catatan akun'));
   } catch (e) { ok('Account flow', false, e.message.split('\n').slice(0,4).join(' ¦ ')); }
