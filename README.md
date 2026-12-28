@@ -167,7 +167,7 @@ With Docker:
 
 ```bash
 docker build -t notehop .
-docker run -d -p 127.0.0.1:8090:8080 -v notehop:/data -e NOTEHOP_BASE_URL=https://note.example.com notehop
+docker run -d -p 127.0.0.1:8090:8080 -v notehop:/data -e NOTEHOP_BASE_URL=https://note.example.com -e NOTEHOP_TRUST_PROXY=1 notehop
 ```
 
 Every setting is an environment variable, and almost all of them start with `NOTEHOP_`. They are listed in [docs/REFERENCE.md](docs/REFERENCE.md) together with the encryption model and the API.

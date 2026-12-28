@@ -98,7 +98,7 @@ notehop rescue-inbox -db notehop.db -dry-run backup.db.gz …         # bring ba
 notehop help                                                        # the list of commands; each has -h
 ```
 
-Link names and usernames (at least 7 characters, reserved names, a word filter in 9 languages, a 90-day hold after a note is deleted) are handled in `internal/app/names.go`.
+Link names (at least 7 characters) and usernames (at least 3), with reserved names, a word filter in 9 languages, and a 90-day hold after a note is deleted, are handled in `internal/app/names.go`.
 
 ## How the encryption works
 

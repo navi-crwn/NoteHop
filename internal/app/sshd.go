@@ -15,11 +15,13 @@ import (
 	"os"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"golang.org/x/crypto/ssh"
 
 	nhclient "github.com/navi-crwn/NoteHop/internal/client"
 	"github.com/navi-crwn/NoteHop/internal/db"
+	"github.com/navi-crwn/NoteHop/internal/i18n"
 )
 
 // SSH access for basic notes, for terminals without the CLI:
@@ -164,9 +166,15 @@ func (a *App) sshRun(cmd string, stdin io.Reader, ip string) string {
 		return a.sshGet(args[0])
 	case "new":
 		title := strings.Trim(strings.Join(args, " "), `"'`)
-		raw, err := io.ReadAll(io.LimitReader(stdin, maxContent))
+		raw, err := io.ReadAll(io.LimitReader(stdin, maxContent+1))
 		if err != nil {
 			return "error: " + err.Error() + "\n"
+		}
+		if len(raw) > maxContent {
+			return "error: the text is too large; a note holds at most 1 MB\n"
+		}
+		if !utf8.Valid(raw) {
+			return "error: this is not UTF-8 text; convert it first, for example with iconv\n"
 		}
 		body := strings.TrimRight(string(raw), "\n")
 		if strings.TrimSpace(body) == "" {
@@ -196,7 +204,7 @@ func (a *App) createPublic(title, body string) (share, admin string, err error) 
 	}
 	content, _ := json.Marshal(nhclient.Note{Title: title, Body: body})
 	if len(content) > maxContent {
-		return "", "", errors.New("too large")
+		return "", "", errors.New("the text is too large; a note holds at most 1 MB")
 	}
 	n := &db.Note{Content: string(content), AdminHash: hashHex(adm), WriteHash: hashHex(keys.Write),
 		Expires: time.Now().Add(sshExpiry).Unix(), Config: "{}"}
@@ -225,7 +233,7 @@ func (a *App) sshGet(ref string) string {
 		return "error: self-destructing notes can't be read over SSH\n"
 	}
 	if e := runBeforeRead(n, time.Now(), ""); e != nil {
-		return "error: " + e.key + "\n"
+		return "error: " + i18n.T(i18n.Default, e.key, e.kv...) + "\n"
 	}
 	c := a.basicText(n)
 	if c.Title != "" {

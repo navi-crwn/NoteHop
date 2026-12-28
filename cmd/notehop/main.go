@@ -325,6 +325,19 @@ func main() {
 	_ = srv.Shutdown(shut)
 }
 
+// openExisting is db.Open for a command that works on the server's database: in the wrong folder Open would make an
+// empty one there, and the answer would be "no such note".
+func openExisting(cmd, path string) *db.DB {
+	if _, err := os.Stat(path); err != nil {
+		log.Fatalf("%s: there is no database %s here. Go to the server's data folder, or name the file with -db or NOTEHOP_DB.", cmd, path)
+	}
+	d, err := db.Open(path)
+	if err != nil {
+		log.Fatalf("%s: database %s: %v", cmd, path, err)
+	}
+	return d
+}
+
 // backup copies the live database: notehop backup [-db file] out.db
 // Safe while the server runs, so it needs no sqlite3 tool on the server.
 func backup(args []string) {
@@ -335,69 +348,11 @@ func backup(args []string) {
 		fmt.Fprintln(os.Stderr, "usage: notehop backup [-db notehop.db] out.db")
 		os.Exit(2)
 	}
-	if _, err := os.Stat(*dbPath); err != nil {
-		log.Fatalf("backup: %v", err)
-	}
-	d, err := db.Open(*dbPath)
-	if err != nil {
-		log.Fatalf("database: %v", err)
-	}
+	d := openExisting("backup", *dbPath)
 	defer d.Close()
 	if err := d.Backup(fs.Arg(0)); err != nil {
 		log.Fatalf("backup: %v", err)
 	}
-}
-
-// cliNew: notehop new [flags] [file] — encrypts here, then uploads.
-func cliNew(args []string) {
-	fs := flag.NewFlagSet("new", flag.ExitOnError)
-	server := fs.String("server", env("NOTEHOP_SERVER", "http://127.0.0.1:8080"), "NoteHop address (or NOTEHOP_SERVER)")
-	title := fs.String("title", "", "title (default: a leading \"# \" line)")
-	mode := fs.String("mode", "read", "link for others: read, edit, append or check")
-	password := fs.String("password", "", "extra password (or NOTEHOP_PASSWORD)")
-	expires := fs.Duration("expires", 0, "delete after, e.g. 1h or 168h")
-	burn := fs.Int("burn", 0, "self-destruct after this many views")
-	public := fs.Bool("public", false, "make a basic note: not encrypted, readable by the server and /raw")
-	slug := fs.String("slug", "", "link name for a basic note, e.g. monday-meeting (needs -public)")
-	fs.Usage = func() {
-		fmt.Fprintln(os.Stderr, "usage: notehop new [flags] [file]   (text from stdin without a file)")
-		fs.PrintDefaults()
-	}
-	fs.Parse(args)
-	var in io.Reader = os.Stdin
-	if fs.NArg() > 0 {
-		f, err := os.Open(fs.Arg(0))
-		if err != nil {
-			log.Fatal(err)
-		}
-		defer f.Close()
-		in = f
-	}
-	raw, err := io.ReadAll(io.LimitReader(in, 1<<20))
-	if err != nil {
-		log.Fatal(err)
-	}
-	body := strings.TrimRight(string(raw), "\n") + "\n"
-	t := *title
-	if t == "" && strings.HasPrefix(body, "# ") {
-		first, rest, _ := strings.Cut(body, "\n")
-		t, body = strings.TrimSpace(first[2:]), strings.TrimLeft(rest, "\n")
-	}
-	pw := *password
-	if pw == "" {
-		pw = os.Getenv("NOTEHOP_PASSWORD")
-	}
-	if *slug != "" && !*public {
-		log.Fatal("new: a link name is only for a basic note; add -public (an encrypted note keeps the long link)")
-	}
-	c, err := client.Create(*server, client.Note{Title: t, Body: body}, client.Options{
-		Mode: *mode, Password: pw, Public: *public, ExpiresIn: int(expires.Seconds()), MaxViews: *burn, Slug: *slug,
-	})
-	if err != nil {
-		log.Fatalf("new: %v", err)
-	}
-	fmt.Println(c.Share)
-	fmt.Fprintln(os.Stderr, "admin (keep private):", c.Admin)
 }
 
 // takedown removes a reported note (by its link, with or without the #key)
@@ -415,10 +370,7 @@ func takedown(args []string) {
 		fs.Usage()
 		os.Exit(2)
 	}
-	d, err := db.Open(*dbPath)
-	if err != nil {
-		log.Fatalf("database: %v", err)
-	}
+	d := openExisting("takedown", *dbPath)
 	defer d.Close()
 	ref := fs.Arg(0)
 	if *file {
@@ -464,13 +416,7 @@ func reports(args []string) {
 		fs.Usage()
 		os.Exit(2)
 	}
-	if _, err := os.Stat(*dbPath); err != nil { // Open would make an empty database here
-		log.Fatalf("reports: %v", err)
-	}
-	d, err := db.Open(*dbPath)
-	if err != nil {
-		log.Fatalf("database: %v", err)
-	}
+	d := openExisting("reports", *dbPath)
 	defer d.Close()
 	if *done != 0 {
 		if err := d.SetReportStatus(*done, "resolved"); err != nil {

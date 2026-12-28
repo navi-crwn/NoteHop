@@ -95,6 +95,14 @@ func validContent(encrypted bool, s string, max int, fields ...string) bool {
 	return true
 }
 
+// contentErr says what is wrong with content that validContent refused.
+func contentErr(s string, max int) string {
+	if len(s) > max {
+		return "err.too_large"
+	}
+	return "err.bad_content"
+}
+
 // ---------- access ----------
 
 type access struct {
@@ -235,7 +243,7 @@ func (q createReq) invalid() string {
 	case !validMode(q.Mode):
 		return "err.bad_mode"
 	case !validContent(q.Encrypted, q.Content, maxContent, "t", "b"):
-		return "err.bad_content"
+		return contentErr(q.Content, maxContent)
 	case q.Password && (len(q.Salt) < 16 || len(q.Salt) > 64 || !b64Re.MatchString(q.Salt)):
 		return "err.bad_password_data"
 	case !keyRe.MatchString(q.Admin) || !keyRe.MatchString(q.Write):
@@ -642,7 +650,7 @@ func (a *App) apiSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !validContent(x.note.Encrypted, q.Content, maxContent, "t", "b") {
-		apiErr(w, http.StatusBadRequest, "err.bad_content")
+		apiErr(w, http.StatusBadRequest, contentErr(q.Content, maxContent))
 		return
 	}
 	if q.OwnerBlob != nil {

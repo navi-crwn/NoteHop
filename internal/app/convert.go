@@ -103,7 +103,7 @@ func (a *App) apiConvert(w http.ResponseWriter, r *http.Request) {
 		apiErr(w, http.StatusBadRequest, "err.convert_same")
 		return
 	case !validContent(toEnc, q.Content, maxContent, "t", "b"):
-		apiErr(w, http.StatusBadRequest, "err.bad_content")
+		apiErr(w, http.StatusBadRequest, contentErr(q.Content, maxContent))
 		return
 	}
 	blockers, err := a.db.ConvertBlockers(x.note.ID)

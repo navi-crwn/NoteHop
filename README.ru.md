@@ -167,7 +167,7 @@ go run ./cmd/notehop -addr 127.0.0.1:8090 -db data/dev.db
 
 ```bash
 docker build -t notehop .
-docker run -d -p 127.0.0.1:8090:8080 -v notehop:/data -e NOTEHOP_BASE_URL=https://note.example.com notehop
+docker run -d -p 127.0.0.1:8090:8080 -v notehop:/data -e NOTEHOP_BASE_URL=https://note.example.com -e NOTEHOP_TRUST_PROXY=1 notehop
 ```
 
 Каждая настройка задаётся переменной окружения, и почти все они начинаются с `NOTEHOP_`. Все они перечислены в [docs/REFERENCE.md](docs/REFERENCE.md) вместе с моделью шифрования и API.

@@ -212,7 +212,7 @@ func (a *App) apiSuggest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !validContent(x.note.Encrypted, q.Content, maxContent, "t", "b") {
-		apiErr(w, http.StatusBadRequest, "err.bad_content")
+		apiErr(w, http.StatusBadRequest, contentErr(q.Content, maxContent))
 		return
 	}
 	if c, _ := a.db.CountSuggestions(x.note.ID); c >= maxSuggestions {

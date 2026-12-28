@@ -167,7 +167,7 @@ go run ./cmd/notehop -addr 127.0.0.1:8090 -db data/dev.db
 
 ```bash
 docker build -t notehop .
-docker run -d -p 127.0.0.1:8090:8080 -v notehop:/data -e NOTEHOP_BASE_URL=https://note.example.com notehop
+docker run -d -p 127.0.0.1:8090:8080 -v notehop:/data -e NOTEHOP_BASE_URL=https://note.example.com -e NOTEHOP_TRUST_PROXY=1 notehop
 ```
 
 所有设置都是环境变量，几乎都以 `NOTEHOP_` 开头。它们连同加密模型和 API 一起列在 [docs/REFERENCE.md](docs/REFERENCE.md) 里。
