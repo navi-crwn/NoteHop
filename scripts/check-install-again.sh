@@ -65,7 +65,7 @@ done
 fresh; inst $join --run docker --port 18931; echo notes >"$app/data/notehop.db"; inst --run foreground
 check "from Docker to the foreground: the same database, and update.sh does not go on with Docker" "$([ "$(all "NOTEHOP_DB=\"$app/data/notehop.db\"" NOTEHOP_ADDR=127.0.0.1:18931)" = 1 ] && [ ! -e "$app/compose.local.yml" ] && echo 1 || echo 0)"
 
-sed "s/^NOTEHOP_SITE=.*/NOTEHOP_SITE=Bob's & co/" "$app/.env" >"$tmp/before"; cp "$tmp/before" "$app/.env"; inst
+sed "s/^NOTEHOP_SITE=.*/NOTEHOP_SITE=Bob's \\& co/" "$app/.env" >"$tmp/before"; cp "$tmp/before" "$app/.env"; inst
 check "a name that an older installer wrote without quotes: repaired, and it starts" "$([ "$(all "NOTEHOP_SITE=\"Bob's & co\"")" = 1 ] && is grep -q "^Bob's & co|" "$tmp/started" || echo 0)"
 
 fresh; mkdir "$tmp/other"; echo notes >"$tmp/other/mine.db"
