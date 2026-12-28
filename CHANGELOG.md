@@ -88,6 +88,7 @@ What changed in NoteHop, newest first, written for the people who use it.
 - **Control center: it no longer gets the names of links that allow changes.** All links of a note share one key, so a moderator who also had the link for reading could have changed the note. The control center now gets the link for reading, and only the kind of the other links.
 - **Control center: it knows when the owner of a note is suspended.** The page of such a note is not found, and until now the control center still linked to it.
 - **My notes: notes you wrote before signing up are offered.** The question whether to add them to your account was only on the Vault page.
+- **New note: nothing is lost when your sign-in has ended.** If you were signed out on another device while you wrote, the note is saved in the list on this device, and My notes offers to add it to your account.
 - **Diagrams: readable in the dark look, and at their own size.** The words were light grey on a white card, and a diagram of two boxes was stretched over the whole page. Diagrams now stand in the middle, in dark ink on white, on paper too.
 - **Diagrams: line breaks in a label work.** A diagram with `<br>` or a hard space in the text of a box was an empty space on the page. Diagrams the browser cannot show now say so and show their source.
 - **Diagrams: one that cannot be drawn no longer blocks the others.** A Gantt chart that excluded every day of the week kept all diagrams after it on "Loading…" and could slow down other tabs.

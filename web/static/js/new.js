@@ -394,8 +394,9 @@
       }).then(function (res) {
         submitted = true;
         // Signed in with the vault open, the key is in the account and nothing is kept here. With the vault closed
-        // this device's list is the only place that has it (My notes offers to save it), whatever the switch says.
-        if (document.body.dataset.user ? !NHC.vault() : $('#remember').checked) {
+        // this device's list is the only place that has it (My notes offers to save it), whatever the switch says. The same
+        // when the session ended meanwhile: the server then saved a note without an owner.
+        if (document.body.dataset.user ? !(NHC.vault() && res.owned) : $('#remember').checked) {
           NH.recent.add({ token: res.token, k: k, a: admin, t: title, created: Math.floor(Date.now() / 1000), expires: res.expires, p: !!password });
         }
         // Hand the password to the next page without putting it in the URL.

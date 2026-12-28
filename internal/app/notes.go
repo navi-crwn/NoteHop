@@ -373,6 +373,8 @@ func (a *App) apiCreate(w http.ResponseWriter, r *http.Request) {
 		// The short reader link, for clients that can't tell (the CLI).
 		res["link"] = a.readerLink(link.Token)
 	}
+	// With the session gone the note belongs to nobody, although the page still thinks so: it then keeps the key itself.
+	res["owned"] = n.OwnerID.Valid
 	writeJSON(w, http.StatusCreated, res)
 }
 

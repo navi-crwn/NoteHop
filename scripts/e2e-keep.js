@@ -136,6 +136,11 @@ const R = [], errs = []; const ok = (n, c, i) => R.push((c ? 'PASS' : 'FAIL') + 
     // Allowed when it is set; each visit of the owner moves the opening time, by now past the end.
     await open(p, away); await api(p, 'POST', '/config', { dms_days: 1 }); await p.waitForTimeout(5000); await open(p, away);
     ok('the owner is told that the note ends before it opens', /is deleted .* before/.test(await p.textContent('#banner')), await p.textContent('#banner'));
+
+    // ---------- the session ends while a note is written ----------
+    await p.goto(BASE + '/new'); await p.fill('#title', 'Alone'); await p.fill('.ed-src', 'written while signed in');
+    await p.context().clearCookies(); await p.click('#create'); await p.waitForURL(/#k=/);
+    ok('a note saved after the session ended is kept on this device', await p.evaluate(() => NH.recent.all().some(x => x.t === 'Alone' && x.k && x.a)));
   } catch (e) { R.push('FAIL | FATAL | ' + e.message.split('\n').slice(0, 6).join(' | ')); }
   console.log(R.join('\n')); console.log('errors:', errs); await b.close();
   process.exit(R.some(r => r.startsWith('FAIL')) || errs.length ? 1 : 0);
