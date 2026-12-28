@@ -85,6 +85,17 @@ func (t *recoveryTickets) take(tok string) (recoveryTicket, bool) {
 	return v, ok && time.Now().Before(v.exp)
 }
 
+// dropUser forgets the recoveries an account had started: its id may go to the next account.
+func (t *recoveryTickets) dropUser(user int64) {
+	t.Lock()
+	defer t.Unlock()
+	for k, v := range t.m {
+		if v.user == user {
+			delete(t.m, k)
+		}
+	}
+}
+
 type recoveryStatus struct {
 	Total   int   `json:"total"`
 	Left    int   `json:"left"`

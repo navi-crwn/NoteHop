@@ -121,8 +121,9 @@ func (a *App) userAction(u *db.User, q actionReq) (map[string]any, error) {
 	return nil, errHopUnknownAction
 }
 
-// purgeUser removes everything about an account: notes, sessions and the
-// account itself. This is what account.deleted asks for.
+// purgeUser removes everything about an account: notes with their attachments,
+// folders and tags, the vault, sessions and the account itself. This is what
+// account.deleted asks for, also for a password account linked to that HOP ID.
 func (a *App) purgeUser(u *db.User) (map[string]any, error) {
 	notes, err := a.db.DeleteNotesByOwner(u.ID)
 	a.dropGoneRooms()
@@ -132,6 +133,7 @@ func (a *App) purgeUser(u *db.User) (map[string]any, error) {
 	if err := a.db.DeleteUser(u.ID); err != nil {
 		return nil, err
 	}
+	a.tickets.dropUser(u.ID)
 	return map[string]any{"purged": true, "counts": map[string]any{"notes": notes, "users": 1}}, nil
 }
 

@@ -85,11 +85,15 @@ func (d *DB) DeleteNotesByOwner(userID int64) (int64, error) {
 	return k, tx.Commit()
 }
 
-// DeleteUser removes the account row; sessions, margins and recovery codes
-// go with it (foreign keys), notes must be deleted first or they stay as
-// ownerless notes. Link names still held for the account are held for
-// everyone from now on: SQLite hands the id of a deleted last row to the next
-// account, which would otherwise inherit them.
+// DeleteUser removes the account row; sessions, margins, reminders and
+// recovery codes go with it (foreign keys), notes must be deleted first or
+// they stay as ownerless notes. SQLite hands the id of a deleted last row to
+// the next account, so everything else that names the id lets go of it here:
+//   - link names still held for the account are held for everyone;
+//   - attachments it uploaded to a draft that never became a note are deleted,
+//     and one it added to somebody else's note stays with that note, without
+//     counting towards any account;
+//   - a NOTEHOP_ADMINS name it had when first listed grants nothing any more.
 func (d *DB) DeleteUser(userID int64) error {
 	tx, err := d.Begin()
 	if err != nil {
@@ -97,6 +101,15 @@ func (d *DB) DeleteUser(userID int64) error {
 	}
 	defer tx.Rollback()
 	if _, err := tx.Exec(`UPDATE slug_holds SET owner_id = NULL WHERE owner_id = ?`, userID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`DELETE FROM files WHERE owner_id = ? AND scope NOT LIKE 'note:%'`, userID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`UPDATE files SET owner_id = 0 WHERE owner_id = ?`, userID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`UPDATE admin_seeds SET user_id = 0 WHERE user_id = ?`, userID); err != nil {
 		return err
 	}
 	if err := deleted(tx.Exec(`DELETE FROM users WHERE id = ?`, userID)); err != nil {
