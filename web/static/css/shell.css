@@ -47,3 +47,4 @@
 
 /* On a short screen the sidebar's parts keep their size and the sidebar itself scrolls (they used to shrink and get cut off). */
 .shell-side > * { flex-shrink: 0; }
+.shell-side a:focus-visible, .shell-side button:focus-visible { outline-offset: -2px; } /* the column scrolls and would cut the line off */

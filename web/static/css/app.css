@@ -37,6 +37,9 @@
   --hop-ctl-px: 12px;
   --hop-ctl-font: 14px;
   --hop-ring: 3px;
+  /* The line around what the keyboard is on. Every accent has at least 3:1 on all surfaces of its colour set (measured:
+     scripts/e2e-focus.js); a set whose accent is too pale gives a stronger step of it here. */
+  --hop-focus: var(--accent);
   --hop-field-max: 28rem;
   --hop-field-max-narrow: 24rem;
   --hop-field-max-short: 11rem;
@@ -140,7 +143,11 @@ code { background: var(--panel-2); border: 1px solid var(--line); padding: .1em 
 pre { background: var(--bg-2); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 14px 16px; overflow-x: auto; line-height: 1.55; }
 pre code { background: none; border: 0; padding: 0; }
 hr { border: 0; border-top: 1px solid var(--line); margin: 2rem 0; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+:focus-visible { outline: 2px solid var(--hop-focus); outline-offset: 2px; border-radius: 6px; }
+/* the shared dialogs and reminders (hop-ui.css) */
+:root :is(.hop-btn, .hop-remind__hide):focus-visible { outline: 2px solid var(--hop-focus); outline-offset: 2px; box-shadow: none; }
+:root .family-switcher :focus-visible { outline-color: var(--hop-focus); }
+:root .hop-dialog__input:focus-visible { border-color: var(--hop-focus); outline: 2px solid var(--hop-focus); outline-offset: 0; box-shadow: none; }
 .grad { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .muted { color: var(--muted); }
 .faint { color: var(--faint); }
@@ -236,7 +243,6 @@ footer a:hover { color: var(--text); }
   transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease, transform .12s ease; }
 .btn:hover { text-decoration: none; border-color: color-mix(in srgb, var(--text) 30%, transparent); }
 .btn:active { transform: scale(.97); }
-.btn:focus-visible, .icon-btn:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 var(--hop-ring) color-mix(in srgb, var(--accent) 35%, transparent); }
 /* The gradient is laid out on the whole button, once: laid out on the padding box and repeated, its start showed
    again in the 1px border on the right, a pale line at the right end. */
 .btn.primary { background: var(--btn-bg); background-origin: border-box; background-clip: border-box; background-repeat: no-repeat; background-size: 100% 100%;
@@ -268,7 +274,7 @@ input[type=search] { max-width: var(--hop-search-max); }
 input[type=number] { max-width: var(--hop-field-max-short); }
 input[type=datetime-local] { max-width: 13rem; } /* a date and a time: 11rem cuts the minutes off */
 textarea { height: auto; min-height: 88px; max-width: 40rem; padding: 8px var(--hop-ctl-px); line-height: 1.5; resize: vertical; }
-input:focus-visible, select:focus-visible, textarea:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 var(--hop-ring) color-mix(in srgb, var(--accent) 28%, transparent); }
+input:focus-visible, select:focus-visible, textarea:focus-visible { border-color: var(--hop-focus); outline: 2px solid var(--hop-focus); outline-offset: 0; }
 input[aria-invalid="true"] { border-color: var(--red); box-shadow: 0 0 0 var(--hop-ring) color-mix(in srgb, var(--red) 16%, transparent); }
 input:disabled, select:disabled, textarea:disabled { opacity: .64; cursor: not-allowed; }
 .field { max-width: var(--hop-field-max); }
@@ -290,8 +296,8 @@ input[type=checkbox], input[type=radio] { accent-color: var(--accent); width: 16
 .prefix { direction: ltr; display: flex; align-items: stretch; box-sizing: border-box; max-width: var(--hop-field-max); height: var(--hop-ctl-h); border: 1px solid var(--line-2); border-radius: var(--hop-ctl-radius); background: var(--bg-2); overflow: hidden; }
 .prefix span { display: grid; place-items: center; padding: 0 4px 0 12px; color: var(--faint); font: 13px var(--mono); white-space: nowrap; }
 .prefix input { border: 0; border-radius: 0; background: transparent; height: auto; max-width: none; padding-left: 2px; font-family: var(--mono); }
-.prefix:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
-.prefix input:focus { box-shadow: none; }
+.prefix:focus-within { border-color: var(--hop-focus); outline: 2px solid var(--hop-focus); outline-offset: 0; }
+.prefix input:focus { outline: none; } /* the line is around both */
 .alert { padding: 11px 14px; border-radius: 11px; border: 1px solid; margin-bottom: 16px; font-size: .92rem; }
 .alert.err { border-color: color-mix(in srgb, var(--red) 40%, transparent); background: color-mix(in srgb, var(--red) 10%, transparent); }
 .alert.info { border-color: color-mix(in srgb, var(--cyan) 40%, transparent); background: color-mix(in srgb, var(--cyan) 8%, transparent); }
@@ -324,7 +330,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--accent); width: 16
 .pill-opt input:checked + span { border-color: var(--accent); color: var(--text); background: color-mix(in srgb, var(--accent) 14%, var(--bg-2)); }
 .pill-opt input:checked + span svg { color: var(--accent); }
 .pill-opt input[type=checkbox]:checked + span::after { content: "✓"; font-size: .8rem; color: var(--accent); }
-.pill-opt input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pill-opt input:focus-visible + span { outline: 2px solid var(--hop-focus); outline-offset: 2px; }
 .pill-opt.blocked > span { opacity: .45; cursor: not-allowed; border-style: dashed; }
 .opt-desc { display: block; margin: 8px 2px 0; }
 .feat { margin-top: 12px; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg-2); }
@@ -698,7 +704,7 @@ body.zen main { padding-top: 24px; }
 .chip { display: inline-flex; align-items: center; flex-shrink: 0; height: var(--hop-ctl-h-sm); padding: 0 12px; border-radius: var(--hop-ctl-radius); border: 1px solid var(--line-2); background: var(--bg-2); color: var(--muted);
   font-family: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease, transform .12s ease; }
 .chip:active, .starter:active { transform: scale(.97); }
-.chip:focus-visible, .starter:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 var(--hop-ring) color-mix(in srgb, var(--accent) 35%, transparent); }
+.chip:focus-visible, .starter:focus-visible { border-color: var(--hop-focus); }
 .chip[aria-pressed="true"] { border-color: var(--accent); color: var(--text); background: color-mix(in srgb, var(--accent) 14%, var(--bg-2)); }
 svg.graph { width: 100%; height: auto; }
 svg.graph line { stroke: var(--line-2); stroke-width: 1.5; }
@@ -866,7 +872,7 @@ button.live-av { cursor: pointer; }
 .choice small, .toggle small { color: var(--muted); font-size: .78rem; line-height: 1.35; }
 .choice:has(input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--bg-2)); }
 .choice:has(input:checked) > svg { color: var(--accent); }
-.choice:has(input:focus-visible), .toggle:has(input:focus-visible), .seg-choice label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.choice:has(input:focus-visible), .toggle:has(input:focus-visible), .seg-choice label:has(input:focus-visible) { outline: 2px solid var(--hop-focus); outline-offset: 2px; }
 .more-modes { margin-top: 8px; }
 .more-modes > summary { cursor: pointer; font-size: .85rem; color: var(--muted); margin-bottom: 8px; }
 .seg-choice { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: var(--hop-ctl-radius); background: var(--bg-2); border: 1px solid var(--line); }
@@ -1052,7 +1058,7 @@ body.sheet-open { overflow: hidden; }
 .note-title .title-input { flex: 1 1 100%; }
 .note-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px 0 0; padding: 6px 6px 6px 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
 .note-bar .note-meta { margin: 0; gap: 6px; cursor: pointer; border-radius: 10px; }
-.note-bar .note-meta:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.note-bar .note-meta:focus-visible { outline: 2px solid var(--hop-focus); outline-offset: 2px; }
 .note-bar .live-bar { margin: 0; margin-inline-start: auto; padding: 0; border: 0; background: none; gap: 8px; }
 .note-bar .live-tools { margin: 0; gap: 2px; }
 .note-bar .live-bar:not(.hide) + .note-actions { margin-inline-start: 0; padding-inline-start: 8px; border-inline-start: 1px solid var(--line-2); }
@@ -1174,7 +1180,7 @@ body.sheet-open { overflow: hidden; }
 .ctx hr { border: 0; border-top: 1px solid var(--line); margin: 4px 6px; }
 .ctx-it { display: flex; align-items: center; gap: 10px; width: 100%; height: 34px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: var(--text); font: inherit; cursor: pointer; text-align: start; }
 .ctx-it > svg, .ctx-ico { width: 16px; height: 16px; flex: none; color: var(--muted); }
-.ctx-it:hover, .ctx-it:focus-visible, .ctx-sub.open > .ctx-it { background: var(--panel-2); outline: none; }
+.ctx-it:hover, .ctx-it:focus-visible, .ctx-sub.open > .ctx-it { background: var(--panel-2); }
 .ctx-it kbd { margin-inline-start: auto; font: .72rem var(--mono); color: var(--faint); border: 0; background: none; padding: 0; }
 .ctx-arrow { margin-inline-start: auto; color: var(--faint); }
 .ctx-sub { position: relative; }
@@ -1190,7 +1196,7 @@ body.sheet-open { overflow: hidden; }
 .ctx-hint { margin: 4px 10px 2px; font-size: .72rem; color: var(--faint); }
 .fmt-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; padding: 2px 2px 6px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
 .fmt-b { height: 34px; border: 0; border-radius: 8px; background: none; color: var(--text); font: 650 15px var(--sans); cursor: pointer; }
-.fmt-b:hover, .fmt-b:focus-visible { background: var(--panel-2); outline: none; }
+.fmt-b:hover, .fmt-b:focus-visible { background: var(--panel-2); }
 .fb-italic { font-style: italic; } .fb-u { text-decoration: underline; } .fb-strike { text-decoration: line-through; }
 .fmt-h { margin: 6px 2px 6px; font-size: .75rem; font-weight: 650; color: var(--faint); }
 .fmt-sw { display: grid; grid-template-columns: repeat(9, 1fr); gap: 5px; }
@@ -1204,7 +1210,10 @@ body.sheet-open { overflow: hidden; }
 .fmt-seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .fmt-seg button, .fmt-rows button { display: flex; align-items: center; justify-content: center; height: var(--hop-ctl-h); padding: 0 8px; border-radius: var(--hop-ctl-radius); border: 1px solid var(--line-2); background: var(--panel-2); color: var(--text); font: 600 .85rem var(--sans); cursor: pointer; }
 .ctx-panel .fmt-seg button { border: 0; background: none; }
-.ctx-panel .fmt-seg button:hover, .ctx-panel .fmt-seg button:focus-visible { background: var(--panel-2); outline: none; }
+.ctx-panel .fmt-seg button:hover, .ctx-panel .fmt-seg button:focus-visible { background: var(--panel-2); }
+/* in a menu, and in a row that scrolls sideways, there is no room around an item: the line is inside */
+:is(.dlg-tabs, .starters, .ed-tools) :is(button, summary, a, select):focus-visible { outline-offset: -2px; }
+:is(.ctx-it, .fmt-b, .menu-list a, .menu-list button, .menu-list summary):focus-visible, .ctx-panel .fmt-seg button:focus-visible { outline-offset: -2px; }
 .fmt-sheet { position: fixed; inset: auto 0 0 0; width: 100%; max-width: none; margin: 0; border-radius: 20px 20px 0 0; max-height: 80vh; max-height: 80dvh; padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
 .fmt-sheet .fmt-row { grid-template-columns: repeat(6, 1fr); gap: 6px; border: 0; }
 .fmt-sheet .fmt-b { height: 44px; border: 1px solid var(--line-2); background: var(--panel-2); border-radius: 11px; }
@@ -1352,7 +1361,7 @@ body.sheet-open { overflow: hidden; }
 .wr-split { grid-area: split; cursor: col-resize; touch-action: none; position: relative; background: var(--line); }
 .wr-split::after { content: ""; position: absolute; inset: 50% 2px auto; height: 40px; margin-top: -20px; border-radius: 3px; background: var(--faint); opacity: .6; }
 .wr-split:hover::after, .wr-split:focus-visible::after, .wr-split.drag::after { opacity: 1; background: var(--accent); }
-.wr-split:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.wr-split:focus-visible { outline: 2px solid var(--hop-focus); outline-offset: -2px; }
 .editor:not([data-type="web"]) .wr-split { display: none; }
 /* the files as a row of tabs above the code (the choice in the tool row) */
 .editor[data-type="web"][data-files="top"] .ed-body { grid-template-columns: auto minmax(0, var(--wr-src, 1fr)) 10px minmax(0, var(--wr-run, 1fr)); grid-template-rows: auto auto minmax(440px, 1fr);
@@ -1550,7 +1559,7 @@ footer .footer-grid { display: grid; grid-template-columns: minmax(180px, 1.35fr
 .kind-opt small { display: block; margin-top: 2px; color: var(--muted); font-size: .8rem; line-height: 1.4; }
 .kind-opt:has(input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--panel)); }
 .kind-opt:has(input:checked) > svg { color: var(--accent); }
-.kind-opt:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.kind-opt:has(input:focus-visible) { outline: 2px solid var(--hop-focus); outline-offset: 2px; }
 .slug-row { display: grid; gap: 6px; padding: 12px 14px 0; }
 .slug-row label { font-weight: 600; font-size: .85rem; }
 .link-row.renaming { grid-template-columns: 160px minmax(0, 1fr); }
@@ -1565,7 +1574,7 @@ footer .footer-grid { display: grid; grid-template-columns: minmax(180px, 1.35fr
 h1, h2, .note-title h1 { overflow-wrap: anywhere; }
 :not(pre) > code { overflow-wrap: anywhere; }
 /* Fields without a border or a shadow (the title, the editor) still show where the cursor is. */
-.title-input:focus-visible, .ed-src:focus-visible, .h-q-title:focus-visible, .h-q-body:focus-visible { outline: 2px solid var(--accent) !important; outline-offset: 4px; border-radius: 6px; }
+.title-input:focus-visible, .ed-src:focus-visible, .h-q-title:focus-visible, .h-q-body:focus-visible { outline: 2px solid var(--hop-focus) !important; outline-offset: 4px; border-radius: 6px; }
 .ed-src:focus-visible { outline-offset: -3px; }
 .legal-note { margin: 16px 0; padding: 14px 18px; border: 1px solid var(--accent); border-radius: 14px; background: color-mix(in srgb, var(--accent) 8%, var(--panel)); }
 .legal-note b { color: var(--accent); }
@@ -1672,7 +1681,7 @@ h1, h2, .note-title h1 { overflow-wrap: anywhere; }
 /* With a HOP ID hub the local sign-in is folded under one small line: accounts made on NoteHop before still use it. */
 .old-login > summary { list-style: none; cursor: pointer; text-align: center; margin: 14px 0 0; color: var(--muted); font-size: .85rem; text-decoration: underline; text-underline-offset: 3px; }
 .old-login > summary::-webkit-details-marker { display: none; }
-.old-login > summary:focus-visible { outline: 2px solid var(--accent, currentColor); outline-offset: 3px; border-radius: 4px; }
+.old-login > summary:focus-visible { outline: 2px solid var(--hop-focus); outline-offset: 3px; border-radius: 4px; }
 .old-login[open] > summary { margin-bottom: 14px; }
 
 /* ---------- dashboard sidebar: palette picker and the family foot list ---------- */
@@ -1682,7 +1691,7 @@ h1, h2, .note-title h1 { overflow-wrap: anywhere; }
 .pal-row button { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 52px; padding: 6px 4px; border: 1px solid var(--line-2); border-radius: 10px; background: transparent; color: var(--muted); font: inherit; font-size: .72rem; cursor: pointer; }
 .pal-row button:hover { color: var(--text); background: var(--panel-2); }
 .pal-row button[aria-pressed="true"] { color: var(--text); border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); }
-.pal-row button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pal-row button:focus-visible { outline: 2px solid var(--hop-focus); outline-offset: 2px; }
 .pal-row i { width: 18px; height: 18px; border-radius: 50%; flex: none; }
 .pal-row span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .foot-list { list-style: none; margin: 0; padding: 0; }
