@@ -59,6 +59,9 @@ What changed in NoteHop, newest first, written for the people who use it.
 - **Import with a locked vault.** NoteHop now asks you to unlock the vault first. Before, encrypted notes from the file could not be opened afterwards.
 - **Counts in every language.** "1 note", "2 notes" and their forms in the other languages replace "note(s)".
 - **Signing out.** A picture or a link on another site can no longer sign you out.
+- **Lock and Sign out: the browser forgets your account's notes.** Titles and full links of notes you made on a computer stayed there, so the next person could open and change them. They are removed now. Notes made without an account stay. If a key is only in this browser, it is saved in your vault first, or you are asked.
+- **Attachments: the place where a photo was taken is always removed.** Dropped and chosen photos kept it, and small pasted ones too. The picture itself stays as it was.
+- **Offline copies of pages no longer keep the key of a note.** The browser stored the full address of each note page you opened, key included.
 - **Burn after reading: a check of the /raw address does not open the note.** "curl -I" and the preview of a chat app used up a basic note that can be read once, before anybody saw the text.
 - **Note settings: two changes at the same moment are both kept.** One of them could get lost, for example when the note was open in two tabs.
 - **Names in Japanese, Russian and other scripts are not cut in the middle of a letter.** A long name from your HOP ID ended in a broken character.

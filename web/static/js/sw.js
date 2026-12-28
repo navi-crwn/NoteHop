@@ -1,6 +1,7 @@
 // NoteHop service worker: the app opens offline, and notes opened before
 // can be read offline. What's kept is what the server sends — ciphertext for
-// encrypted notes; the key stays in the link (#k=), which never reaches here.
+// encrypted notes. The browser does pass a page's address on with its key
+// (#k=, for the owner #a= too), so pages are kept without that part.
 // Self-destructing notes are never kept. Served as /sw.js with the asset
 // version filled in, so each release starts a fresh cache.
 'use strict';
@@ -47,10 +48,10 @@ self.addEventListener('fetch', function (e) {
   }
   if (req.mode === 'navigate') {
     e.respondWith(fetch(req).then(function (res) {
-      if (res.status === 200 && !NEVER_KEEP.test(url.pathname)) { var copy = res.clone(); caches.open(SHELL).then(function (c) { c.put(req, copy); }); }
+      if (res.status === 200 && !NEVER_KEEP.test(url.pathname)) { var copy = res.clone(); caches.open(SHELL).then(function (c) { c.put(url.origin + url.pathname + url.search, copy); }); }
       return res;
     }, function () {
-      return caches.match(req, { ignoreSearch: true }).then(function (hit) { return hit || caches.match('/offline'); });
+      return caches.match(url.origin + url.pathname, { ignoreSearch: true, ignoreVary: true }).then(function (hit) { return hit || caches.match('/offline'); });
     }));
   }
 });
