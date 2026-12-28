@@ -71,6 +71,12 @@ What changed in NoteHop, newest first, written for the people who use it.
 - **Names in Japanese, Russian and other scripts are not cut in the middle of a letter.** A long name from your HOP ID ended in a broken character.
 - **Mock API: errors are sentences.** A note that opens later or allows other networks only answered with an internal name.
 - **Installing on your own server: signing out only leads to your own domain.** With a hub on a domain like example.co.uk, a prepared link could send people to any other .co.uk site afterwards.
+- **Installing on your own server: running install.sh again keeps everything.** It started to install a second hub, and it did not read some values in .env back the way it wrote them. Now the hub, name, address, port, data and the way NoteHop runs stay as they are. It never starts with an empty database next to an existing one without asking.
+- **Installing on your own server: a site name may have any character.** With an apostrophe or an ampersand in the name the server did not start.
+- **Installing on your own server: deploy/install.sh stops when the database cannot be copied.** It went on and restarted with the new version. Its messages are in English now.
+- **Installing on your own server: a damaged database is noticed.** notehop backup copied it without a word, with parts of notes missing. update.sh now uses that command when the sqlite3 tool is missing.
+- **Installing on your own server: uninstall.sh --purge deletes only NoteHop's own files.** It deleted the whole data folder, with everything else in it.
+- **Status page: the right version after update.sh with Docker.** It kept showing the version that was installed first.
 - **Installing on your own server: no update without a copy of the database.** update.sh and joining a HOP hub went on when the copy failed. They stop now, check the copy, and include what was written last. They say that there is nothing to copy only when that is certain, also when the database is in a Docker volume.
 - **Installing with Docker: the server starts.** A new install could not write to its data folder and stopped at once with "unable to open database file". It now runs as the owner of that folder. If yours does not start, run install.sh again.
 

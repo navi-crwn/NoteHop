@@ -27,6 +27,9 @@ run fails;         check "the copy failed: stopped, nothing changed"     '[ $cod
 run broken;        check "the copy is damaged: stopped, nothing changed" '[ $code != 0 ] && [ ! -f "$t/app/pulled" ] && ! ls "$t"/app/backups/*.db 2>/dev/null'
 run fails --no-backup; check "--no-backup goes on"                       '[ $code = 0 ] && [ -f "$t/app/pulled" ]'
 run missing;       check "without sqlite3 the -wal file comes along"     '[ $code = 0 ] && ls "$t"/app/backups/*.db-wal >/dev/null'
+prog='mkdir "$t/app/bin"; printf "#!/usr/bin/env bash\necho copied >\"\$4\"\nexit %s\n" >"$t/app/bin/notehop"; chmod +x "$t/app/bin/notehop"'
+SETUP="${prog/'%s'/0}" run missing;  check "without sqlite3 the program makes the copy" '[ $code = 0 ] && grep -qx copied "$t"/app/backups/*.db'
+SETUP="${prog/'%s'/1}" run missing;  check "  and when it says the database is damaged: stopped" '[ $code != 0 ] && [ ! -f "$t/app/pulled" ] && ! ls "$t"/app/backups/*.db 2>/dev/null'
 
 # "Nothing to copy" only when there really is no database: with Docker .env has the path inside the container.
 inside='echo NOTEHOP_DB=/data/notehop.db >"$t/app/.env"; printf "#!/usr/bin/env bash\nexit 0\n" >"$t/bin/docker"; chmod +x "$t/bin/docker"'
@@ -44,9 +47,9 @@ SETUP='mv "$t"/app/data/* "$t/app/"; : >"$t/app/.env"' run ok; check "no path in
 # install.sh: the part that copies the database before joining a hub, on its own
 join() { # $1 = what sqlite3 does
   run "$1" >/dev/null; rm -rf "$t/app/backups"
-  { sed -n '/^hub_join_backup() {/,/^}/p; /^find_db() {/,/^}/p; /^no_db_yet() /p' "$root/install.sh"
-    echo 'have() { command -v "$1" >/dev/null; }; die() { echo "$1"; exit 1; }; ok() { :; }; say() { echo "$1"; }; get_env() { echo "${INENV-/data/notehop.db}"; }; APP=NoteHop; JOINING=1; DRY=0; HOP_SLUG=notehop; DIR=$PWD'
-    sed -n '/^JOIN_DB=""; /p' "$root/install.sh"; echo 'hub_join_backup; touch joined'; } >"$t/app/join.sh"
+  { sed -n '/^hub_join_backup() {/,/^}/p; /^copy_db() {/,/^}/p; /^find_db() {/,/^}/p; /^no_db_yet() /p' "$root/install.sh"
+    echo 'have() { command -v "$1" >/dev/null; }; die() { echo "$1"; exit 1; }; ok() { :; }; say() { echo "$1"; }; warn() { :; }; get_env() { echo "${INENV-/data/notehop.db}"; }; APP=NoteHop; JOINING=1; DRY=0; HOP_SLUG=notehop; DIR=$PWD'
+    grep '^find_db "\$DIR"; ' "$root/install.sh"; sed -n '/^JOIN_DB=""; /p' "$root/install.sh"; echo 'hub_join_backup; touch joined'; } >"$t/app/join.sh"
   printf 'services:\n  notehop:\n    volumes:\n      - "%s/app/data:/data"\n' "$t" >"$t/app/compose.local.yml"
   eval "${SETUP2:-:}"
   (cd "$t/app" && PATH="$t/bin" bash -e ./join.sh >"$t/out" 2>&1)
@@ -60,7 +63,7 @@ SETUP2='echo services: >"$t/app/compose.local.yml"' join ok; check "joining a hu
 SETUP2='rm "$t/app/compose.local.yml"' join ok;              check "joining a hub: no compose.local.yml: stopped"                       "$nojoin"
 SETUP2='rm "$t"/app/data/*' join ok;                         check "joining a hub: no database yet: says so and goes on"               '[ -f "$t/app/joined" ] && grep -q "nothing to copy" "$t/out"'
 # the installer makes the copy before it writes the hub into .env
-[ "$(grep -n '^hub_join_backup\b' "$root/install.sh" | grep -v '()' | head -1 | cut -d: -f1)" -lt "$(grep -n 'set_env .env NOTEHOP_SSO_URL' "$root/install.sh" | head -1 | cut -d: -f1)" ]; code=$?
+[ "$(grep -n '^hub_join_backup\b' "$root/install.sh" | grep -v '()' | head -1 | cut -d: -f1)" -lt "$(grep -n 'put NOTEHOP_SSO_URL' "$root/install.sh" | head -1 | cut -d: -f1)" ]; code=$?
 check "joining a hub: the copy comes before the hub is written to .env" '[ $code = 0 ]'
 # uninstall.sh ended without a word when the folder in Docker was not known
 SETUP="$inside" run ok; cp "$root/uninstall.sh" "$t/app/"; (cd "$t/app" && PATH="$t/bin" bash ./uninstall.sh --yes --dry-run </dev/null >"$t/out" 2>&1); code=$?

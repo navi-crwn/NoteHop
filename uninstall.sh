@@ -75,19 +75,28 @@ confirm() {
 proceed() { [ "$YES" = 1 ] && return 0; confirm "$1" n; }
 rand_hex() { if have openssl; then openssl rand -hex "$1"; else LC_ALL=C tr -dc 'a-f0-9' </dev/urandom | head -c $(( $1 * 2 )); fi; }
 
-# set_env FILE KEY VALUE: replace "KEY=" or "#KEY=" in place, or append.
+# set_env FILE KEY VALUE: replace "KEY=" or "#KEY=", or append. start.sh lets the shell read the file, so every value
+# with a character that means something there is quoted. The new content is built in a temporary file next to FILE (same
+# owner, group and mode) and moved over it: if anything fails, the old file is still there untouched.
+_ENV_TMP=''
+cleanup_env_tmp() { [ -n "$_ENV_TMP" ] && rm -f "$_ENV_TMP"; _ENV_TMP=''; return 0; }
 set_env() {
-  local f="$1" k="$2" v="$3" tmp
-  case "$v" in *[[:space:]\#\"\$\\]*|'') v="\"$(printf '%s' "$v" | sed 's/[\\"$]/\\&/g')\"" ;; esac
-  tmp="$(mktemp)"
+  local f="$1" k="$2" v="$3"
+  case "$v" in *[!A-Za-z0-9_./:@%+,=-]*|'') v="\"$(printf '%s' "$v" | sed 's/[\\"$`]/\\&/g')\"" ;; esac
+  _ENV_TMP="$(umask 077; mktemp "$f.XXXXXX")" || return 1
+  # cp -p carries over mode and group (and the owner when allowed); its content is replaced next
+  if [ -f "$f" ]; then cp -p "$f" "$_ENV_TMP" 2>/dev/null || chmod 600 "$_ENV_TMP"; fi
   if grep -qE "^#?[[:space:]]*${k}=" "$f" 2>/dev/null; then
-    awk -v k="$k" -v v="$v" 'BEGIN{d=0} { if (!d && $0 ~ "^#?[ \t]*" k "=") { print k "=" v; d=1 } else print }' "$f" >"$tmp"
+    # through the environment: awk -v would take the backslashes out of the value
+    V="$v" awk -v k="$k" 'BEGIN{d=0} { if (!d && $0 ~ "^#?[ \t]*" k "=") { print k "=" ENVIRON["V"]; d=1 } else print }' "$f" >"$_ENV_TMP" || { cleanup_env_tmp; return 1; }
   else
-    cat "$f" >"$tmp" 2>/dev/null || true; printf '%s=%s\n' "$k" "$v" >>"$tmp"
+    { cat "$f" 2>/dev/null || true; printf '%s=%s\n' "$k" "$v"; } >"$_ENV_TMP" || { cleanup_env_tmp; return 1; }
   fi
-  cat "$tmp" >"$f"; rm -f "$tmp"
+  mv -f "$_ENV_TMP" "$f" || { cleanup_env_tmp; return 1; }
+  _ENV_TMP=''
 }
-get_env() { sed -n "s/^$2=//p" "$1" 2>/dev/null | head -1 | sed 's/^"//; s/"$//'; }
+# get_env FILE KEY: the reverse of set_env.
+get_env() { sed -n "s/^$2=//p" "$1" 2>/dev/null | head -1 | sed -e "s/^'\(.*\)'\$/\1/" -e '/^"/!b' -e 's/^"//; s/"$//; s/\\\(["$\\`]\)/\1/g'; }
 
 port_free() {
   if have lsof; then ! lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1
@@ -152,6 +161,19 @@ hop_leave_hub() {
     say "  At the hub ($(get_env .env "$HUB_KEY")), take $APP off the list: Admin → Apps → Turn off, or there:  php artisan hop:app-remove $HOP_SLUG"
   fi
 }
+# Where the database of the install in folder $1 is on this computer. In docker the .env has the path inside the
+# container, and the file is in the folder that compose.local.yml mounts there. Without that file /data/... is kept as
+# it stands: it may be a real folder here, but when no database is in it, nobody can say that there is none.
+find_db() {
+  local mnt; DB_UNSURE=0
+  FOUND_DB="$(get_env "$1/.env" NOTEHOP_DB)" || FOUND_DB=""
+  if [ -z "$FOUND_DB" ]; then if [ -f "$1/compose.local.yml" ]; then FOUND_DB=/data/notehop.db; else FOUND_DB=notehop.db; fi; fi   # the server's own defaults
+  case "$FOUND_DB" in /data/*)
+    mnt="$(sed -n 's#.*"\(.*\):/data".*#\1#p' "$1/compose.local.yml" 2>/dev/null | head -1)" || mnt=""
+    if [ -n "$mnt" ]; then FOUND_DB="$mnt/${FOUND_DB#/data/}"; else DB_UNSURE=1; fi ;;
+  esac
+  case "$FOUND_DB" in /*) ;; *) FOUND_DB="$1/${FOUND_DB#./}" ;; esac
+}
 main() {
 # ---------------------------------------------------------------------------
 # Uninstall NoteHop (Go). By default only the built program and scripts go.
@@ -161,7 +183,7 @@ PURGE=0
 while [ $# -gt 0 ]; do
   case "$1" in
     -y|--yes) YES=1 ;; --dry-run) DRY=1 ;; --purge) PURGE=1 ;;
-    -h|--help) say "Usage: ./uninstall.sh [--purge] [--yes] [--dry-run]"; say "  --purge  also delete .env, the database and uploaded files (asks you to type the site name)"; exit 0 ;;
+    -h|--help) say "Usage: ./uninstall.sh [--purge] [--yes] [--dry-run]"; say "  --purge  also delete .env, the database (attachments are in it) and backups/ (asks you to type the site name)"; exit 0 ;;
     *) bad "Unknown option: $1"; exit 2 ;;
   esac; shift
 done
@@ -169,12 +191,16 @@ SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 cd "$SELF_DIR"
 [ -f go.mod ] || die "Run this from the NoteHop folder (go.mod not found here)."
 hdr "Uninstalling NoteHop from $SELF_DIR"
-DATADIR="$(get_env .env NOTEHOP_DATA 2>/dev/null || true)"; DBF="$(get_env .env NOTEHOP_DB 2>/dev/null || true)"
-[ -n "$DATADIR" ] || DATADIR="$(dirname "${DBF:-$SELF_DIR/data/x}")"
-case "$DATADIR" in /data) DATADIR="$(sed -n 's#.*"\(.*\):/data".*#\1#p' compose.local.yml 2>/dev/null | head -1)" || DATADIR="" ;; esac
+find_db "$SELF_DIR"; DATADIR=''; DATAFILES=()
+if [ "$DB_UNSURE" = 0 ] || [ -f "$FOUND_DB" ]; then
+  DATADIR="$(dirname "$FOUND_DB")"
+  for f in "$FOUND_DB" "$FOUND_DB-wal" "$FOUND_DB-shm" "$DATADIR/ssh_host_ed25519_key" "$DATADIR/ssh_host_ed25519_key.pub"; do if [ -f "$f" ]; then DATAFILES+=("$f"); fi; done
+fi
 say "  Will remove:     bin/  start.sh  compose.local.yml  deploy/generated/  (and stop the docker container, if there is one)"
 if [ "$PURGE" = 1 ]; then
-  say "  ${R}Will also delete your data:${Z}  .env  backups/  ${DATADIR:-(data folder not found)}"
+  say "  ${R}Will also delete your data:${Z}  .env and its copies  backups/"
+  if [ "${#DATAFILES[@]}" -gt 0 ]; then for f in "${DATAFILES[@]}"; do say "                   $f"; done
+  else warn "The database was not found${DATADIR:+ in $DATADIR}, so it is not deleted. Look for notehop.db yourself."; fi
 else
   say "  Will keep:       .env  ${DATADIR:-the data folder} (database and files)  backups/   (run with --purge to remove them too)"
 fi
@@ -192,10 +218,14 @@ fi
 if have systemctl && systemctl list-unit-files 2>/dev/null | grep -q '^notehop.service'; then
   warn "A systemd service named notehop is installed. Remove it yourself:  sudo systemctl disable --now notehop && sudo rm /etc/systemd/system/notehop.service && sudo systemctl daemon-reload"
 fi
-rm_ bin start.sh compose.local.yml deploy/generated
+rm_ bin start.sh compose.local.yml compose.local.yml.old deploy/generated
 if [ "$PURGE" = 1 ]; then
-  rm_ .env backups
-  [ -n "$DATADIR" ] && [ "$DATADIR" != "/" ] && [ "$DATADIR" != "$HOME" ] && rm_ "$DATADIR"
+  # Only NoteHop's own files: the folder may hold other things too.
+  if [ "${#DATAFILES[@]}" -gt 0 ]; then rm_ "${DATAFILES[@]}"; fi
+  rm_ .env .env.backup-* backups
+  if [ -n "$DATADIR" ] && [ "$DATADIR" != "$SELF_DIR" ] && [ "$DRY" = 0 ] && [ -d "$DATADIR" ]; then
+    if rmdir "$DATADIR" 2>/dev/null; then ok "Removed $DATADIR"; else warn "$DATADIR stays: there are other files in it."; fi
+  fi
 fi
 hdr "Done"
 if [ "$DRY" = 1 ]; then ok "Dry run finished: nothing was removed"; else ok "NoteHop was removed from this folder."; fi

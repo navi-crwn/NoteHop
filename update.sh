@@ -75,19 +75,28 @@ confirm() {
 proceed() { [ "$YES" = 1 ] && return 0; confirm "$1" n; }
 rand_hex() { if have openssl; then openssl rand -hex "$1"; else LC_ALL=C tr -dc 'a-f0-9' </dev/urandom | head -c $(( $1 * 2 )); fi; }
 
-# set_env FILE KEY VALUE: replace "KEY=" or "#KEY=" in place, or append.
+# set_env FILE KEY VALUE: replace "KEY=" or "#KEY=", or append. start.sh lets the shell read the file, so every value
+# with a character that means something there is quoted. The new content is built in a temporary file next to FILE (same
+# owner, group and mode) and moved over it: if anything fails, the old file is still there untouched.
+_ENV_TMP=''
+cleanup_env_tmp() { [ -n "$_ENV_TMP" ] && rm -f "$_ENV_TMP"; _ENV_TMP=''; return 0; }
 set_env() {
-  local f="$1" k="$2" v="$3" tmp
-  case "$v" in *[[:space:]\#\"\$\\]*|'') v="\"$(printf '%s' "$v" | sed 's/[\\"$]/\\&/g')\"" ;; esac
-  tmp="$(mktemp)"
+  local f="$1" k="$2" v="$3"
+  case "$v" in *[!A-Za-z0-9_./:@%+,=-]*|'') v="\"$(printf '%s' "$v" | sed 's/[\\"$`]/\\&/g')\"" ;; esac
+  _ENV_TMP="$(umask 077; mktemp "$f.XXXXXX")" || return 1
+  # cp -p carries over mode and group (and the owner when allowed); its content is replaced next
+  if [ -f "$f" ]; then cp -p "$f" "$_ENV_TMP" 2>/dev/null || chmod 600 "$_ENV_TMP"; fi
   if grep -qE "^#?[[:space:]]*${k}=" "$f" 2>/dev/null; then
-    awk -v k="$k" -v v="$v" 'BEGIN{d=0} { if (!d && $0 ~ "^#?[ \t]*" k "=") { print k "=" v; d=1 } else print }' "$f" >"$tmp"
+    # through the environment: awk -v would take the backslashes out of the value
+    V="$v" awk -v k="$k" 'BEGIN{d=0} { if (!d && $0 ~ "^#?[ \t]*" k "=") { print k "=" ENVIRON["V"]; d=1 } else print }' "$f" >"$_ENV_TMP" || { cleanup_env_tmp; return 1; }
   else
-    cat "$f" >"$tmp" 2>/dev/null || true; printf '%s=%s\n' "$k" "$v" >>"$tmp"
+    { cat "$f" 2>/dev/null || true; printf '%s=%s\n' "$k" "$v"; } >"$_ENV_TMP" || { cleanup_env_tmp; return 1; }
   fi
-  cat "$tmp" >"$f"; rm -f "$tmp"
+  mv -f "$_ENV_TMP" "$f" || { cleanup_env_tmp; return 1; }
+  _ENV_TMP=''
 }
-get_env() { sed -n "s/^$2=//p" "$1" 2>/dev/null | head -1 | sed 's/^"//; s/"$//'; }
+# get_env FILE KEY: the reverse of set_env.
+get_env() { sed -n "s/^$2=//p" "$1" 2>/dev/null | head -1 | sed -e "s/^'\(.*\)'\$/\1/" -e '/^"/!b' -e 's/^"//; s/"$//; s/\\\(["$\\`]\)/\1/g'; }
 
 port_free() {
   if have lsof; then ! lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1
@@ -178,7 +187,7 @@ confirm "Update now? (a copy of the database is saved first)" y || { say "Nothin
 # it stands: it may be a real folder here, but when no database is in it, nobody can say that there is none.
 find_db() {
   local mnt; DB_UNSURE=0
-  FOUND_DB="$(get_env "$1/.env" NOTEHOP_DB)"
+  FOUND_DB="$(get_env "$1/.env" NOTEHOP_DB)" || FOUND_DB=""
   if [ -z "$FOUND_DB" ]; then if [ -f "$1/compose.local.yml" ]; then FOUND_DB=/data/notehop.db; else FOUND_DB=notehop.db; fi; fi   # the server's own defaults
   case "$FOUND_DB" in /data/*)
     mnt="$(sed -n 's#.*"\(.*\):/data".*#\1#p' "$1/compose.local.yml" 2>/dev/null | head -1)" || mnt=""
@@ -196,19 +205,32 @@ no_backup() {
   if [ "$YES" = 1 ] || [ "$INTERACTIVE" = 0 ]; then die "No database copy could be made, so nothing was changed. Make one yourself and run this again, or run ./update.sh --no-backup to continue without it."; fi
   confirm "Continue without a database copy?" n || { say "Nothing was changed."; exit 0; }
 }
+# copy_db DB OUT: a whole copy of the database, also while NoteHop runs, that passed a check. False when that cannot be done.
+# Without the sqlite3 tool the program makes the copy itself, in Docker inside the container.
+copy_db() {
+  local db="$1" out="$2" in
+  if have sqlite3; then
+    (umask 077; sqlite3 "$db" ".backup '$out'") && [ "$(sqlite3 "$out" 'PRAGMA integrity_check;' 2>/dev/null)" = ok ] && return 0
+  elif [ -x bin/notehop ]; then
+    bin/notehop backup -db "$db" "$out" && return 0
+  elif [ -f compose.local.yml ] && have docker; then
+    in=".copy-$$.db"
+    if docker compose -f compose.local.yml run --rm -T --no-deps notehop backup -db "/data/$(basename "$db")" "/data/$in" \
+      && (umask 077; cp "$(dirname "$db")/$in" "$out"); then rm -f "$(dirname "$db")/$in"; return 0; fi
+    rm -f "$(dirname "$db")/$in"
+  else
+    # No program here, so nothing writes to the database. What was written last is still in the -wal file.
+    warn "Neither the sqlite3 tool nor bin/notehop is here, so this is a plain file copy that nothing has checked."
+    (umask 077; cp "$db" "$out" && { [ ! -f "$db-wal" ] || cp "$db-wal" "$out-wal"; }) && return 0
+  fi
+  rm -f "$out" "$out-wal"; return 1
+}
 backup_db() {
   # The copy holds password hashes and keys: private to this user.
-  local dbf="$1" out; out="backups/notehop-$(date +%Y%m%d-%H%M%S).db"
+  local out; out="backups/notehop-$(date +%Y%m%d-%H%M%S).db"
   { mkdir -p backups && chmod 700 backups; } || { no_backup "The folder backups/ cannot be written."; return 0; }
-  if have sqlite3; then
-    if ! (umask 077; sqlite3 "$dbf" ".backup '$out'"); then rm -f "$out"; no_backup "Copying the database failed."; return 0; fi
-    [ "$(sqlite3 "$out" 'PRAGMA integrity_check;' 2>/dev/null)" = ok ] || { rm -f "$out"; no_backup "The copy of the database did not pass its integrity check."; return 0; }
-  else
-    warn "sqlite3 is not installed, so this is a plain file copy: best done while NoteHop is stopped."
-    # What was written last is still in the -wal file: a copy without it misses that.
-    (umask 077; cp -p "$dbf" "$out" && { [ ! -f "$dbf-wal" ] || cp -p "$dbf-wal" "$out-wal"; }) || { rm -f "$out" "$out-wal"; no_backup "Copying the database failed."; return 0; }
-  fi
-  chmod 600 "$out" "$out-wal" 2>/dev/null || true
+  copy_db "$1" "$out" || { no_backup "The database could not be copied, or it is damaged (see above)."; return 0; }
+  chmod 600 "$out" 2>/dev/null || true
   ok "Database copied to $out"
 }
 if [ "$DRY" = 1 ]; then
@@ -229,7 +251,8 @@ git symbolic-ref -q HEAD >/dev/null || die "This checkout is not on a branch. Ru
 step "Fetching the new version" git pull --ff-only
 VERSION="$(git describe --tags --always --dirty 2>/dev/null || echo dev)"
 if [ "$DOCKER" = 1 ]; then
-  step "Rebuilding and restarting (docker)" docker compose -f compose.local.yml up -d --build
+  step "Rebuilding (docker)" docker compose -f compose.local.yml build --build-arg "VERSION=$VERSION" notehop   # the file has the version it was installed with
+  step "Restarting (docker)" docker compose -f compose.local.yml up -d
 else
   step "Rebuilding" env CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$VERSION" -o bin/notehop ./cmd/notehop
 fi

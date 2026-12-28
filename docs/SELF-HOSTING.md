@@ -24,7 +24,9 @@ curl -fsSL https://raw.githubusercontent.com/navi-crwn/NoteHop/main/install.sh |
 
 Options include `--yes` (accept every default), `--dry-run`, `--dir`, `--url`, `--port`, `--run foreground|systemd|docker|none` and `--hub existing|new` (join a HOP hub you already run, or install one together with NoteHop; `--hub standalone` is no longer offered). `./install.sh --help` lists them all.
 
-`./update.sh` copies the database into `backups/`, pulls the new code with `git pull --ff-only` and rebuilds. When the copy fails or is damaged, or when it cannot tell where the database is (a Docker volume that `compose.local.yml` does not name as a folder), it stops and changes nothing; `--no-backup` goes on without one. `./uninstall.sh` removes the program and keeps `.env`, the data folder and `backups/`; `--purge` deletes those as well after you type the site name.
+You can run `./install.sh` again at any time. It keeps the hub, the name, the address, the port, the data folder, the keys and the way NoteHop runs, unless you give an option that changes one of them. It copies the database into `backups/` first. When there is a database but `--data` names a folder without one, it asks before it starts with an empty database; with `--yes` it stops.
+
+`./update.sh` copies the database into `backups/` (the server may keep running, and the `sqlite3` tool is not needed), pulls the new code with `git pull --ff-only` and rebuilds. When the copy fails or is damaged, or when it cannot tell where the database is (a Docker volume that `compose.local.yml` does not name as a folder), it stops and changes nothing; `--no-backup` goes on without one. `./uninstall.sh` removes the program and keeps `.env`, the data folder and `backups/`; `--purge` deletes `.env`, the database and `backups/` as well after you type the site name. Other files in the data folder stay.
 
 The rest of this guide covers the other route: a Linux VPS with systemd and a reverse proxy, using `deploy/install.sh`.
 
@@ -113,7 +115,7 @@ cd NoteHop && git pull
 sudo ./deploy/install.sh            # or: sudo ./deploy/install.sh ./notehop (a new binary)
 ```
 
-Before restarting, the script copies the database to `/var/lib/notehop/backups/pre-update-*.db`. Schema migrations run by themselves at start. An older binary refuses to open a database a newer one has migrated; to go back a version, restore the `pre-update` backup. These copies are not deleted by themselves; remove old ones when you no longer need them, and read [Inbox messages that no longer open](#inbox-messages-that-no-longer-open) first if you come from 1.7.0 or older.
+Before it changes anything, the script copies the database to `/var/lib/notehop/backups/pre-update-*.db`. When that fails, it stops and the running version stays. Schema migrations run by themselves at start. An older binary refuses to open a database a newer one has migrated; to go back a version, restore the `pre-update` backup. These copies are not deleted by themselves; remove old ones when you no longer need them, and read [Inbox messages that no longer open](#inbox-messages-that-no-longer-open) first if you come from 1.7.0 or older.
 
 ## 6. Backup and restore
 

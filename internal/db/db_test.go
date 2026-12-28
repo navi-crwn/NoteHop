@@ -1,8 +1,12 @@
 package db
 
 import (
+	"bytes"
 	"database/sql"
+	"fmt"
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -103,6 +107,52 @@ func TestBackup(t *testing.T) {
 	}
 	if err := d.Backup(out); err == nil {
 		t.Fatal("backup over an existing file must fail")
+	}
+}
+
+// SQLite copies a database with broken pages without a word, and parts of the notes are missing in the copy.
+func TestBackupRefusesDamage(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "live.db")
+	d, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 40; i++ {
+		if _, err := d.Exec(`INSERT INTO users (username, auth_hash, created) VALUES (?, ?, 0)`, fmt.Sprint("u", i), strings.Repeat("x", 6000)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	d.Close()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A long row goes on in other pages, and its first page says where. Now some of them point to nowhere.
+	broken := 0
+	for p := 4096; p < len(b); p += 4096 {
+		if b[p] == 0x0d && bytes.Contains(b[p:p+4096], []byte("xxxx")) {
+			// Rows are written from the end of the page towards its start: the last bytes of the page belong to the first.
+			copy(b[p+4092:], []byte{0, 0xff, 0xff, 0xff})
+			broken++
+		}
+	}
+	if broken == 0 {
+		t.Fatal("no page to break")
+	}
+	if err := os.WriteFile(path, b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if d, err = Open(path); err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	out := filepath.Join(dir, "copy.db")
+	if err := d.Backup(out); err == nil {
+		t.Fatal("a damaged database was copied without a word")
+	}
+	if _, err := os.Stat(out); err == nil {
+		t.Fatal("a refused backup left a file")
 	}
 }
 
