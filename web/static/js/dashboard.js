@@ -108,14 +108,20 @@
     if (!readable(r)) { r.text = null; return Promise.resolve(null); }
     var path = '/api/n/' + encodeURIComponent(r.n.token), hdr = r.a ? { 'X-Admin': r.a } : {};
     return NH.api('GET', path, undefined, hdr).then(function (meta) {
-      if (!r.k) return NH.api('POST', path + '/open', { poll: true }).then(function (d) { return NHC.codec(false).decode(d.content); });
+      if (!r.k) return NH.api('POST', path + '/open', { poll: true }).then(function (d) { return whole(NHC.codec(false), d); });
       return NHC.noteKeys(r.k, r.p || '', meta.salt).then(function (keys) {
         hdr['X-Write'] = keys.write;
         return NH.api('POST', path + '/open', { poll: !!(meta.max_views && !meta.admin) }, hdr).then(function (d) {
-          return NHC.codec(meta.encrypted, keys.aes).decode(d.content);
+          return whole(NHC.codec(meta.encrypted, keys.aes), d);
         });
       });
-    }).then(function (v) { r.text = v.b || ''; r.type = v.y ? { y: v.y, l: v.l } : null; return r.text; }, function () { r.text = null; return null; });
+    }).then(function (v) { r.text = v.b; r.replies = v.replies; r.type = v.y ? { y: v.y, l: v.l } : null; return r.text; }, function () { r.text = null; return null; });
+  }
+  // The text with the ticks set through a checklist link, and the replies below it.
+  function whole(codec, d) {
+    return Promise.all([codec.decode(d.content), NHC.openEntries(codec, d)]).then(function (x) {
+      return { b: NHTasks.apply(x[0].b || '', d.checks), y: x[0].y, l: x[0].l, replies: x[1] };
+    });
   }
   // A few at a time, so a big account doesn't flood the server.
   function loadTexts(list) {
@@ -369,8 +375,9 @@
   function bulkLabel(body) {
     var list = picked();
     body.action = 'label';
-    body.tokens = list.map(function (r) { return r.n.token; });
-    return NH.api('POST', '/api/me/notes/bulk', body).then(function () {
+    return NH.bulkParts(list.map(function (r) { return r.n.token; })).reduce(function (p, part) {
+      return p.then(function () { return NH.api('POST', '/api/me/notes/bulk', Object.assign({}, body, { tokens: part })); });
+    }, Promise.resolve()).then(function () {
       // The server answered with the whole change: apply the same rule here, so the list does not have to reload.
       list.forEach(function (r) {
         if (body.folder !== undefined) r.n.folder = body.folder;
@@ -530,8 +537,8 @@
     ul.replaceChildren.apply(ul, kids);
   }
 
-  NH.api('GET', '/api/me/notes').then(function (res) {
-    return Promise.all(res.notes.map(function (n) {
+  NH.myNotes().then(function (notes) {
+    return Promise.all(notes.map(function (n) {
       if (!n.encrypted) {
         // A basic note never needs the vault: named from its own text, linked by its address. The owner link is
         // known when the vault opens it or this device remembers it; otherwise Edit takes the note over (takeover()).
@@ -583,6 +590,7 @@
     loadTexts(list).then(function () {
       var notes = list.filter(function (r) { return r.text != null; }).map(function (r) {
         return { title: name(r), body: r.text, type: r.type || undefined, created: r.n.created, updated: r.n.updated,
+          replies: r.replies && r.replies.length ? r.replies.map(function (e) { return e.broken ? { name: '', text: NH.t(e.inbox ? 'entry.broken_inbox' : 'entry.broken'), created: e.created } : { name: e.n, text: e.b, created: e.created }; }) : undefined,
           folder: r.n.folder || undefined, tags: r.n.tags && r.n.tags.length ? r.n.tags : undefined,
           link: r.k ? NH.noteURL(r.n.token, { k: r.k }) : NH.noteURL(r.n.token, {}), admin: r.a ? NH.noteURL(r.n.token, { k: r.k, a: r.a }) : '' };
       });
@@ -618,9 +626,12 @@
         var k = NHC.newKey(), admin = NHC.newKey(), title = String(n.title || '').slice(0, 200);
         return NHC.noteKeys(k, '', '').then(function (keys) {
           // A note type from the backup is kept only if it is one we know.
-          var y = n.type && (n.type.y === 'plain' || n.type.y === 'code') ? { y: n.type.y, l: String(n.type.l || '').slice(0, 32) } : {};
-          if (y.y === 'plain') delete y.l;
-          return Promise.all([NHC.codec(true, keys.aes).encode(Object.assign({ t: title, b: String(n.body || '') }, y)), vault ? vault.seal({ t: title, k: k, a: admin, p: '' }) : '']).then(function (r) {
+          var y = n.type && /^(plain|code|web)$/.test(n.type.y) ? { y: n.type.y, l: String(n.type.l || '').slice(0, 32) } : {};
+          if (y.y !== 'code') delete y.l;
+          // Replies come back as text below the note, each with its name and date: a new reply would carry today's.
+          var body = String(n.body || '') + NH.repliesText((Array.isArray(n.replies) ? n.replies : []).filter(function (e) { return e && typeof e === 'object'; })
+            .map(function (e) { return { n: String(e.name || ''), b: String(e.text || ''), created: +e.created || 0 }; }));
+          return Promise.all([NHC.codec(true, keys.aes).encode(Object.assign({ t: title, b: body }, y)), vault ? vault.seal({ t: title, k: k, a: admin, p: '' }) : '']).then(function (r) {
             return NH.api('POST', '/api/notes', { encrypted: true, password: false, salt: '', content: r[0], mode: 'read', admin: admin, write: keys.write, owner_blob: r[1] });
           });
         }).then(function (made) {

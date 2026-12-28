@@ -8,8 +8,7 @@
 //   :::locked Title       →  PIN-encrypted block (payload made by NHC.pinSeal)
 //   <payload>
 //   :::
-// Checkboxes are numbered in document order outside fenced code; the server's
-// applyChecks uses the same rule.
+// Checkboxes: see tasks.js.
 (function () {
   'use strict';
   marked.setOptions({ gfm: true, breaks: true });
@@ -42,7 +41,6 @@
     }
   }] });
 
-  var TASK = /^(\s*(?:[-*+]|\d+[.)])\s+)\[([ xX])\]/;
   var FENCE = /^\s*(```|~~~)/;
 
   function esc(s) {
@@ -51,32 +49,7 @@
     });
   }
 
-  // Walks lines outside fenced code, calling fn(line, index) for task lines.
-  function eachTask(src, fn) {
-    var lines = src.split('\n'), fence = null, n = 0;
-    for (var i = 0; i < lines.length; i++) {
-      var f = lines[i].match(FENCE);
-      if (f) {
-        if (!fence) fence = f[1]; else if (f[1] === fence) fence = null;
-        continue;
-      }
-      if (fence) continue;
-      var m = lines[i].match(TASK);
-      if (m) { var r = fn(lines[i], n, m); if (r != null) lines[i] = r; n++; }
-    }
-    return lines.join('\n');
-  }
-
-  function setTask(line, m, checked) {
-    return m[1] + '[' + (checked ? 'x' : ' ') + ']' + line.slice(m[0].length);
-  }
-
-  function applyChecks(src, checks) {
-    if (!checks || !Object.keys(checks).length) return src;
-    return eachTask(src, function (line, i, m) {
-      return Object.prototype.hasOwnProperty.call(checks, i) ? setTask(line, m, checks[i]) : null;
-    });
-  }
+  var eachTask = NHTasks.each, setTask = NHTasks.set, applyChecks = NHTasks.apply;
 
   function toggleTask(src, index, checked) {
     return eachTask(src, function (line, i, m) { return i === index ? setTask(line, m, checked) : null; });

@@ -174,6 +174,33 @@
       }).then(function (pt) { return JSON.parse(dec.decode(pt)); });
     },
 
+    // openEntries opens what was added below a note, whoever wrote it. data is the answer of /open. A message from the
+    // inbox opens with the key pair it was sealed to: the one in use, one the inbox had before, or one of more (keys
+    // this browser still had). used(sealed) hears which of those was needed.
+    openEntries: function (codec, data, more, used) {
+      var keys = [data.inbox_key].concat(data.inbox_old || [], more || []).filter(function (k, i, all) { return k && all.indexOf(k) === i; });
+      var jwks = {};
+      function jwk(sealed) { return jwks[sealed] || (jwks[sealed] = codec.decode(sealed).then(function (o) { return o.jwk; })); }
+      function inbox(content, i) {
+        if (i >= keys.length) return Promise.reject(new Error('no inbox key'));
+        return jwk(keys[i]).then(function (k) { return NHC.inboxOpen(k, content); }).then(function (v) {
+          if (used) used(keys[i]);
+          return v;
+        }, function () { return inbox(content, i + 1); });
+      }
+      return Promise.all((data.entries || []).map(function (e) {
+        var sealed = /^x1\./.test(e.content);
+        return (sealed ? inbox(e.content, 0) : codec.decode(e.content)).then(function (v) { return { id: e.id, created: e.created, n: v.n || '', b: v.b || '' }; },
+          function () { return { id: e.id, created: e.created, n: '', b: '', broken: true, inbox: sealed }; });
+      }));
+    },
+    // The public half of a private JWK, in the form the server keeps.
+    inboxPub: function (jwk) {
+      var x = unb64u(jwk.x), y = unb64u(jwk.y), p = new Uint8Array(65);
+      p[0] = 4; p.set(x, 1); p.set(y, 33);
+      return b64u(p);
+    },
+
     // Account: one PBKDF2 run, split into a local vault key and a login secret.
     account: function (username, password) {
       return pbkdf2(password, enc.encode('notehop/account/' + username.toLowerCase()), ACCOUNT_ITER, 512).then(function (b) {

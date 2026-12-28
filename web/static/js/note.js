@@ -196,22 +196,31 @@
   }
 
   // ---------- loading content ----------
-  var inboxKeys = {};
-  function inboxKey(sealed) {
-    if (!sealed) return Promise.reject(new Error('no inbox key'));
-    if (!inboxKeys[sealed]) inboxKeys[sealed] = S.codec.decode(sealed).then(function (o) { return o.jwk; });
-    return inboxKeys[sealed];
+  // Until version 1.7.0 the inbox lost its key when it was switched off or on again, and with it the messages it had.
+  // This browser may still have that key, in the copy sw.js keeps for reading offline: it is looked up before anything
+  // is fetched (a fetch replaces the copy). It opens the messages here, and the owner's browser gives it back to the note.
+  var deviceKeys = [], givenBack = {};
+  function findDeviceKeys() {
+    if (!window.caches) return Promise.resolve();
+    return caches.open('nh-data').then(function (c) {
+      return Promise.all(['/__open/', '/__meta/'].map(function (p) {
+        return c.match(p + encodeURIComponent(token)).then(function (r) { return r ? r.json() : null; }).then(function (d) {
+          if (d) deviceKeys = deviceKeys.concat(d.inbox_key || [], d.inbox_old || []);
+        });
+      }));
+    }).catch(function () {});
+  }
+  function giveBack(sealed) {
+    if (givenBack[sealed] || !S.meta.admin || S.meta.frozen || sealed === S.meta.inbox_key || (S.meta.inbox_old || []).indexOf(sealed) !== -1) return;
+    givenBack[sealed] = true;
+    S.codec.decode(sealed).then(function (o) { return api('POST', '/inbox/keys', { pub: NHC.inboxPub(o.jwk), priv: sealed }); }).catch(function () {});
   }
   function decode(data) {
+    var used = {};
     return Promise.all([
       S.codec.decode(data.content),
-      Promise.all(data.entries.map(function (e) {
-        // Entries posted to the inbox are sealed to the note's inbox key.
-        var dec = /^x1\./.test(e.content) ? inboxKey(data.inbox_key).then(function (jwk) { return NHC.inboxOpen(jwk, e.content); }) : S.codec.decode(e.content);
-        return dec.then(function (v) { return { id: e.id, created: e.created, n: v.n || '', b: v.b || '' }; },
-          function () { return { id: e.id, created: e.created, n: '', b: '', broken: true }; });
-      }))
-    ]).then(function (r) { return { note: r[0], entries: r[1] }; }, function () {
+      NHC.openEntries(S.codec, data, deviceKeys, function (sealed) { used[sealed] = true; })
+    ]).then(function (r) { return { note: r[0], entries: r[1], keys: Object.keys(used) }; }, function () {
       var err = new Error(NH.t('note.key_mismatch'));
       err.status = 400;
       throw err;
@@ -230,6 +239,7 @@
         delete S.meta.votes; delete S.meta.burn_blocks; delete S.meta.signatures;
         S.checks = data.checks || {};
         S.entries = d.entries;
+        d.keys.forEach(giveBack);
         var countsChanged = JSON.stringify(data.votes || {}) !== JSON.stringify(S.votes || {});
         S.votes = data.votes || {};
         S.burnBlocks = data.burn_blocks || {};
@@ -463,8 +473,8 @@
   function loadWiki() {
     var vault = NHC.vault();
     if (!vault) return;
-    NH.api('GET', '/api/me/notes').then(function (res) {
-      return Promise.all(res.notes.map(function (n) {
+    NH.myNotes().then(function (notes) {
+      return Promise.all(notes.map(function (n) {
         return n.blob ? vault.open(n.blob).then(function (v) { return { n: n, v: v }; }, function () { return null; }) : null;
       }));
     }).then(function (rows) {
@@ -628,7 +638,7 @@
     $('#entries-count').textContent = S.entries.length;
     list.replaceChildren.apply(list, S.entries.map(function (e) {
       var body = h('div.md.entry-body', { dir: 'auto' });
-      if (e.broken) body.appendChild(h('p.faint', NH.t('entry.broken')));
+      if (e.broken) body.appendChild(h('p.faint', NH.t(e.inbox ? 'entry.broken_inbox' : 'entry.broken')));
       else NHMD.render(body, e.b, {});
       var head = h('div.entry-head', h('b', e.n || NH.t('entry.anon')), h('time.faint', { datetime: new Date(e.created * 1000).toISOString(), title: NH.date(e.created) }, NH.ago(e.created)));
       if (S.meta.admin && !S.meta.frozen) {
@@ -750,9 +760,13 @@
     if (ed && S.dirty) saveNow();
     (function wait() {
       if (S.saving || S.dirty) return setTimeout(wait, 200);
-      var codec = NHC.codec(toEnc, S.keys.aes);
-      codec.encode(Object.assign({ t: S.title, b: S.body }, noteType())).then(function (content) {
-        return api('POST', '/convert', { to: toEnc ? 'encrypted' : 'basic', content: content, version: S.version });
+      var codec = NHC.codec(toEnc, S.keys.aes), checks;
+      // The text goes into the note again as a whole: with what others changed and ticked up to now.
+      open(true).then(function () {
+        checks = S.checks;
+        return codec.encode(Object.assign({ t: S.title, b: NHMD.applyChecks(S.body, checks) }, noteType()));
+      }).then(function (content) {
+        return api('POST', '/convert', { to: toEnc ? 'encrypted' : 'basic', content: content, version: S.version, checks: checks });
       }).then(function () {
         if (!toEnc && NH.recent) NH.recent.update(token, { p: false });
         NH.toast(NH.t(toEnc ? 'convert.done_enc' : 'convert.done_basic'), 'ok');
@@ -780,6 +794,8 @@
         var copy = h('button.btn.sm', { type: 'button' }, NH.icon('copy'), NH.t('share.copy'));
         copy.addEventListener('click', function () { NH.copy(url, NH.t('share.snapshot_copied')); });
         return h('li.link-row', h('span.link-mode', NH.icon('snow'), NH.date(s.created)),
+          // Made while the note was basic: its text is still readable without the key.
+          m.encrypted && !s.encrypted ? h('span.badge.warn', { title: NH.t('share.snapshot_basic_hint') }, NH.t('share.snapshot_basic')) : null,
           h('a.link-url', { href: NH.noteURL(s.token, { k: K, a: A }) }, '/' + s.token), h('span.btn-row', copy));
       }));
       NH.$$('#new-mode option').forEach(function (o) { o.disabled = S.meta.frozen && o.value !== 'read'; });
@@ -830,7 +846,7 @@
         openShare();
       }, function (x) { NH.toast(x.message, 'err'); });
     };
-    NH.confirm(NH.t('freeze.confirm'), { ok: NH.t('note.freeze') }).then(function (ok) {
+    NH.confirm(NH.t('freeze.confirm') + (S.meta.expires || S.meta.max_views || S.meta.open_at || S.meta.ip_limited ? ' ' + NH.t('freeze.limits') : ''), { ok: NH.t('note.freeze') }).then(function (ok) {
       // Wait for an in-flight save so the snapshot has the latest text.
       if (ok) (function wait() { if (S.saving || S.dirty) setTimeout(wait, 200); else go(); })();
     });
@@ -883,7 +899,7 @@
     },
     applyMeta: function (m) {
       ['lock_at', 'locked', 'open_at', 'sign_off', 'watermark', 'dms_days', 'reset', 'reset_at', 'ip_allow', 'ip_limited', 'decoy', 'suggestions',
-        'watch', 'watch_key', 'inbox', 'inbox_key', 'profile']
+        'watch', 'watch_key', 'inbox', 'inbox_key', 'inbox_old', 'profile']
         .forEach(function (f) { S.meta[f] = m[f]; });
       drawMeta();
     },
@@ -891,5 +907,5 @@
   };
   var readyFns = [];
   if (document.body.dataset.user) loadWiki();
-  start();
+  findDeviceKeys().then(start);
 })();

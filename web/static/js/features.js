@@ -209,8 +209,11 @@
   // Inbox: a key pair made here; the server gets the public half and the
   // private half sealed with the note key (so every reader can open entries).
   function saveInbox(f) {
-    NHC.inboxKeys().then(function (k) {
-      return S.codec.encode({ jwk: k.jwk }).then(function (priv) { return N.api('POST', '/inbox', { pub: k.pub, priv: priv }); });
+    // A note that had an inbox before goes on with the pair it has, so its old messages and the new ones open with the
+    // same key. Only when this browser cannot open that pair is the new one used (the old one is kept all the same).
+    var kept = S.meta.inbox_key;
+    Promise.all([NHC.inboxKeys(), kept ? S.codec.decode(kept).then(function () { return false; }, function () { return true; }) : false]).then(function (r) {
+      return S.codec.encode({ jwk: r[0].jwk }).then(function (priv) { return N.api('POST', '/inbox', { pub: r[0].pub, priv: priv, fresh: r[1] }); });
     }).then(function (m) { applied(f, m, true); }, function (x) { NH.toast(x.message, 'err'); });
   }
   window.NHAdv = { draw: draw };

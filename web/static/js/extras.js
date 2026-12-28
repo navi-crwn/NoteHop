@@ -26,13 +26,7 @@
     return t + ext;
   }
   function markdown() {
-    var t = N.title(), out = (t ? '# ' + t + '\n\n' : '') + N.body();
-    var entries = N.entries().filter(function (e) { return !e.broken; });
-    if (entries.length) {
-      out += '\n\n---\n\n' + entries.map(function (e) {
-        return '**' + (e.n || NH.t('entry.anon')) + '** · ' + new Date(e.created * 1000).toISOString().slice(0, 16).replace('T', ' ') + '\n\n' + e.b;
-      }).join('\n\n');
-    }
+    var t = N.title(), out = (t ? '# ' + t + '\n\n' : '') + N.body() + NH.repliesText(N.entries().filter(function (e) { return !e.broken; }));
     return out.replace(/\n*$/, '\n');
   }
   function download(name, text, type) {
@@ -46,18 +40,18 @@
 
   // Creates a new note from text in this browser and returns its links.
   function createNote(o) {
-    var k = NHC.newKey(), admin = NHC.newKey();
-    return NHC.noteKeys(k, '', '').then(function (keys) {
+    var k = NHC.newKey(), admin = NHC.newKey(), pw = o.password || '', salt = pw ? NHC.newSalt() : '';
+    return (!o.encrypted && pw ? NHC.passwordKeys(pw, salt) : NHC.noteKeys(k, pw, salt)).then(function (keys) {
       var codec = NHC.codec(o.encrypted, keys.aes), vault = NHC.vault();
-      return Promise.all([codec.encode(Object.assign({ t: o.title, b: o.body }, o.type || {})), vault ? vault.seal({ t: o.title, k: k, a: admin, p: '' }) : '']).then(function (r) {
+      return Promise.all([codec.encode(Object.assign({ t: o.title, b: o.body }, o.type || {})), vault ? vault.seal({ t: o.title, k: k, a: admin, p: pw }) : '']).then(function (r) {
         return NH.api('POST', '/api/notes', {
-          encrypted: o.encrypted, password: false, salt: '', content: r[0], mode: o.mode, slug: '',
-          expires_in: 0, max_views: 0, admin: admin, write: keys.write, owner_blob: r[1]
+          encrypted: o.encrypted, password: !!pw, salt: salt, content: r[0], mode: o.mode, slug: '',
+          expires_in: o.expiresIn || 0, max_views: o.maxViews || 0, content_warning: o.warning || 'none', warning_reason: o.warningReason || '', admin: admin, write: keys.write, owner_blob: r[1]
         });
       });
     }).then(function (res) {
-      NH.recent.add({ token: res.token, k: k, a: admin, t: o.title, created: Math.floor(Date.now() / 1000), expires: 0 });
-      return { token: res.token, k: k, a: admin };
+      NH.recent.add({ token: res.token, k: k, a: admin, t: o.title, created: Math.floor(Date.now() / 1000), expires: res.expires || 0, p: !!pw });
+      return { token: res.token, k: k, a: admin, p: pw };
     });
   }
 
@@ -311,7 +305,17 @@
   var ACTIONS = {
     report: report,
     duplicate: function () {
-      createNote({ title: N.title(), body: N.body(), mode: 'edit', encrypted: N.encrypted(), type: N.type() }).then(function (n) {
+      // The copy is as closed as the note: the same password, content warning, view limit and lifetime. The owner's
+      // copy lives as long as the note was given; somebody else's ends when the note does.
+      var m = N.meta(), left = m.expires ? m.expires - Math.floor(Date.now() / 1000) : 0;
+      createNote({
+        title: N.title(), body: N.body(), encrypted: N.encrypted(), type: N.type(), password: m.password ? N.password() : '',
+        mode: m.max_views ? 'read' : 'edit', maxViews: !m.max_views || m.admin ? m.max_views : Math.max(1, m.max_views - m.views),
+        expiresIn: !m.expires ? 0 : Math.min(365 * 86400, Math.max(60, m.admin ? m.expires - m.created : left)),
+        warning: m.content_warning, warningReason: m.warning_reason
+      }).then(function (n) {
+        // The new note's page asks for the password; hand it over without putting it in the address.
+        if (n.p) try { sessionStorage.setItem('nh_pw_' + n.token, n.p); } catch (x) {}
         location.href = NH.noteURL(n.token, { k: n.k, a: n.a, new: '1' });
       }, function (x) { NH.toast(x.message, 'err'); });
     },

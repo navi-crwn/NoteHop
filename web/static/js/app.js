@@ -106,6 +106,30 @@
     });
   };
 
+  // Replies as text below a note, for a file or a copy.
+  NH.repliesText = function (list) {
+    return !list.length ? '' : '\n\n---\n\n' + list.map(function (e) {
+      return '**' + (e.n || NH.t('entry.anon')) + '** · ' + new Date(e.created * 1000).toISOString().slice(0, 16).replace('T', ' ') + '\n\n' + e.b;
+    }).join('\n\n');
+  };
+
+  // Every note of the account; the server sends them 500 at a time.
+  NH.myNotes = function () {
+    var all = [];
+    return (function page(before) {
+      return NH.api('GET', '/api/me/notes' + (before ? '?before=' + before : '')).then(function (r) {
+        all = all.concat(r.notes);
+        return r.next ? page(r.next) : all;
+      });
+    })('');
+  };
+  // One request about many notes, in parts the server takes (500 each).
+  NH.bulkParts = function (tokens) {
+    var parts = [];
+    for (var i = 0; i < tokens.length; i += 500) parts.push(tokens.slice(i, i + 500));
+    return parts;
+  };
+
   // ---------- delete with Undo ----------
   // A deleted note is gone for good on the server, so the DELETE waits: the page that asked hands the note over
   // here and moves on (the note page goes back to My notes), a toast offers Undo for UNDO_MS, and only then the
@@ -120,7 +144,8 @@
     if (document.body.dataset.epoch) hd['X-Vault-Epoch'] = document.body.dataset.epoch;
     var toks = p.tokens || [p.token];
     var done = function () { toks.forEach(function (t) { NH.recent.remove(t); if (NH.emit) NH.emit('note-deleted', t); }); };
-    // Several notes from My notes go in one request, which deletes only the signed-in account's own notes.
+    // Several notes from My notes go in one request (500 at a time), which deletes only the signed-in account's own notes.
+    if (p.tokens && p.tokens.length > 500) return NH.bulkParts(p.tokens).forEach(function (part) { sendDelete({ tokens: part }, keepalive); });
     var path = p.tokens ? '/api/me/notes/bulk' : '/api/n/' + encodeURIComponent(p.token);
     var method = p.tokens ? 'POST' : 'DELETE', body = p.tokens ? { action: 'delete', tokens: p.tokens } : undefined;
     if (keepalive) {
