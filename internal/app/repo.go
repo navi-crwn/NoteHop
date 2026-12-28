@@ -94,6 +94,7 @@ func (a *App) apiRepo(w http.ResponseWriter, r *http.Request) {
 	s := c.stats
 	c.Unlock()
 	if s == nil {
+		w.Header().Set("Retry-After", strconv.Itoa(int(repoRetry/time.Second)))
 		apiErr(w, http.StatusServiceUnavailable, "err.repo_unavailable")
 		return
 	}

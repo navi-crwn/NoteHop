@@ -241,6 +241,8 @@ body[data-page=home] main::before { content: ""; position: absolute; inset: 0 0 
 .h-stats dd { margin: 0; font: 750 24px var(--h-sans); letter-spacing: -.02em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .h-langbar { display: flex; height: 10px; margin: 16px 0 6px; border-radius: 5px; overflow: hidden; background: var(--panel-2); }
 .h-langbar i { display: block; height: 100%; }
+.h-repo [hidden], .h-repo.no-numbers .h-langbar, .h-repo.no-numbers .h-legend, .h-repo.no-numbers .h-weeks { display: none; }
+.h-repo.no-numbers .h-stats { grid-template-columns: minmax(0, 1fr); }
 .h-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; font: 12px var(--h-mono); color: var(--muted); }
 .h-legend span::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-inline-end: 6px; border-radius: 3px; background: var(--c); }
 .h-weeks { display: grid; grid-template-columns: repeat(26, minmax(0, 1fr)); gap: 4px; margin: 18px 0 8px; }
