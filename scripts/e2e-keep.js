@@ -123,6 +123,14 @@ const R = [], errs = []; const ok = (n, c, i) => R.push((c ? 'PASS' : 'FAIL') + 
     const twin = await p.evaluate(() => { const x = NHNote.meta(); return [x.password, x.max_views, NHNote.body()]; });
     ok('Duplicate keeps the password and the view limit', twin.join() === 'true,3,secret text', twin.join());
 
+    // ---------- encrypting a note that has copies: refused, and the reason is above the open dialog ----------
+    const copied = await make(p, { t: 'Copied', b: 'text', encrypted: false });
+    await open(p, copied); await api(p, 'POST', '/freeze'); await p.click('#act-share'); await p.waitForSelector('#share-dlg[open]'); await p.click('#kind-switch');
+    if (await p.waitForSelector('.confirm-pop .btn.danger, .confirm-pop .btn.primary', { timeout: 1500 }).catch(() => null)) await p.click('.confirm-pop .btn.danger, .confirm-pop .btn.primary');
+    await p.waitForSelector('.toast.err');
+    ok('a basic note with copies is not encrypted, and the message is on top of the dialog',
+      await p.evaluate(() => !NHNote.meta().encrypted && document.getElementById('share-dlg').open && document.getElementById('toasts').matches(':popover-open')), await p.textContent('.toast.err'));
+
     // ---------- "Open it if I'm away" on a note that ends first ----------
     const away = await make(p, { t: 'Away', b: 'text', encrypted: true, extra: { expires_in: 86404 } });
     // Allowed when it is set; each visit of the owner moves the opening time, by now past the end.

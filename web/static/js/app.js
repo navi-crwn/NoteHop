@@ -73,11 +73,18 @@
     return s;
   };
 
+  // Messages go above everything, also above a dialog that is open now: the last thing shown is on top.
+  function raise(box) {
+    if (!box.showPopover) return;
+    if (box.matches(':popover-open')) box.hidePopover();
+    box.showPopover();
+  }
   NH.toast = function (msg, kind) {
     var box = document.getElementById('toasts');
     if (!box) return;
     var t = NH.h('div.toast' + (kind ? '.' + kind : ''), { role: 'status' }, msg);
     box.appendChild(t);
+    raise(box);
     setTimeout(function () { t.classList.add('out'); }, 2600);
     setTimeout(function () { t.remove(); }, 3000);
   };
@@ -215,6 +222,7 @@
     var undo = NH.h('button.btn.sm', { type: 'button' }, NH.t('undo.btn'));
     var t = NH.h('div.toast.undo', { role: 'status' }, NH.h('span', p.tokens ? NH.t('undo.deleted_many', { n: p.tokens.length }) : p.t ? NH.t('undo.deleted_named', { title: p.t }) : NH.t('undo.deleted')), undo);
     box.appendChild(t);
+    raise(box);
     function close() { t.classList.add('out'); setTimeout(function () { t.remove(); }, 400); }
     undo.addEventListener('click', function () {
       clearTimeout(pendingTimer);

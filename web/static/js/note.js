@@ -863,7 +863,7 @@
         copy.addEventListener('click', function () { NH.copy(url, NH.t('share.snapshot_copied')); });
         // Made while the note was basic: its text is still readable without the key.
         var plain = m.encrypted && !s.encrypted;
-        return h('li.link-row', h('span.link-mode', NH.icon('snow'), NH.date(s.created), plain ? h('span.pill.warn', NH.t('share.snapshot_basic')) : null),
+        return h('li.link-row', h('span.link-mode', NH.icon('snow'), h('span.snap-when', h('span', NH.date(s.created)), plain ? h('span.pill.warn', NH.t('share.snapshot_basic')) : null)),
           h('a.link-url', { href: NH.noteURL(s.token, { k: K, a: A }) }, '/' + s.token), h('span.btn-row', copy));
       }));
       if (snaps.some(function (s) { return m.encrypted && !s.encrypted; })) sl.append(h('li.hint', NH.t('share.snapshot_basic_hint')));

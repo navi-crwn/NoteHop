@@ -37,6 +37,7 @@ What changed in NoteHop, newest first, written for the people who use it.
 - **My notes: more than 500 notes.** The list stopped at 500. It now shows all of them, and moving, tagging, exporting and deleting work on any number.
 - **My notes: exports have the ticks and the replies.** Importing puts the replies below the text, with name and date. A web page from the file stays a web page.
 - **Changing the type of a note keeps the ticks.**
+- **Messages are above an open window.** A message that appeared while the Share window was open was behind it and hard to read.
 - **notehop get, ssh and /raw print ticks and replies.** The notehop command can open a note with a content warning when you add -accept-warning.
 - **Inbox: "Stop changes" counts for messages too.** They were still added after that date.
 - **Checklists: ticks from others stay.** Ticks that people set while the owner was writing were lost at the next save.
