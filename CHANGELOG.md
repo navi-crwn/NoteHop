@@ -79,6 +79,10 @@ What changed in NoteHop, newest first, written for the people who use it.
 - **My notes: quick with thousands of notes.** With 5,000 notes the page stood still for almost a second at some letters in the search.
 - **My notes: the details of a note are no longer cut off on a tablet.**
 - **Every page: warnings and small labels are easier to read.** The word "Basic", red messages and the labels in the pictures on the home page were too pale on a light background.
+- **Offline: pages also open when the connection says nothing.** On a train or a hotel network that is connected but does not answer, the page stayed empty. After four seconds you now get the saved copy.
+- **Sign out: saved pages of your account are not shown without a connection.** This also goes for a sign-out in another HOP app.
+- **Installing on your own server: a folder with a space in its name.** The service did not start there, and the commands the scripts print for copying did not work.
+- **Installing on your own server: the self-test asks the new program.** When an older NoteHop still ran on the port, the installer could say that the new one had started and answered.
 - **Control center: it no longer gets the names of links that allow changes.** All links of a note share one key, so a moderator who also had the link for reading could have changed the note. The control center now gets the link for reading, and only the kind of the other links.
 - **Control center: it knows when the owner of a note is suspended.** The page of such a note is not found, and until now the control center still linked to it.
 - **My notes: notes you wrote before signing up are offered.** The question whether to add them to your account was only on the Vault page.
@@ -95,7 +99,7 @@ What changed in NoteHop, newest first, written for the people who use it.
 - **Installing on your own server: a site name may have any character.** With an apostrophe or an ampersand in the name the server did not start.
 - **Installing on your own server: deploy/install.sh stops when the database cannot be copied.** It went on and restarted with the new version. Its messages are in English now.
 - **Installing on your own server: a damaged database is noticed.** notehop backup copied it without a word, with parts of notes missing. update.sh now uses that command when the sqlite3 tool is missing.
-- **Installing on your own server: uninstall.sh --purge deletes only NoteHop's own files.** It deleted the whole data folder, with everything else in it.
+- **Installing on your own server: uninstall.sh deletes only NoteHop's own files.** With --purge it deleted the whole data folder, with everything else in it. It now names each file before it asks, and lists what stays.
 - **Status page: the right version after update.sh with Docker.** It kept showing the version that was installed first.
 - **Installing on your own server: no update without a copy of the database.** update.sh and joining a HOP hub went on when the copy failed. They stop now, check the copy, and include what was written last. They say that there is nothing to copy only when that is certain, also when the database is in a Docker volume.
 - **Installing with Docker: the server starts.** A new install could not write to its data folder and stopped at once with "unable to open database file". It now runs as the owner of that folder. If yours does not start, run install.sh again.

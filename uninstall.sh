@@ -19,6 +19,8 @@ warn() { printf ' %s!%s %s\n' "$Y" "$Z" "$*" >&2; }
 bad()  { printf ' %s✗%s %s\n' "$R" "$Z" "$*" >&2; }
 die()  { bad "$*"; exit 1; }
 have() { command -v "$1" >/dev/null 2>&1; }
+# A path inside a command that is printed for copying: "my notes" becomes my\ notes.
+q()    { printf '%q' "$1"; }
 
 YES=0; DRY=0; STAR=ask; INTERACTIVE=0
 [ -t 0 ] && INTERACTIVE=1
@@ -106,6 +108,7 @@ get_env() {
 }
 
 port_free() {
+  (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null && return 1   # somebody answers; lsof does not show what other users run
   if have lsof; then ! lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1
   elif have ss; then ! ss -ltn "sport = :$1" 2>/dev/null | grep -q LISTEN
   else ! (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; fi
@@ -161,7 +164,7 @@ hop_leave_hub() {
     done
   fi
   if [ -n "$hd" ] && [ -f "$hd/artisan" ]; then
-    if [ "$DRY" = 1 ]; then say "   (dry run) cd $hd && $php artisan hop:app-remove $HOP_SLUG"
+    if [ "$DRY" = 1 ]; then say "   (dry run) cd $(q "$hd") && $php artisan hop:app-remove $HOP_SLUG"
     elif (cd "$hd" && "$php" artisan hop:app-remove "$HOP_SLUG" >/dev/null 2>&1); then ok "Taken off the hub in $hd: its launcher and start-all.sh no longer list $APP"
     else warn "Could not take $APP off the hub in $hd. There, run:  php artisan hop:app-remove $HOP_SLUG"; fi
   elif grep -qE "^$HUB_KEY=.+" .env 2>/dev/null; then
@@ -190,7 +193,7 @@ PURGE=0
 while [ $# -gt 0 ]; do
   case "$1" in
     -y|--yes) YES=1 ;; --dry-run) DRY=1 ;; --purge) PURGE=1 ;;
-    -h|--help) say "Usage: ./uninstall.sh [--purge] [--yes] [--dry-run]"; say "  --purge  also delete .env, the database (attachments are in it) and backups/ (asks you to type the site name)"; exit 0 ;;
+    -h|--help) say "Usage: ./uninstall.sh [--purge] [--yes] [--dry-run]"; say "  --purge  also delete .env, the database (attachments are in it) and its copies in backups/ (asks you to type the site name)"; exit 0 ;;
     *) bad "Unknown option: $1"; exit 2 ;;
   esac; shift
 done
@@ -198,16 +201,28 @@ SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 cd "$SELF_DIR"
 [ -f go.mod ] || die "Run this from the NoteHop folder (go.mod not found here)."
 hdr "Uninstalling NoteHop from $SELF_DIR"
-find_db "$SELF_DIR"; DATADIR=''; DATAFILES=()
+# Everything that goes is named here, file by file. A folder goes only when it is empty after that: the one with the
+# database can be a whole disk with other things on it.
+there() { local f; for f in "$@"; do if [ -f "$f" ] || [ -L "$f" ]; then printf '%s\0' "$f"; fi; done; }
+into() { local f; while IFS= read -r -d '' f; do eval "$1+=(\"\$f\")"; done; }
+PROGRAM=(); DATAFILES=(); COPIES=(); SETTINGS=(); DATADIR=''
+into PROGRAM < <(there bin/notehop start.sh compose.local.yml compose.local.yml.old deploy/generated/notehop.service deploy/generated/notehop.service.old)
+find_db "$SELF_DIR"
 if [ "$DB_UNSURE" = 0 ] || [ -f "$FOUND_DB" ]; then
   DATADIR="$(dirname "$FOUND_DB")"
-  for f in "$FOUND_DB" "$FOUND_DB-wal" "$FOUND_DB-shm" "$DATADIR/ssh_host_ed25519_key" "$DATADIR/ssh_host_ed25519_key.pub"; do if [ -f "$f" ]; then DATAFILES+=("$f"); fi; done
+  if [ -d "$DATADIR" ]; then DATADIR="$(cd "$DATADIR" && pwd)"; FOUND_DB="${DATADIR%/}/$(basename "$FOUND_DB")"; fi
+  into DATAFILES < <(there "$FOUND_DB" "$FOUND_DB-wal" "$FOUND_DB-shm" "${DATADIR%/}/ssh_host_ed25519_key" "${DATADIR%/}/ssh_host_ed25519_key.pub")
 fi
-say "  Will remove:     bin/  start.sh  compose.local.yml  deploy/generated/  (and stop the docker container, if there is one)"
+into COPIES < <(there backups/notehop-*.db backups/notehop-*.db-wal)
+into SETTINGS < <(there .env .env.backup-*)
+say "  Will remove:     the program and its start files (and stop the docker container, if there is one)"
+for f in ${PROGRAM[@]+"${PROGRAM[@]}"}; do say "                   $f"; done
 if [ "$PURGE" = 1 ]; then
-  say "  ${R}Will also delete your data:${Z}  .env and its copies  backups/"
-  if [ "${#DATAFILES[@]}" -gt 0 ]; then for f in "${DATAFILES[@]}"; do say "                   $f"; done
-  else warn "The database was not found${DATADIR:+ in $DATADIR}, so it is not deleted. Look for notehop.db yourself."; fi
+  say "  ${R}Will also delete your data:${Z}"
+  for f in ${SETTINGS[@]+"${SETTINGS[@]}"} ${DATAFILES[@]+"${DATAFILES[@]}"}; do say "                   $f"; done
+  [ "${#COPIES[@]}" = 0 ] || say "                   backups/notehop-*.db (copies of the database: ${#COPIES[@]})"
+  [ -f "$FOUND_DB" ] || warn "The database was not found${DATADIR:+ in $DATADIR}, so it is not deleted. Look for notehop.db yourself."
+  say "  Other files in the same folders stay."
 else
   say "  Will keep:       .env  ${DATADIR:-the data folder} (database and files)  backups/   (run with --purge to remove them too)"
 fi
@@ -217,26 +232,47 @@ if [ "$PURGE" = 1 ] && [ "$YES" = 0 ]; then
   ask CONFIRM_NAME "Type the site name ($NAME) to confirm deleting your data" ""
   [ "$CONFIRM_NAME" = "$NAME" ] || die "Not confirmed: nothing was changed."
 fi
+PORT="$(get_env .env NOTEHOP_ADDR)"; PORT="${PORT##*:}"
 hop_leave_hub
-rm_() { for p in "$@"; do if [ -e "$p" ] || [ -L "$p" ]; then if [ "$DRY" = 1 ]; then say "   (dry run) rm -rf $p"; else rm -rf "$p" && ok "Removed $p"; fi; fi; done; }
+STAYS=0
+rm_() {
+  local p
+  for p in "$@"; do
+    if [ "$DRY" = 1 ]; then say "   (dry run) rm $(q "$p")"
+    elif rm -f "$p"; then ok "Removed $p"
+    else warn "$p could not be removed."; STAYS=1; fi
+  done
+}
+# rmdir_ DIR: only when nothing is left in it, and what is left is named.
+rmdir_() {
+  local rest
+  [ "$DRY" = 0 ] && [ -d "$1" ] && [ "$1" != / ] && [ "$1" != "$HOME" ] || return 0
+  rest="$(ls -A "$1")"
+  if [ -n "$rest" ]; then warn "$1 stays, with what is not NoteHop's: $(printf '%s\n' "$rest" | head -5 | paste -sd, - | sed 's/,/, /g')$([ "$(printf '%s\n' "$rest" | wc -l)" -le 5 ] || echo ' …')"; STAYS=1
+  elif rmdir "$1" 2>/dev/null; then ok "Removed $1"
+  else warn "$1 is empty now, but it could not be removed."; fi
+}
 if [ -f compose.local.yml ] && have docker; then
   if [ "$DRY" = 1 ]; then say "   (dry run) docker compose down"; else docker compose -f compose.local.yml down >/dev/null 2>&1 && ok "Stopped the docker container"; fi
 fi
 if have systemctl && systemctl list-unit-files 2>/dev/null | grep -q '^notehop.service'; then
   warn "A systemd service named notehop is installed. Remove it yourself:  sudo systemctl disable --now notehop && sudo rm /etc/systemd/system/notehop.service && sudo systemctl daemon-reload"
 fi
-rm_ bin start.sh compose.local.yml compose.local.yml.old deploy/generated
+rm_ ${PROGRAM[@]+"${PROGRAM[@]}"}
+rmdir_ bin; rmdir_ deploy/generated
 if [ "$PURGE" = 1 ]; then
-  # Only NoteHop's own files: the folder may hold other things too.
-  if [ "${#DATAFILES[@]}" -gt 0 ]; then rm_ "${DATAFILES[@]}"; fi
-  rm_ .env .env.backup-* backups
-  if [ -n "$DATADIR" ] && [ "$DATADIR" != "$SELF_DIR" ] && [ "$DRY" = 0 ] && [ -d "$DATADIR" ]; then
-    if rmdir "$DATADIR" 2>/dev/null; then ok "Removed $DATADIR"; else warn "$DATADIR stays: there are other files in it."; fi
-  fi
+  rm_ ${DATAFILES[@]+"${DATAFILES[@]}"} ${COPIES[@]+"${COPIES[@]}"} ${SETTINGS[@]+"${SETTINGS[@]}"}
+  rmdir_ backups
+  # Without the database this may be the empty place of a disk that is not connected: then the folder stays.
+  if [ "${#DATAFILES[@]}" -gt 0 ] && [ "$DATADIR" != "$SELF_DIR" ]; then rmdir_ "$DATADIR"; fi
 fi
 hdr "Done"
-if [ "$DRY" = 1 ]; then ok "Dry run finished: nothing was removed"; else ok "NoteHop was removed from this folder."; fi
-say "  The folder itself ($SELF_DIR) is still here: delete it yourself when you are sure:  rm -rf $SELF_DIR"
+if [ "$DRY" = 1 ]; then ok "Dry run finished: nothing was removed"; return 0; fi
+ok "NoteHop was removed from this folder."
+case "$PORT" in ''|*[!0-9]*) ;; *) port_free "$PORT" || warn "Something still runs on port $PORT. If that is NoteHop, stop it (Ctrl+C where it was started)." ;; esac
+if [ "$PURGE" = 0 ]; then say "  The folder itself ($SELF_DIR) is still here, with .env and backups/$(case "$DATADIR/" in "$SELF_DIR/"*) printf ' and the database' ;; esac) in it."
+elif [ "$STAYS" = 1 ]; then say "  The folder itself ($SELF_DIR) is still here. Look at what stays (above) before you delete it."
+else say "  The folder itself is still here: delete it yourself when you are sure:  rm -rf $(q "$SELF_DIR")"; fi
 
 }
 main "$@"; exit $?
