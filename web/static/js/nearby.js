@@ -8,7 +8,7 @@
   var $ = NH.$, h = NH.h;
   if (!window.RTCPeerConnection || !window.WebSocket) { $('#nb-status').textContent = NH.t('nearby.unsupported'); return; }
 
-  var CHUNK = 16 * 1024, MAX_FILE = 1024 * 1024 * 1024;
+  var SLOW = 20000, CHUNK = 16 * 1024, MAX_FILE = 1024 * 1024 * 1024;
   var ws = null, me = '', peers = {}, retry = 0;
   var device = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) ? 'phone' : 'computer';
   var name = NH.store.get('nh_nick', '') || NH.t('nearby.default_name', { n: 10 + Math.floor(Math.random() * 90) });
@@ -76,6 +76,9 @@
         else pc.addIceCandidate(d.c).catch(function () {});
       }
     };
+    // A device whose address cannot be looked up never gets as far as failing: say so instead of "connecting" for ever.
+    // Should it connect after all, onopen puts that right.
+    setTimeout(function () { if (p.state === 'connecting') { p.state = 'failed'; draw(); } }, SLOW);
     draw();
     return p;
   }

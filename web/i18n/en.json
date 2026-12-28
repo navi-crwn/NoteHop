@@ -861,7 +861,6 @@
   "live.chat": "Chat",
   "live.chat_hint": "Encrypted, never stored",
   "live.chat_input": "Message everyone here",
-  "live.draft_copied": "Your unsaved draft was copied to the clipboard; the shared version is shown.",
   "live.follow": "Follow {name}",
   "live.following": "Following {name}",
   "live.guest": "Guest {n}",

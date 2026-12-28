@@ -861,7 +861,6 @@
   "live.chat": "聊天",
   "live.chat_hint": "已加密，不会保存",
   "live.chat_input": "给这里的所有人发消息",
-  "live.draft_copied": "你未保存的草稿已复制到剪贴板，当前显示的是共享版本。",
   "live.follow": "跟随 {name}",
   "live.following": "正在跟随 {name}",
   "live.guest": "访客 {n}",

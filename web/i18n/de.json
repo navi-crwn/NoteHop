@@ -861,7 +861,6 @@
   "live.chat": "Chat",
   "live.chat_hint": "Verschlüsselt, nie gespeichert",
   "live.chat_input": "Nachricht an alle hier",
-  "live.draft_copied": "Dein nicht gespeicherter Entwurf wurde in die Zwischenablage kopiert; die gemeinsame Version wird angezeigt.",
   "live.follow": "{name} folgen",
   "live.following": "Du folgst {name}",
   "live.guest": "Gast {n}",

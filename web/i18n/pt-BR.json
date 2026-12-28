@@ -861,7 +861,6 @@
   "live.chat": "Chat",
   "live.chat_hint": "Criptografado, nunca armazenado",
   "live.chat_input": "Mensagem para todos aqui",
-  "live.draft_copied": "Seu rascunho não salvo foi copiado para a área de transferência; a versão compartilhada está sendo exibida.",
   "live.follow": "Seguir {name}",
   "live.following": "Seguindo {name}",
   "live.guest": "Convidado {n}",
