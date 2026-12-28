@@ -372,32 +372,51 @@
   // Rendered in a sandboxed frame (see mermaid-frame.js), loaded only when a
   // note has a diagram. The source goes there by postMessage, never to the
   // server; the SVG comes back and is shown as an image, so it stays inert.
-  var frame = null, frameReady = null, jobs = {}, jobN = 0;
+  // One at a time, each with a time limit: some sources keep Mermaid busy for ever (a Gantt chart that excludes every
+  // day of the week), and the diagrams after it would never be drawn. Then the frame is thrown away and a new one made.
+  var DRAW_MS = 15000, frame = null, frameReady = null, queue = [], job = null, jobN = 0, endless = {};
   function mermaidFrame() {
     if (!frameReady) frameReady = new Promise(function (ok) {
-      frame = NH.h('iframe.mermaid-frame', { src: '/render/mermaid', sandbox: 'allow-scripts', title: 'Mermaid', 'aria-hidden': 'true', tabindex: '-1' });
+      var mine = frame = NH.h('iframe.mermaid-frame', { src: '/render/mermaid', sandbox: 'allow-scripts', title: 'Mermaid', 'aria-hidden': 'true', tabindex: '-1' });
       window.addEventListener('message', function (e) {
-        if (!frame || e.source !== frame.contentWindow) return;
+        if (mine !== frame || e.source !== frame.contentWindow) return;
         var d = e.data || {};
         if (d.type === 'nh-mermaid-ready') return ok();
-        if (d.type === 'nh-mermaid' && jobs[d.id]) { jobs[d.id](d); delete jobs[d.id]; }
+        if (d.type === 'nh-mermaid' && job && d.id === job.id) drawn(d.svg);
       });
       document.body.appendChild(frame);
     });
     return frameReady;
   }
-  function mermaidBlock(code) {
-    var src = code.textContent, box = NH.h('div.mermaid-box', NH.h('p.faint', NH.t('common.loading')));
-    code.parentNode.replaceWith(box);
-    var dark = (document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')) === 'dark';
+  function drawn(svg) {
+    var j = job;
+    clearTimeout(j.timer);
+    job = null;
+    if (svg) j.box.replaceChildren(NH.h('img', { src: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg), alt: NH.t('md.diagram') }));
+    else j.box.replaceChildren(NH.h('p.calc-err', NH.t('md.diagram_error')), NH.h('pre', NH.h('code', j.src)));
+    nextDiagram();
+  }
+  function nextDiagram() {
+    if (job || !queue.length) return;
+    var j = job = queue.shift();
     mermaidFrame().then(function () {
-      var id = ++jobN;
-      jobs[id] = function (d) {
-        if (d.svg) box.replaceChildren(NH.h('img', { src: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(d.svg), alt: NH.t('md.diagram') }));
-        else box.replaceChildren(NH.h('p.calc-err', NH.t('md.diagram_error')), NH.h('pre', NH.h('code', src)));
-      };
-      frame.contentWindow.postMessage({ type: 'nh-mermaid', id: id, src: src, dark: dark }, '*');
+      // The preview was drawn again while this one waited, or the same text took too long before.
+      if (!j.box.isConnected || endless[j.src]) return drawn('');
+      j.timer = setTimeout(function () {
+        endless[j.src] = true;
+        frame.remove();
+        frame = frameReady = null;
+        drawn('');
+      }, DRAW_MS);
+      frame.contentWindow.postMessage({ type: 'nh-mermaid', id: j.id, src: j.src, dark: j.dark }, '*');
     });
+  }
+  function mermaidBlock(code) {
+    var box = NH.h('div.mermaid-box', NH.h('p.faint', NH.t('common.loading')));
+    var dark = (document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')) === 'dark';
+    queue.push({ id: ++jobN, src: code.textContent, box: box, dark: dark });
+    code.parentNode.replaceWith(box);
+    nextDiagram();
   }
 
   // ---------- polls ----------

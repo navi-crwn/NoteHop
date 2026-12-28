@@ -98,6 +98,16 @@ async function pickMode(p, m) { await p.evaluate(() => { ['opt-who', 'more-modes
   await p.waitForTimeout(300);
   ok('clipper prefill', (await p.inputValue('#title')) === 'Artikel' && (await p.inputValue('.ed-src')).includes('> kutipan penting'));
   const href = await (await b.newPage()).goto(BASE + '/about').then(r => r.text()); ok('about has bookmarklet', /href="javascript:/.test(href));
+  // A chart that Mermaid never finishes must not keep the ones after it waiting. In a browser of its own: it keeps one busy.
+  { const own = await chromium.launch(process.env.NOTEHOP_BROWSER ? { channel: process.env.NOTEHOP_BROWSER } : {}), q = await own.newPage();
+    await q.addInitScript(() => { try { localStorage.setItem('nh_tour', '1'); localStorage.setItem('nh_view', '"write"'); } catch (e) {} });
+    await q.goto(BASE + '/new'); await q.waitForSelector('.ed-src');
+    await q.fill('.ed-src', '```mermaid\ngantt\n  dateFormat YYYY-MM-DD\n  excludes monday,tuesday,wednesday,thursday,friday,saturday,sunday\n  section A\n  Task :a1, 2024-01-01, 3d\n```\n\n```mermaid\nflowchart LR\n  A --> B\n```\n');
+    await q.click('#create'); await q.waitForURL(/#k=/); const u = q.url().replace(/&(a|edit)=[^&]*/g, '');
+    await q.goto('about:blank'); await q.goto(u); await q.waitForSelector('#n-view .mermaid-box img', { timeout: 30000 }).catch(() => {});
+    const boxes = await Promise.race([q.$$eval('#n-view .mermaid-box', xs => xs.map(x => x.querySelector('img') ? 'drawn' : x.querySelector('.calc-err') ? 'error' : 'waiting').join()), new Promise(r => setTimeout(r, 5000, 'the page does not answer'))]);
+    ok('diagrams: one that never ends says so, the next one is drawn', boxes === 'error,drawn', boxes);
+    own.close().catch(() => {}); }
   console.log(R.join('\n')); console.log('errors:', errs); await b.close();
   process.exit(R.some(r => r.startsWith('FAIL')) || errs.length ? 1 : 0);
 })().catch(e => { console.log(R.join('\n')); console.error('FATAL', e.message.split('\n').slice(0, 5).join(' | ')); process.exit(1); });
