@@ -45,7 +45,9 @@ async function context(browser, theme, extra) {
 async function make(p, { title, text, basic, slug }) {
   await p.goto(BASE + '/new?lang=en', { waitUntil: 'networkidle' });
   if (basic) {
+    await p.click('#opt-kind > summary');
     await p.locator('label:has(input[name=kind][value=basic])').click();
+    await p.evaluate(() => { document.querySelector('#opt-kind').open = false; });
     if (slug) await p.fill('#slug', slug);
   }
   await p.fill('#title', title);
