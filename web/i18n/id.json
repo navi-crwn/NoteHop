@@ -178,7 +178,7 @@
   "cmd.embed": "Sematkan catatan",
   "cmd.embed_keys": "sematkan sisipkan catatan langsung",
   "cmd.file": "Lampirkan file",
-  "cmd.file_hint": "terenkripsi, disimpan untuk waktu terbatas",
+  "cmd.file_hint": "terenkripsi",
   "cmd.file_keys": "lampiran unggah gambar foto suara",
   "cmd.form": "Formulir",
   "cmd.form_keys": "formulir survei daftar pertanyaan",

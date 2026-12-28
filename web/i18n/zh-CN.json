@@ -178,7 +178,7 @@
   "cmd.embed": "嵌入笔记",
   "cmd.embed_keys": "嵌入 插入 笔记 引用",
   "cmd.file": "附加文件",
-  "cmd.file_hint": "已加密，限时保存",
+  "cmd.file_hint": "已加密",
   "cmd.file_keys": "附件 上传 图片 照片 音频 视频",
   "cmd.form": "表单",
   "cmd.form_keys": "表单 问卷 调查 报名 问题",

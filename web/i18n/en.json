@@ -178,7 +178,7 @@
   "cmd.embed": "Embed note",
   "cmd.embed_keys": "",
   "cmd.file": "Attach file",
-  "cmd.file_hint": "encrypted, kept for a limited time",
+  "cmd.file_hint": "encrypted",
   "cmd.file_keys": "",
   "cmd.form": "Form",
   "cmd.form_keys": "",

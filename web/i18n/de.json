@@ -178,7 +178,7 @@
   "cmd.embed": "Notiz einbetten",
   "cmd.embed_keys": "",
   "cmd.file": "Datei anhängen",
-  "cmd.file_hint": "verschlüsselt, begrenzt aufbewahrt",
+  "cmd.file_hint": "verschlüsselt",
   "cmd.file_keys": "",
   "cmd.form": "Formular",
   "cmd.form_keys": "",
