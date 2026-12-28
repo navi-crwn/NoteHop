@@ -213,4 +213,4 @@ With single sign-on configured, NoteHop also speaks the HOP App Protocol v1 unde
 
 ## Third-party code
 
-Vendored in `web/static/vendor/`: marked 15.0.12 (MIT), DOMPurify 3.2.6 (Apache-2.0/MPL-2.0), highlight.js 11.11.1 (BSD-3-Clause), qrcode-generator 1.4.4 (MIT), Mermaid 11.12.0 (MIT, runs in a sandboxed frame), Yjs 13.6.27 + lib0 (MIT). Go modules: modernc.org/sqlite (BSD-3-Clause), golang.org/x/crypto (BSD-3-Clause), github.com/coder/websocket (ISC). The fonts are not in this repository: pages load them from `hel.ink/hop-assets`, and they are under the SIL Open Font License.
+Vendored in `web/static/vendor/`: marked 15.0.12 (MIT), DOMPurify 3.5.0 (Apache-2.0/MPL-2.0), highlight.js 11.11.1 (BSD-3-Clause), qrcode-generator 1.4.4 (MIT), Mermaid 11.16.1 (MIT, runs in a sandboxed frame), Yjs 13.6.27 + lib0 (MIT). Go modules: modernc.org/sqlite (BSD-3-Clause), golang.org/x/crypto (BSD-3-Clause), github.com/coder/websocket (ISC). The fonts are not in this repository: pages load them from `hel.ink/hop-assets`, and they are under the SIL Open Font License.
