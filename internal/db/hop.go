@@ -190,7 +190,7 @@ func like(q string) string {
 
 // NoteFilter narrows ListNotes. Zero values mean "any".
 type NoteFilter struct {
-	Token   string // link token or name starts with this
+	Token   string // a read-only link's name starts with this, or any link's name is this
 	Title   string // public notes whose text mentions this (title match is finished in the app layer)
 	OwnerID int64
 	Status  string // encrypted, public, expiring, frozen, burn
@@ -204,7 +204,7 @@ func (d *DB) ListNotes(f NoteFilter) ([]Note, error) {
 		where, args = append(where, `n.id < ?`), append(args, f.Cursor)
 	}
 	if f.Token != "" {
-		where, args = append(where, `EXISTS (SELECT 1 FROM links l WHERE l.note_id = n.id AND l.token LIKE ?)`), append(args, like(f.Token)+"%")
+		where, args = append(where, `EXISTS (SELECT 1 FROM links l WHERE l.note_id = n.id AND (l.token = ? OR (l.mode = 'read' AND l.token LIKE ?)))`), append(args, f.Token, like(f.Token)+"%")
 	}
 	if f.Title != "" {
 		where, args = append(where, `n.encrypted = 0 AND n.password = 0 AND n.content LIKE ?`), append(args, "%"+like(f.Title)+"%")
