@@ -119,6 +119,20 @@ func (d *DB) SetInbox(in Inbox) error {
 	return err
 }
 
+// BlockInbox switches a note's inbox off for good, or allows one again (the control center's decision, not the owner's).
+func (d *DB) BlockInbox(noteID int64, blocked bool) error {
+	if err := deleted(d.Exec(`UPDATE notes SET inbox_blocked = ? WHERE id = ?`, blocked, noteID)); err != nil || !blocked {
+		return err
+	}
+	return d.DeleteInbox(noteID)
+}
+
+func (d *DB) InboxBlocked(noteID int64) (bool, error) {
+	var b bool
+	err := d.QueryRow(`SELECT inbox_blocked FROM notes WHERE id = ?`, noteID).Scan(&b)
+	return b, err
+}
+
 func (d *DB) DeleteInbox(noteID int64) error {
 	_, err := d.Exec(`DELETE FROM inboxes WHERE note_id = ?`, noteID)
 	return err

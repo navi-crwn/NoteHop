@@ -184,7 +184,7 @@ func (a *App) hopNote(w http.ResponseWriter, r *http.Request, _ []byte) {
 	row["inbox"], row["watch"] = inboxErr == nil, cfg.Watch != ""
 	row["snapshots"], _ = a.db.Snapshots(n.ID)
 	row["parent"] = a.db.ParentToken(n)
-	row["actions"] = []string{"delete", "takedown", "freeze", "set_expiry", "release_slug", "disable_inbox", "disable_watch", "mark_nsfw", "unmark_nsfw", "mark_sensitive"}
+	row["actions"] = []string{"delete", "takedown", "freeze", "set_expiry", "release_slug", "disable_inbox", "allow_inbox", "disable_watch", "mark_nsfw", "unmark_nsfw", "mark_sensitive"}
 	hopOK(w, row)
 }
 
@@ -241,7 +241,9 @@ func (a *App) noteAction(n *db.Note, q actionReq) (map[string]any, error) {
 		a.db.ReleaseSlug(slug)
 		return map[string]any{"slug": slug, "released": true}, nil
 	case "disable_inbox":
-		return map[string]any{"id": id, "inbox": false}, a.db.DeleteInbox(n.ID)
+		return map[string]any{"id": id, "inbox": false}, a.db.BlockInbox(n.ID, true) // the owner cannot switch it on again
+	case "allow_inbox":
+		return map[string]any{"id": id, "inbox_allowed": true}, a.db.BlockInbox(n.ID, false)
 	case "disable_watch":
 		cfg := parseConfig(n.Config)
 		cfg.Watch, cfg.WatchKey = "", ""

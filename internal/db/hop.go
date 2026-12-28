@@ -48,13 +48,20 @@ func (d *DB) SetStatus(userID int64, status string) error {
 	return deleted(d.Exec(`UPDATE users SET status = ? WHERE id = ?`, status, userID))
 }
 
-// SetUsername renames an account; ErrTaken when the name is in use.
-func (d *DB) SetUsername(userID int64, username string) error {
-	_, err := d.Exec(`UPDATE users SET username = ? WHERE id = ?`, username, userID)
-	if isUnique(err) {
-		return ErrTaken
+// SetHubTimes records when the account server made the newest status and profile applied to an account (unix
+// milliseconds by its clock), so an older message that arrives late changes nothing. 0 leaves a value as it is.
+func (d *DB) SetHubTimes(userID, statusAt, profileAt int64) error {
+	return deleted(d.Exec(`UPDATE users SET status_at = MAX(status_at, ?), profile_at = MAX(profile_at, ?) WHERE id = ?`, statusAt, profileAt, userID))
+}
+
+// OwnerSuspended reports whether the account a note belongs to is suspended.
+func (d *DB) OwnerSuspended(n *Note) (bool, error) {
+	if !n.OwnerID.Valid {
+		return false, nil
 	}
-	return err
+	var c int
+	err := d.QueryRow(`SELECT COUNT(*) FROM users WHERE id = ? AND status = ?`, n.OwnerID.Int64, StatusSuspended).Scan(&c)
+	return c > 0, err
 }
 
 // ClearVaultCheck forgets the vault phrase check so the account sets a new
@@ -110,6 +117,28 @@ func (d *DB) DeleteUser(userID int64) error {
 		return err
 	}
 	if _, err := tx.Exec(`UPDATE admin_seeds SET user_id = 0 WHERE user_id = ?`, userID); err != nil {
+		return err
+	}
+	// The name stays reserved for a while, so nobody can pass for this person the next day. What is kept is the name, the
+	// date and a hash of the HOP ID, by which the same person can have it back.
+	var name, sso string
+	if err := tx.QueryRow(`SELECT username, COALESCE(sso_id, '') FROM users WHERE id = ?`, userID).Scan(&name, &sso); err != nil {
+		if isNoRows(err) {
+			return ErrNotFound
+		}
+		return err
+	}
+	owner := ""
+	if sso != "" {
+		owner = nameOwner(sso, userID)
+	}
+	if _, err := tx.Exec(`UPDATE old_names SET user_id = 0, owner = ? WHERE user_id = ?`, owner, userID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`INSERT OR REPLACE INTO old_names (name, user_id, owner, at) VALUES (?, 0, ?, ?)`, name, owner, now()); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`DELETE FROM old_names WHERE user_id = 0 AND at < ?`, now()-NameHoldDays*86400); err != nil {
 		return err
 	}
 	if err := deleted(tx.Exec(`DELETE FROM users WHERE id = ?`, userID)); err != nil {
@@ -392,24 +421,22 @@ func (d *DB) Audits(cursor int64, limit int) ([]Audit, error) {
 	return out, rows.Err()
 }
 
-// FirstEvent remembers an event id and reports whether it was new, so a
-// retried webhook is answered without acting twice.
-func (d *DB) FirstEvent(id string) (bool, error) {
-	_, err := d.Exec(`INSERT INTO hop_events_seen (id, at) VALUES (?, ?)`, id, now())
-	if isUnique(err) {
-		return false, nil
-	}
-	if err != nil {
-		return false, err
+// EventSeen reports whether an event was already handled, so a delivery that comes twice is answered without acting twice.
+func (d *DB) EventSeen(id string) (bool, error) {
+	var n int
+	err := d.QueryRow(`SELECT COUNT(*) FROM hop_events_seen WHERE id = ?`, id).Scan(&n)
+	return n > 0, err
+}
+
+// MarkEvent records an event as handled. Called after the change it asked for: when the server stops in between, the
+// event comes again and is applied again, which changes nothing, and it is never lost.
+func (d *DB) MarkEvent(id string) error {
+	if _, err := d.Exec(`INSERT OR IGNORE INTO hop_events_seen (id, at) VALUES (?, ?)`, id, now()); err != nil {
+		return err
 	}
 	// Keep the table small: ids older than a month are of no use to anyone.
 	_, _ = d.Exec(`DELETE FROM hop_events_seen WHERE at < ?`, now()-30*86400)
-	return true, nil
-}
-
-// ForgetEvent lets an event be delivered again after handling it failed.
-func (d *DB) ForgetEvent(id string) {
-	_, _ = d.Exec(`DELETE FROM hop_events_seen WHERE id = ?`, id)
+	return nil
 }
 
 // Setting returns a run-time setting, or ok=false when it was never set.

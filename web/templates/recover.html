@@ -2,13 +2,15 @@
 {{define "content"}}
 {{$sso := and .User .User.SSOID}}
 <section class="wrap auth-wrap">
-  <form class="card auth" id="rec-form"{{if $sso}} data-sso="{{.User.SSOID}}" data-user="{{.User.Username}}"{{end}}>
+  <form class="card auth" id="rec-form"{{if $sso}} data-sso="{{.User.SSOID}}" data-user="{{.User.Username}}" data-salts="{{.RecoverSalts}}"{{if .RecoverLegacy}} data-legacy="1"{{end}}{{end}}>
     <h1>{{if $sso}}{{.L.T "rec.title_sso"}}{{else}}{{.L.T "rec.title"}}{{end}}</h1>
     <p class="muted">{{.L.T "rec.lead"}}</p>
     <ol class="steps2" aria-label="{{.L.T "rec.steps"}}"><li class="on" id="st1">{{.L.T "rec.step1"}}</li><li id="st2">{{if $sso}}{{.L.T "rec.step2_sso"}}{{else}}{{.L.T "rec.step2"}}{{end}}</li></ol>
     <div id="rec-step1">
       {{if not $sso}}<div class="field"><label for="username">{{.L.T "auth.username"}}</label><input type="text" id="username" autocomplete="username" autocapitalize="off" spellcheck="false" required{{with .User}} value="{{.Username}}"{{end}}></div>{{end}}
       <div class="field"><label for="code">{{.L.T "rec.code"}}</label><input type="text" id="code" class="mono" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX" required></div>
+      {{if .RecoverLegacy}}<!-- codes from before a rename may belong to a name nobody here knows: asked for when it is not certain, or after a code did not fit -->
+      <div class="field{{if not .RecoverUnsure}} hide{{end}}" id="old-name-field"><label for="old-name">{{.L.T "rec.old_name"}}</label><input type="text" id="old-name" autocomplete="off" autocapitalize="off" spellcheck="false"><span class="hint">{{.L.T "rec.old_name_hint"}}</span></div>{{end}}
     </div>
     <div id="rec-step2" class="hide">
       <p class="done-box"><svg><use href="#i-tick"/></svg><span id="rec-ok"></span></p>

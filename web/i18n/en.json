@@ -1754,7 +1754,7 @@
   "link.f2_h": "Your password becomes your vault key",
   "link.f2_p": "In a new browser you type it once to open your private notes. You can change it later on this page.",
   "link.f3_h": "Everything else stays",
-  "link.f3_p": "Your username, notes, links and recovery codes stay with this account.",
+  "link.f3_p": "Your notes, links and recovery codes stay with this account. Your username follows your {name}.",
   "link.go": "Link and sign in with it",
   "link.cancel": "Don’t link",
   "link.taken": "The {name} account {email} already has its own NoteHop account, “{user}”. Accounts are never merged. Sign in with {name} to use that account, or sign in to {name} with another address and try again.",
@@ -1762,5 +1762,10 @@
   "err.link_no_account": "Only an account that signs in with a NoteHop username and password can be linked. Sign in with it first.",
   "err.link_expired": "The sign-in for linking has expired. Start again.",
   "err.link_taken": "This HOP ID already has its own NoteHop account. Accounts are never merged.",
-  "err.login_use_hopid": "This account signs in with {name}. Use the {name} button."
+  "err.login_use_hopid": "This account signs in with {name}. Use the {name} button.",
+  "sec.unsure": "Your username has changed, and your recovery codes may still belong to the old one. Make new codes now, while your vault key still works. If you ever need the old codes, type the username you had back then on the recovery page.",
+  "rec.old_name": "Username when you made the codes (optional)",
+  "rec.old_name_hint": "If your username has changed since then, older codes need the one you had.",
+  "profile.hidden": "Not shown: in your HOP ID settings you chose not to say who made what you share.",
+  "err.inbox_blocked": "The people who run this site switched off the inbox of this note."
 }

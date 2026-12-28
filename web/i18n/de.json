@@ -1754,7 +1754,7 @@
   "link.f2_h": "Dein Passwort wird zum Tresorschlüssel",
   "link.f2_p": "In einem neuen Browser tippst du sie einmal ein, um deine privaten Notizen zu öffnen. Du kannst sie später auf dieser Seite ändern.",
   "link.f3_h": "Alles andere bleibt",
-  "link.f3_p": "Benutzername, Notizen, Links und Wiederherstellungscodes bleiben bei diesem Konto.",
+  "link.f3_p": "Deine Notizen, Links und Wiederherstellungscodes bleiben bei diesem Konto. Dein Benutzername richtet sich nach deiner {name}.",
   "link.go": "Verknüpfen und damit anmelden",
   "link.cancel": "Nicht verknüpfen",
   "link.taken": "Das {name}-Konto {email} hat schon ein eigenes NoteHop-Konto, „{user}“. Konten werden nie zusammengelegt. Melde dich mit {name} an, um jenes Konto zu nutzen, oder melde dich bei {name} mit einer anderen Adresse an und versuch es noch einmal.",
@@ -1762,5 +1762,10 @@
   "err.link_no_account": "Verknüpfen lässt sich nur ein Konto, das sich mit NoteHop-Benutzername und Passwort anmeldet. Melde dich zuerst damit an.",
   "err.link_expired": "Die Anmeldung zum Verknüpfen ist abgelaufen. Fang noch einmal an.",
   "err.link_taken": "Diese HOP ID hat schon ein eigenes NoteHop-Konto. Konten werden nie zusammengelegt.",
-  "err.login_use_hopid": "Dieses Konto meldet sich mit {name} an. Nutze den {name}-Button."
+  "err.login_use_hopid": "Dieses Konto meldet sich mit {name} an. Nutze den {name}-Button.",
+  "sec.unsure": "Dein Benutzername hat sich geändert, und deine Wiederherstellungscodes gehören vielleicht noch zum alten. Erstelle jetzt neue Codes, solange dein Tresorschlüssel noch funktioniert. Falls du die alten Codes einmal brauchst, gib auf der Wiederherstellungsseite deinen damaligen Benutzernamen ein.",
+  "rec.old_name": "Benutzername, als du die Codes erstellt hast (optional)",
+  "rec.old_name_hint": "Hat sich dein Benutzername seitdem geändert, brauchen ältere Codes den damaligen.",
+  "profile.hidden": "Nicht sichtbar: In deinen HOP-ID-Einstellungen soll nicht stehen, von wem deine geteilten Inhalte sind.",
+  "err.inbox_blocked": "Die Betreiber dieser Seite haben den Posteingang dieser Notiz abgeschaltet."
 }

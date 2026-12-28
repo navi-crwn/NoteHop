@@ -279,7 +279,7 @@ func (a *App) apiLive(w http.ResponseWriter, r *http.Request) {
 	}
 	// The note or this link can be deleted between the checks above and the
 	// join, after any close already ran. Look once more now that we are in.
-	if _, _, err := a.db.NoteByLink(x.link.Token); err != nil {
+	if _, _, err := a.noteByLink(x.link.Token); err != nil {
 		a.live.leave(n.ID, room, p)
 		c.Close(websocket.StatusPolicyViolation, "gone")
 		return
@@ -353,7 +353,7 @@ func (a *App) apiLive(w http.ResponseWriter, r *http.Request) {
 		// A scheduled lock or a freeze can start mid-session.
 		if p.write && now.Sub(checked) > liveRecheck {
 			checked = now
-			if fresh, _, err := a.db.NoteByLink(r.PathValue("token")); err != nil || fresh.Frozen {
+			if fresh, _, err := a.noteByLink(r.PathValue("token")); err != nil || fresh.Frozen {
 				return
 			} else {
 				x.note = fresh

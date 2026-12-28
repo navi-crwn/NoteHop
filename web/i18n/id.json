@@ -1754,7 +1754,7 @@
   "link.f2_h": "Kata sandimu jadi kunci brankas",
   "link.f2_p": "Di browser baru, kamu mengetiknya sekali untuk membuka catatan pribadimu. Kamu bisa menggantinya nanti di halaman ini.",
   "link.f3_h": "Selebihnya tetap",
-  "link.f3_p": "Nama pengguna, catatan, tautan, dan kode pemulihanmu tetap ada di akun ini.",
+  "link.f3_p": "Catatan, tautan, dan kode pemulihanmu tetap di akun ini. Nama penggunamu mengikuti {name}.",
   "link.go": "Tautkan dan masuk",
   "link.cancel": "Jangan tautkan",
   "link.taken": "Akun {name} {email} sudah punya akun NoteHop sendiri, “{user}”. Akun tidak pernah digabung. Masuk dengan {name} untuk memakai akun itu, atau masuk ke {name} dengan alamat lain lalu coba lagi.",
@@ -1762,5 +1762,10 @@
   "err.link_no_account": "Hanya akun yang masuk dengan nama pengguna dan kata sandi NoteHop yang bisa ditautkan. Masuk dengan akun itu dulu.",
   "err.link_expired": "Masuk untuk menautkan sudah kedaluwarsa. Mulai lagi.",
   "err.link_taken": "HOP ID ini sudah punya akun NoteHop sendiri. Akun tidak pernah digabung.",
-  "err.login_use_hopid": "Akun ini masuk dengan {name}. Pakai tombol {name}."
+  "err.login_use_hopid": "Akun ini masuk dengan {name}. Pakai tombol {name}.",
+  "sec.unsure": "Nama penggunamu pernah berubah, dan kode pemulihanmu mungkin masih terikat ke nama yang lama. Buat kode baru sekarang selagi kunci brankasmu masih berfungsi. Kalau suatu saat butuh kode lama, tulis nama pengguna yang dulu di halaman pemulihan.",
+  "rec.old_name": "Nama pengguna saat kode dibuat (opsional)",
+  "rec.old_name_hint": "Kalau nama penggunamu sudah berubah sejak itu, kode lama butuh nama yang dulu.",
+  "profile.hidden": "Tidak ditampilkan: di pengaturan HOP ID kamu memilih untuk tidak menyebut siapa pembuat yang kamu bagikan.",
+  "err.inbox_blocked": "Pengelola situs ini mematikan kotak masuk catatan ini."
 }

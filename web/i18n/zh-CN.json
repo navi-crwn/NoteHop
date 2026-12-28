@@ -1754,7 +1754,7 @@
   "link.f2_h": "你的密码将成为保险库密钥",
   "link.f2_p": "在新浏览器中输入一次即可打开私密笔记，之后可在本页修改。",
   "link.f3_h": "其他一切保持不变",
-  "link.f3_p": "你的用户名、笔记、链接和恢复码都保留在此账户中。",
+  "link.f3_p": "你的笔记、链接和恢复码会保留在此账户中。用户名将与你的 {name} 保持一致。",
   "link.go": "关联并登录",
   "link.cancel": "不关联",
   "link.taken": "{name} 账户 {email} 已有自己的 NoteHop 账户“{user}”。账户永远不会合并。请用 {name} 登录以使用该账户，或用另一个地址登录 {name} 后重试。",
@@ -1762,5 +1762,10 @@
   "err.link_no_account": "只有使用 NoteHop 用户名和密码登录的账户才能关联。请先用该账户登录。",
   "err.link_expired": "用于关联的登录已过期，请重新开始。",
   "err.link_taken": "此 HOP ID 已有自己的 NoteHop 账户。账户永远不会合并。",
-  "err.login_use_hopid": "此账户使用 {name} 登录，请点击 {name} 按钮。"
+  "err.login_use_hopid": "此账户使用 {name} 登录，请点击 {name} 按钮。",
+  "sec.unsure": "你的用户名改过，恢复码可能仍与旧用户名绑定。请趁保险库密钥还能用，现在就生成新的恢复码。如果以后需要使用旧恢复码，请在恢复页面填写当时的用户名。",
+  "rec.old_name": "生成恢复码时的用户名（选填）",
+  "rec.old_name_hint": "如果此后改过用户名，旧恢复码需要当时的用户名。",
+  "profile.hidden": "未显示：你在 HOP ID 设置中选择了不公开分享内容的作者。",
+  "err.inbox_blocked": "本站管理员已关闭此笔记的收件箱。"
 }

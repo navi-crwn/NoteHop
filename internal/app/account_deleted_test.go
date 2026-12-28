@@ -136,6 +136,10 @@ func TestDeletedAdminNameGrantsNothing(t *testing.T) {
 	if code, env := deletedEvent(t, e, "del-a", "9100"); code != 200 {
 		t.Fatalf("account.deleted: %d %v", code, env)
 	}
+	// The name is held for a while; this is about the day it is free again.
+	if _, err := e.db.Exec(`UPDATE old_names SET at = 1`); err != nil {
+		t.Fatal(err)
+	}
 	u, err := e.db.CreateUser(name, "h")
 	if err != nil {
 		t.Fatal(err)

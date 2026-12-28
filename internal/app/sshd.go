@@ -208,7 +208,7 @@ func (a *App) createPublic(title, body string) (share, admin string, err error) 
 }
 
 func (a *App) sshGet(ref string) string {
-	n, _, err := a.db.NoteByLink(nhclient.Token(ref))
+	n, _, err := a.noteByLink(nhclient.Token(ref))
 	if err != nil {
 		return "error: not found\n"
 	}

@@ -1754,7 +1754,7 @@
   "link.f2_h": "Votre mot de passe devient la clé du coffre",
   "link.f2_p": "Dans un nouveau navigateur, vous la tapez une fois pour ouvrir vos notes privées. Vous pourrez la changer plus tard sur cette page.",
   "link.f3_h": "Tout le reste est conservé",
-  "link.f3_p": "Votre nom d’utilisateur, vos notes, liens et codes de récupération restent sur ce compte.",
+  "link.f3_p": "Vos notes, liens et codes de récupération restent sur ce compte. Votre nom d’utilisateur devient celui de votre {name}.",
   "link.go": "Associer et se connecter",
   "link.cancel": "Ne pas associer",
   "link.taken": "Le compte {name} {email} a déjà son propre compte NoteHop, « {user} ». Les comptes ne sont jamais fusionnés. Connectez-vous avec {name} pour utiliser ce compte, ou connectez-vous à {name} avec une autre adresse et réessayez.",
@@ -1762,5 +1762,10 @@
   "err.link_no_account": "Seul un compte qui se connecte avec un nom d’utilisateur et un mot de passe NoteHop peut être associé. Connectez-vous d’abord avec.",
   "err.link_expired": "La connexion pour l’association a expiré. Recommencez.",
   "err.link_taken": "Ce HOP ID a déjà son propre compte NoteHop. Les comptes ne sont jamais fusionnés.",
-  "err.login_use_hopid": "Ce compte se connecte avec {name}. Utilisez le bouton {name}."
+  "err.login_use_hopid": "Ce compte se connecte avec {name}. Utilisez le bouton {name}.",
+  "sec.unsure": "Votre nom d’utilisateur a changé, et vos codes de récupération sont peut-être encore liés à l’ancien. Créez de nouveaux codes maintenant, tant que votre clé de coffre fonctionne encore. Si vous avez un jour besoin des anciens, saisissez sur la page de récupération le nom que vous aviez alors.",
+  "rec.old_name": "Nom d’utilisateur au moment de créer les codes (facultatif)",
+  "rec.old_name_hint": "Si votre nom d’utilisateur a changé depuis, les anciens codes ont besoin de celui que vous aviez.",
+  "profile.hidden": "Non affichée : dans les réglages de votre HOP ID, vous avez choisi de ne pas dire qui a créé ce que vous partagez.",
+  "err.inbox_blocked": "Les responsables de ce site ont désactivé la boîte de réception de cette note."
 }

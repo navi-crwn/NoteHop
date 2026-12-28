@@ -1754,7 +1754,7 @@
   "link.f2_h": "Tu contraseña pasa a ser la llave de la bóveda",
   "link.f2_p": "En un navegador nuevo la escribes una vez para abrir tus notas privadas. Puedes cambiarla después en esta página.",
   "link.f3_h": "Todo lo demás se queda",
-  "link.f3_p": "Tu nombre de usuario, notas, enlaces y códigos de recuperación siguen en esta cuenta.",
+  "link.f3_p": "Tus notas, enlaces y códigos de recuperación se quedan en esta cuenta. Tu nombre de usuario pasa a ser el de tu {name}.",
   "link.go": "Vincular y entrar con ella",
   "link.cancel": "No vincular",
   "link.taken": "La cuenta de {name} {email} ya tiene su propia cuenta de NoteHop, «{user}». Las cuentas nunca se fusionan. Entra con {name} para usar esa cuenta, o entra en {name} con otra dirección y vuelve a intentarlo.",
@@ -1762,5 +1762,10 @@
   "err.link_no_account": "Solo se puede vincular una cuenta que entra con usuario y contraseña de NoteHop. Entra con ella primero.",
   "err.link_expired": "El acceso para vincular ha caducado. Empieza de nuevo.",
   "err.link_taken": "Esta HOP ID ya tiene su propia cuenta de NoteHop. Las cuentas nunca se fusionan.",
-  "err.login_use_hopid": "Esta cuenta entra con {name}. Usa el botón de {name}."
+  "err.login_use_hopid": "Esta cuenta entra con {name}. Usa el botón de {name}.",
+  "sec.unsure": "Tu nombre de usuario ha cambiado y es posible que tus códigos de recuperación sigan vinculados al anterior. Crea códigos nuevos ahora, mientras tu clave de la bóveda todavía funciona. Si alguna vez necesitas los antiguos, escribe en la página de recuperación el nombre de usuario que tenías entonces.",
+  "rec.old_name": "Nombre de usuario cuando creaste los códigos (opcional)",
+  "rec.old_name_hint": "Si tu nombre de usuario ha cambiado desde entonces, los códigos antiguos necesitan el que tenías.",
+  "profile.hidden": "No se muestra: en los ajustes de tu HOP ID elegiste no decir quién hizo lo que compartes.",
+  "err.inbox_blocked": "Los responsables de este sitio desactivaron el buzón de esta nota."
 }

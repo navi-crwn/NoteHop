@@ -123,7 +123,7 @@ func noRedirect(t *testing.T, srv *httptest.Server) *client {
 
 func ticketFor(sub, state string) string {
 	n := time.Now().Unix()
-	return signTicket(ssoTicket{Sub: sub, Email: "Budi.Santoso@example.com", Name: "Budi", State: state,
+	return signTicket(ssoTicket{Sub: sub, Email: "Budi.Santoso@example.com", Username: "budi.s", Name: "Budi", State: state,
 		Jti: randToken(16), Iat: n, Exp: n + 120}, testSecret)
 }
 
@@ -159,7 +159,7 @@ func TestSSOLoginAndVault(t *testing.T) {
 		t.Fatalf("callback: %d %q", code, loc)
 	}
 	code, m, _ := c.do("GET", "/api/me", nil, nil)
-	if code != 200 || m["username"] != "budi_santoso" {
+	if code != 200 || m["username"] != "budi.s" {
 		t.Fatalf("me: %d %v", code, m)
 	}
 	// A ticket works once.
@@ -201,12 +201,12 @@ func TestSSOLoginAndVault(t *testing.T) {
 	if code, _ := ssoCallback(t, d, ticketFor("42", ssoStart(t, d, "/"))); code != http.StatusSeeOther {
 		t.Fatalf("second device: %d", code)
 	}
-	if _, m, _ := d.do("GET", "/api/me", nil, nil); m["username"] != "budi_santoso" {
+	if _, m, _ := d.do("GET", "/api/me", nil, nil); m["username"] != "budi.s" {
 		t.Fatalf("second device user: %v", m)
 	}
 	e := noRedirect(t, srv)
 	ssoCallback(t, e, ticketFor("43", ssoStart(t, e, "/")))
-	if _, m, _ := e.do("GET", "/api/me", nil, nil); !strings.HasPrefix(m["username"].(string), "budi_santoso_") {
+	if _, m, _ := e.do("GET", "/api/me", nil, nil); !strings.HasPrefix(m["username"].(string), "user_") {
 		t.Fatalf("second user: %v", m)
 	}
 	// SSO accounts have no password, so password login never works for them.

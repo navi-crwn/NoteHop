@@ -41,6 +41,14 @@ func (a *App) apiInboxOn(w http.ResponseWriter, r *http.Request) {
 		apiErr(w, http.StatusForbidden, "err.frozen")
 		return
 	}
+	if off, err := a.db.InboxBlocked(x.note.ID); err != nil || off {
+		if err != nil {
+			apiErr(w, http.StatusInternalServerError, "err.config_failed")
+			return
+		}
+		apiErr(w, http.StatusForbidden, "err.inbox_blocked")
+		return
+	}
 	var q struct {
 		Pub  string `json:"pub"`
 		Priv string `json:"priv"`

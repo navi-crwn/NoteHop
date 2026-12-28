@@ -116,8 +116,25 @@ func (x access) can(modes ...string) bool {
 	return false
 }
 
+// noteByLink finds the note behind a link. A basic note of a suspended account is not there for anybody: its text is
+// public and readable here, like the /@name page that lists it. An encrypted note stays: the server cannot tell what
+// is in it, and only people who were given its key can read it.
+func (a *App) noteByLink(token string) (*db.Note, *db.Link, error) {
+	n, l, err := a.db.NoteByLink(token)
+	if err != nil || n.Encrypted {
+		return n, l, err
+	}
+	switch off, err := a.db.OwnerSuspended(n); {
+	case err != nil:
+		return nil, nil, err
+	case off:
+		return nil, nil, db.ErrNotFound
+	}
+	return n, l, nil
+}
+
 func (a *App) access(w http.ResponseWriter, r *http.Request) (access, bool) {
-	n, l, err := a.db.NoteByLink(r.PathValue("token"))
+	n, l, err := a.noteByLink(r.PathValue("token"))
 	if err != nil {
 		if !errors.Is(err, db.ErrNotFound) {
 			log.Printf("note lookup: %v", err)
@@ -523,7 +540,7 @@ func (a *App) apiOpen(w http.ResponseWriter, r *http.Request) {
 // raw serves plain text for curl. Encrypted notes can't be decrypted here,
 // so they explain that instead of pretending.
 func (a *App) raw(w http.ResponseWriter, r *http.Request) {
-	n, _, err := a.db.NoteByLink(r.PathValue("token"))
+	n, _, err := a.noteByLink(r.PathValue("token"))
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	if err != nil {
@@ -858,7 +875,7 @@ func (a *App) gateConfirm(w http.ResponseWriter, r *http.Request) {
 	if tok == "" {
 		tok = r.PathValue("at")
 	}
-	_, _, err := a.db.NoteByLink(tok)
+	_, _, err := a.noteByLink(tok)
 	if err != nil {
 		a.notFound(w, r)
 		return

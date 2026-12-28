@@ -98,6 +98,10 @@ func Open(path string) (*DB, error) {
 		sdb.Close()
 		return nil, err
 	}
+	if err := d.fillRecoverySalts(); err != nil {
+		sdb.Close()
+		return nil, fmt.Errorf("recovery codes: %w", err)
+	}
 	return d, nil
 }
 
@@ -214,6 +218,22 @@ var migrations = []string{
 	// plain text the server can read, also for an encrypted note (the page says so where they are typed).
 	`CREATE TABLE note_labels (note_id INTEGER PRIMARY KEY REFERENCES notes(id) ON DELETE CASCADE,
 		folder TEXT NOT NULL DEFAULT '', tags TEXT NOT NULL DEFAULT '[]');`,
+	// 20: names can change, recovery codes must not notice.
+	//   recovery_codes.salt  what the browser mixed into the codes ("sub/<HOP ID>", or the username of a password
+	//                        account); '' when it is not certain, and then names lists every name it may have been
+	//                        (names.go fills both for older codes).
+	//   old_names            a name an account gave up: kept from others for a while, and /@name leads to the new one.
+	//   status_at, profile_at  when the hub made the newest status and profile applied here (unix ms, its clock).
+	//   show_owner           the hub's "say who made what I share"; off hides /@name.
+	//   inbox_blocked        the control center switched the note's inbox off, so its owner cannot switch it on.
+	`ALTER TABLE recovery_codes ADD COLUMN salt TEXT NOT NULL DEFAULT '';
+	ALTER TABLE recovery_codes ADD COLUMN names TEXT NOT NULL DEFAULT '';
+	CREATE TABLE old_names (name TEXT PRIMARY KEY, user_id INTEGER NOT NULL, owner TEXT NOT NULL, at INTEGER NOT NULL);
+	CREATE INDEX old_names_user ON old_names(user_id);
+	ALTER TABLE users ADD COLUMN status_at INTEGER NOT NULL DEFAULT 0;
+	ALTER TABLE users ADD COLUMN profile_at INTEGER NOT NULL DEFAULT 0;
+	ALTER TABLE users ADD COLUMN show_owner INTEGER NOT NULL DEFAULT 1;
+	ALTER TABLE notes ADD COLUMN inbox_blocked INTEGER NOT NULL DEFAULT 0;`,
 }
 
 // migrate applies pending migrations, each in its own transaction together
@@ -683,6 +703,9 @@ type User struct {
 	Role        string // "admin" or "user" (migration 9)
 	Status      string // "active" or "suspended"
 	VaultEpoch  int64  // raised by every vault reset (migration 16)
+	StatusAt    int64  // when the hub made the status and the profile held here (migration 20)
+	ProfileAt   int64
+	ShowOwner   bool // off: nothing public says who this is
 }
 
 // Account roles and statuses.
@@ -693,11 +716,11 @@ const (
 	StatusSuspended = "suspended"
 )
 
-const userCols = `u.id, u.username, u.auth_hash, u.created, COALESCE(u.sso_id, ''), u.email, u.display_name, u.avatar, u.vault_check, u.vault_wrap, u.role, u.status, u.vault_epoch`
+const userCols = `u.id, u.username, u.auth_hash, u.created, COALESCE(u.sso_id, ''), u.email, u.display_name, u.avatar, u.vault_check, u.vault_wrap, u.role, u.status, u.vault_epoch, u.status_at, u.profile_at, u.show_owner`
 
 func scanUser(row interface{ Scan(...any) error }) (*User, error) {
 	u := &User{}
-	err := row.Scan(&u.ID, &u.Username, &u.AuthHash, &u.Created, &u.SSOID, &u.Email, &u.DisplayName, &u.Avatar, &u.VaultCheck, &u.VaultWrap, &u.Role, &u.Status, &u.VaultEpoch)
+	err := row.Scan(&u.ID, &u.Username, &u.AuthHash, &u.Created, &u.SSOID, &u.Email, &u.DisplayName, &u.Avatar, &u.VaultCheck, &u.VaultWrap, &u.Role, &u.Status, &u.VaultEpoch, &u.StatusAt, &u.ProfileAt, &u.ShowOwner)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -708,7 +731,12 @@ func scanUser(row interface{ Scan(...any) error }) (*User, error) {
 }
 
 func (d *DB) CreateUser(username, authHash string) (*User, error) {
-	u := &User{Username: username, AuthHash: authHash, Created: now(), Role: RoleUser, Status: StatusActive}
+	u := &User{Username: username, AuthHash: authHash, Created: now(), Role: RoleUser, Status: StatusActive, ShowOwner: true}
+	if held, err := nameHeld(d, username, ""); err != nil {
+		return nil, err
+	} else if held {
+		return nil, ErrTaken
+	}
 	res, err := d.Exec(`INSERT INTO users (username, auth_hash, created) VALUES (?, ?, ?)`, u.Username, u.AuthHash, u.Created)
 	if isUnique(err) {
 		return nil, ErrTaken
@@ -717,7 +745,7 @@ func (d *DB) CreateUser(username, authHash string) (*User, error) {
 		return nil, err
 	}
 	u.ID, _ = res.LastInsertId()
-	return u, nil
+	return u, freeName(d, username)
 }
 
 // CreateSSOUser makes an account for a single sign-on user. It has no
@@ -729,8 +757,13 @@ func (d *DB) CreateSSOUser(u *User) error {
 		u.Role = RoleUser
 	}
 	u.Status = StatusActive
-	res, err := d.Exec(`INSERT INTO users (username, auth_hash, created, sso_id, email, display_name, avatar, role)
-		VALUES (?, '', ?, ?, ?, ?, ?, ?)`, u.Username, u.Created, u.SSOID, u.Email, u.DisplayName, u.Avatar, u.Role)
+	if held, err := nameHeld(d, u.Username, nameOwner(u.SSOID, 0)); err != nil {
+		return err
+	} else if held {
+		return ErrTaken
+	}
+	res, err := d.Exec(`INSERT INTO users (username, auth_hash, created, sso_id, email, display_name, avatar, role, show_owner)
+		VALUES (?, '', ?, ?, ?, ?, ?, ?, ?)`, u.Username, u.Created, u.SSOID, u.Email, u.DisplayName, u.Avatar, u.Role, u.ShowOwner)
 	if isUnique(err) {
 		return ErrTaken
 	}
@@ -738,12 +771,12 @@ func (d *DB) CreateSSOUser(u *User) error {
 		return err
 	}
 	u.ID, _ = res.LastInsertId()
-	return nil
+	return freeName(d, u.Username)
 }
 
 // UpdateSSOProfile copies what the account server owns (email, name, photo).
 func (d *DB) UpdateSSOProfile(u *User) error {
-	_, err := d.Exec(`UPDATE users SET email = ?, display_name = ?, avatar = ? WHERE id = ?`, u.Email, u.DisplayName, u.Avatar, u.ID)
+	_, err := d.Exec(`UPDATE users SET email = ?, display_name = ?, avatar = ?, show_owner = ? WHERE id = ?`, u.Email, u.DisplayName, u.Avatar, u.ShowOwner, u.ID)
 	return err
 }
 
@@ -838,6 +871,8 @@ type RecoveryCode struct {
 	Slot      int
 	ProofHash string
 	Wrap      string
+	Salt      string   // what the browser mixed into the code, '' when that is not certain
+	Names     []string // then: the usernames it may have been
 	Used      int64
 	Created   int64
 }
@@ -854,8 +889,9 @@ func (d *DB) SetRecoveryCodes(userID int64, codes []RecoveryCode) error {
 	}
 	t := now()
 	for i, c := range codes {
-		if _, err := tx.Exec(`INSERT INTO recovery_codes (user_id, slot, proof_hash, wrap, created) VALUES (?, ?, ?, ?, ?)`,
-			userID, i, c.ProofHash, c.Wrap, t); err != nil {
+		names, _ := json.Marshal(cleanNames(c.Names))
+		if _, err := tx.Exec(`INSERT INTO recovery_codes (user_id, slot, proof_hash, wrap, created, salt, names) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+			userID, i, c.ProofHash, c.Wrap, t, c.Salt, string(names)); err != nil {
 			return err
 		}
 	}
@@ -863,7 +899,7 @@ func (d *DB) SetRecoveryCodes(userID int64, codes []RecoveryCode) error {
 }
 
 func (d *DB) RecoveryCodes(userID int64) ([]RecoveryCode, error) {
-	rows, err := d.Query(`SELECT slot, proof_hash, wrap, used, created FROM recovery_codes WHERE user_id = ? ORDER BY slot`, userID)
+	rows, err := d.Query(`SELECT slot, proof_hash, wrap, used, created, salt, names FROM recovery_codes WHERE user_id = ? ORDER BY slot`, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -871,9 +907,11 @@ func (d *DB) RecoveryCodes(userID int64) ([]RecoveryCode, error) {
 	var out []RecoveryCode
 	for rows.Next() {
 		var c RecoveryCode
-		if err := rows.Scan(&c.Slot, &c.ProofHash, &c.Wrap, &c.Used, &c.Created); err != nil {
+		var names string
+		if err := rows.Scan(&c.Slot, &c.ProofHash, &c.Wrap, &c.Used, &c.Created, &c.Salt, &names); err != nil {
 			return nil, err
 		}
+		_ = json.Unmarshal([]byte(names), &c.Names)
 		out = append(out, c)
 	}
 	return out, rows.Err()

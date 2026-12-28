@@ -1754,7 +1754,7 @@
   "link.f2_h": "Sua senha vira a chave do cofre",
   "link.f2_p": "Em um navegador novo, você a digita uma vez para abrir suas notas privadas. Dá para trocá-la depois nesta página.",
   "link.f3_h": "O resto continua igual",
-  "link.f3_p": "Seu nome de usuário, notas, links e códigos de recuperação ficam nesta conta.",
+  "link.f3_p": "Suas notas, links e códigos de recuperação continuam nesta conta. Seu nome de usuário passa a ser o do seu {name}.",
   "link.go": "Vincular e entrar",
   "link.cancel": "Não vincular",
   "link.taken": "A conta {name} {email} já tem sua própria conta NoteHop, “{user}”. Contas nunca são mescladas. Entre com {name} para usar essa conta, ou entre no {name} com outro endereço e tente de novo.",
@@ -1762,5 +1762,10 @@
   "err.link_no_account": "Só dá para vincular uma conta que entra com usuário e senha do NoteHop. Entre com ela primeiro.",
   "err.link_expired": "O acesso para vincular expirou. Comece de novo.",
   "err.link_taken": "Este HOP ID já tem sua própria conta NoteHop. Contas nunca são mescladas.",
-  "err.login_use_hopid": "Esta conta entra com {name}. Use o botão do {name}."
+  "err.login_use_hopid": "Esta conta entra com {name}. Use o botão do {name}.",
+  "sec.unsure": "Seu nome de usuário mudou, e seus códigos de recuperação talvez ainda pertençam ao antigo. Crie códigos novos agora, enquanto a chave do cofre ainda funciona. Se um dia precisar dos antigos, digite na página de recuperação o nome de usuário que você tinha na época.",
+  "rec.old_name": "Nome de usuário quando você criou os códigos (opcional)",
+  "rec.old_name_hint": "Se seu nome de usuário mudou desde então, os códigos antigos precisam do que você tinha.",
+  "profile.hidden": "Não aparece: nas configurações do seu HOP ID, você escolheu não dizer quem fez o que você compartilha.",
+  "err.inbox_blocked": "Quem administra este site desativou a caixa de entrada desta nota."
 }

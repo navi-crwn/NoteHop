@@ -5,10 +5,12 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"log"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -25,7 +27,10 @@ import (
 // can't open any of them. Without a code, nobody can reset a password: that
 // is the price of a server that can't read your notes.
 
-const recoveryCount = 8
+const (
+	recoveryCount = 8
+	maxProofs     = 10 // proofs of one typed code in one request: one for each value it may have been made with
+)
 
 var wrapRe = regexp.MustCompile(`^[A-Za-z0-9_-]{40,300}$`)
 
@@ -100,6 +105,54 @@ type recoveryStatus struct {
 	Total   int   `json:"total"`
 	Left    int   `json:"left"`
 	Created int64 `json:"created"`
+	Unsure  bool  `json:"unsure"` // the name may have changed since these codes were made: new ones are safer
+}
+
+// recoverySalt is what the browser mixes into an account's recovery codes: something that never changes. A HOP ID
+// account's username follows the hub, so it is the HOP ID itself; a password account's username is fixed. It is stored
+// with every set, so linking a HOP ID or a rename leaves the codes as they are.
+func recoverySalt(u *db.User) string {
+	if u.SSOID != "" {
+		return "sub/" + u.SSOID
+	}
+	return u.Username
+}
+
+// recoverySalts are the values the recover page tries for the signed-in HOP ID account: what its codes were made with, or
+// every name they may have been made with. Only the account itself is told; signed out, the typed username is the value.
+// legacy says that a name is among them, so the page can also ask for one it does not know.
+func (a *App) recoverySalts(u *db.User) (salts []string, legacy bool) {
+	codes, err := a.db.RecoveryCodes(u.ID)
+	if err != nil {
+		log.Printf("recovery codes: %v", err)
+	}
+	add := func(s string) {
+		if s != "" && !slices.Contains(salts, s) && len(salts) < maxProofs-1 {
+			salts = append(salts, s)
+		}
+	}
+	for _, c := range codes {
+		add(c.Salt)
+		for _, n := range c.Names {
+			add(n)
+		}
+	}
+	for _, s := range salts {
+		legacy = legacy || !strings.HasPrefix(s, "sub/")
+	}
+	add(recoverySalt(u))
+	return salts, legacy
+}
+
+// recoverPage is the way back in with a recovery code.
+func (a *App) recoverPage(w http.ResponseWriter, r *http.Request) {
+	d := pageData{Title: a.locale(w, r).T("rec.title")}
+	if u := a.currentUser(r); u != nil && u.SSOID != "" {
+		salts, legacy := a.recoverySalts(u)
+		b, _ := json.Marshal(salts)
+		d.RecoverSalts, d.RecoverLegacy, d.RecoverUnsure = string(b), legacy, a.recoveryStatus(u).Unsure
+	}
+	a.render(w, r, http.StatusOK, "recover", d)
 }
 
 func (a *App) recoveryStatus(u *db.User) recoveryStatus {
@@ -112,6 +165,7 @@ func (a *App) recoveryStatus(u *db.User) recoveryStatus {
 		s.Total++
 		if c.Used == 0 {
 			s.Left++
+			s.Unsure = s.Unsure || (c.Salt == "" && u.SSOID != "")
 		}
 		s.Created = c.Created
 	}
@@ -138,6 +192,7 @@ func (a *App) apiSetRecovery(w http.ResponseWriter, r *http.Request) {
 	}
 	var q struct {
 		Current string `json:"current"`
+		Salt    string `json:"salt"` // what the browser made them with; a page from before this field leaves it out
 		Codes   []struct {
 			Proof string `json:"proof"`
 			Wrap  string `json:"wrap"`
@@ -150,6 +205,16 @@ func (a *App) apiSetRecovery(w http.ResponseWriter, r *http.Request) {
 		apiErr(w, http.StatusBadRequest, "err.bad_data")
 		return
 	}
+	if q.Salt != "" && q.Salt != recoverySalt(u) {
+		apiErr(w, http.StatusBadRequest, "err.bad_data")
+		return
+	}
+	salt, names := q.Salt, []string(nil)
+	if salt == "" && u.SSOID == "" {
+		salt = u.Username
+	} else if salt == "" {
+		names = []string{u.Username} // the page mixed in the name it was opened with, which should be this one
+	}
 	codes := make([]db.RecoveryCode, len(q.Codes))
 	seen := map[string]bool{}
 	for i, c := range q.Codes {
@@ -159,7 +224,7 @@ func (a *App) apiSetRecovery(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		seen[c.Proof] = true
-		codes[i] = db.RecoveryCode{ProofHash: proofHash(p), Wrap: c.Wrap}
+		codes[i] = db.RecoveryCode{ProofHash: proofHash(p), Wrap: c.Wrap, Salt: salt, Names: names}
 	}
 	if !proves(u, q.Current) {
 		apiErr(w, http.StatusUnauthorized, secretWrong(u))
@@ -226,22 +291,30 @@ func (a *App) apiChangeSecret(w http.ResponseWriter, r *http.Request) {
 // step 2. A wrong code and an unknown username get the same answer.
 func (a *App) apiRecover(w http.ResponseWriter, r *http.Request) {
 	var q struct {
-		Username string `json:"username"`
-		Proof    string `json:"proof"`
+		Username string   `json:"username"`
+		Proof    string   `json:"proof"`
+		Proofs   []string `json:"proofs"` // the same code with each value it may have been made with
 	}
-	if !readJSON(w, r, &q, 1024) {
+	if !readJSON(w, r, &q, 2048) {
 		return
 	}
 	q.Username = strings.ToLower(strings.TrimSpace(q.Username))
-	proof, ok := secret32(q.Proof)
-	if !ok {
-		apiErr(w, http.StatusBadRequest, "err.bad_data")
-		return
+	if len(q.Proofs) == 0 {
+		q.Proofs = []string{q.Proof}
+	}
+	want := make([]string, len(q.Proofs))
+	for i, p := range q.Proofs {
+		b, ok := secret32(p)
+		if !ok || i >= maxProofs {
+			apiErr(w, http.StatusBadRequest, "err.bad_data")
+			return
+		}
+		want[i] = proofHash(b)
 	}
 	var u *db.User
 	if me := a.verifiedUser(r); me != nil && me.SSOID != "" && (q.Username == "" || q.Username == me.Username) {
 		u = me
-	} else if userRe.MatchString(q.Username) {
+	} else if hubNameRe.MatchString(q.Username) { // a HOP ID name may have dots and dashes: say where to go, below
 		if found, err := a.db.UserByName(q.Username); err == nil && found.SSOID == "" {
 			u = found
 		} else if err == nil {
@@ -265,18 +338,20 @@ func (a *App) apiRecover(w http.ResponseWriter, r *http.Request) {
 	if u != nil {
 		codes, _ = a.db.RecoveryCodes(u.ID)
 	}
-	want, slot := proofHash(proof), -1
+	slot, match := -1, 0
 	var wrap string
 	for _, c := range codes {
-		if c.Used == 0 && subtle.ConstantTimeCompare([]byte(c.ProofHash), []byte(want)) == 1 {
-			slot, wrap = c.Slot, c.Wrap
+		for i, h := range want {
+			if c.Used == 0 && subtle.ConstantTimeCompare([]byte(c.ProofHash), []byte(h)) == 1 {
+				slot, wrap, match = c.Slot, c.Wrap, i
+			}
 		}
 	}
 	if slot < 0 {
 		apiErr(w, http.StatusUnauthorized, "err.recover_wrong")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"username": u.Username, "sso": u.SSOID != "", "wrap": wrap, "ticket": a.tickets.put(u.ID, slot)})
+	writeJSON(w, http.StatusOK, map[string]any{"username": u.Username, "sso": u.SSOID != "", "wrap": wrap, "match": match, "ticket": a.tickets.put(u.ID, slot)})
 }
 
 // apiRecoverFinish sets the new password (or vault phrase) with the ticket

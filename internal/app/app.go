@@ -254,7 +254,7 @@ func (a *App) routes() {
 	m.HandleFunc("GET /dashboard", a.dashboardPage)
 	m.HandleFunc("GET /vault", a.vaultPage)
 	m.HandleFunc("GET /security", a.securityPage)
-	m.HandleFunc("GET /recover", a.page("recover", "rec.title", ""))
+	m.HandleFunc("GET /recover", a.recoverPage)
 	m.HandleFunc("GET /auth/sso", a.ssoStart)
 	m.HandleFunc("GET /auth/sso/callback", a.ssoCallback)
 	m.HandleFunc("GET /auth/sso/logout", a.ssoLogout)
@@ -332,6 +332,9 @@ func (a *App) routes() {
 // ---------- pages ----------
 
 type pageData struct {
+	RecoverSalts  string // /recover for a HOP ID account: what its codes may have been made with, as JSON
+	RecoverLegacy bool   // a username is among them
+	RecoverUnsure bool   // and it is not certain which
 	Warning       string
 	WarningReason string
 	GatePassed    bool
@@ -548,7 +551,7 @@ func (a *App) profileOrNote(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) notePage(w http.ResponseWriter, r *http.Request, tok string) {
-	n, l, err := a.db.NoteByLink(tok)
+	n, l, err := a.noteByLink(tok)
 	if err != nil {
 		a.notFound(w, r)
 		return
