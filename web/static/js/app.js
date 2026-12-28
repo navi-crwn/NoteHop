@@ -14,10 +14,24 @@
     var s = Object.prototype.hasOwnProperty.call(CAT, key) ? CAT[key] : key;
     if (vars) Object.keys(vars).forEach(function (k) {
       var v = k === 'time' ? NH.date(vars[k]) : vars[k];
-      s = s.split('{' + k + '}').join(v);
+      s = pick(s, k, v).split('{' + k + '}').join(v);
     });
     return s;
   };
+  // "{name|one|other}" is the word that goes with the number; Russian has three, "{name|one|few|many}". The same rule
+  // as in internal/i18n/i18n.go (pluralForm); a number written for people ("1,234") counts by its digits.
+  function pick(s, name, v) {
+    var parts = s.split('{' + name + '|');
+    return parts.length === 1 ? s : parts[0] + parts.slice(1).map(function (p) {
+      var end = p.indexOf('}'), forms = p.slice(0, end).split('|');
+      return forms[Math.min(pluralForm(v), forms.length - 1)] + p.slice(end + 1);
+    }).join('');
+  }
+  function pluralForm(v) {
+    var n = +String(v).replace(/\D/g, ''), d = n % 10, h = n % 100;
+    if (NH.lang === 'ru') return d === 1 && h !== 11 ? 0 : d >= 2 && d <= 4 && (h < 12 || h > 14) ? 1 : 2;
+    return n === 1 || (n === 0 && (NH.lang === 'fr' || NH.lang === 'pt-BR')) ? 0 : 1;
+  }
 
   NH.$ = function (s, r) { return (r || document).querySelector(s); };
   NH.$$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
