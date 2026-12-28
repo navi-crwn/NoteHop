@@ -10,6 +10,7 @@ What changed in NoteHop, newest first, written for the people who use it.
 - **My notes: import shows how far it is.** Importing an export file shows how many notes are done, takes files with more than 500 notes, and offers to show which ones could not be imported.
 - **Fixed copies: a mark for copies that are not encrypted.** If you encrypted a note after making copies of it, the Share window shows which copies still open without the key.
 - **Installing on your own server: rescue-inbox.** This command takes lost inbox keys from a backup, so messages open again. With -dry-run it only says what it would do. See the self-hosting guide.
+- **Installing on your own server: notehop reports.** Lists what readers sent with "Report this note", for servers without a control center. Until now such reports could not be read there. With -done and its number a report is marked as handled, and notehop help lists all commands.
 - **Installing on your own server: --no-backup.** update.sh has this option for people who keep their own copy of the database.
 
 ### Changed
@@ -25,6 +26,9 @@ What changed in NoteHop, newest first, written for the people who use it.
 - **Duplicate keeps what protects the note.** The copy has the same password, content warning, view limit and lifetime.
 - **"Open it if I'm away" and an end date.** When the note would be deleted before it opens, its owner now sees a warning.
 - **Inbox: switched off means off.** When the people who run the site switch off the inbox of a note, its owner can no longer switch it on again.
+
+- **Privacy page: more exact.** It names every cookie, says that your browser loads fonts and dialogs from hel.ink, that the names of folders and tags can be read by the server, and how long copies, reports and names stay after something is deleted. The FAQ now says the same.
+- **Status page.** The line about the HOP watchdog is shown on hel.ink only, because it does not watch other servers.
 
 ### Fixed
 
@@ -48,8 +52,8 @@ What changed in NoteHop, newest first, written for the people who use it.
 - **Recovery codes work after a new username.** Changing your HOP ID username, or linking a HOP ID, could make all your recovery codes useless without a word. New codes no longer depend on the name, and codes you already have work again wherever the old name is known.
 - **Your public page never shows your e-mail address in its name.** For some accounts the username was made from the part before the @. Those get their HOP ID name at the next sign-in, or a neutral one.
 - **Notes stay open after a new username.** A browser that had your vault open no longer asks for the vault key again when your username changes.
-- **Suspended accounts: their public page and basic notes are not shown.** They come back when the account is active again. A suspension that was lifted while NoteHop was offline now ends at your next sign-in.
-- **Deleted accounts leave nothing behind.** Deleting a HOP ID also removes its reports, attachments and open sign-ins here.
+- **Suspended accounts: their public page and basic notes are not shown.** They come back when the account is active again. Encrypted notes still open for people who have their link. A suspension that was lifted while NoteHop was offline now ends at your next sign-in.
+- **Deleted accounts: files that were never part of a note are deleted too.** They stayed until they expired. The username of a deleted account is reserved for 90 days.
 - **New note on a phone.** In Russian the page was wider than the screen, because a settings button did not fit. Long button texts now take two lines.
 - **Import with a locked vault.** NoteHop now asks you to unlock the vault first. Before, encrypted notes from the file could not be opened afterwards.
 - **Counts in every language.** "1 note", "2 notes" and their forms in the other languages replace "note(s)".
@@ -95,7 +99,7 @@ You can now send feedback or report a problem from NoteHop, without writing an e
 ### Added
 
 - **Feedback link.** The dashboard menu now has a Feedback item right under Help, and everyone else finds one in the footer of every page, on the FAQ and on the Contact page. It opens the HOP ID feedback form in a new tab, so nothing you were writing here is lost. NoteHop itself gets nothing from that form. The link only tells the form that you came from NoteHop, which screen it was and which version is running; it never includes the address of a note, because that address is the way in to the note. If this NoteHop is not connected to a HOP ID site, the link is not shown.
-- **Privacy page.** One new sentence explains that the Feedback link opens a form on the HOP ID site this NoteHop is connected to, that NoteHop receives nothing from it, and where that form's own privacy rules are written. The page appears in all nine languages. NoteHop still has no account tracking, no ads and no trackers: the browser only contacts the HOP ID site when you click the link.
+- **Privacy page.** One new sentence explains that the Feedback link opens a form on the HOP ID site this NoteHop is connected to, that NoteHop receives nothing from it, and where that form's own privacy rules are written. The page appears in all nine languages. NoteHop still has no account tracking, no ads and no trackers: the form opens only when you click the link.
 
 ## [1.5.1] - 2026-11-16 - Clearer search results
 

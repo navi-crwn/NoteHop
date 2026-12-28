@@ -126,7 +126,7 @@
         {
           "type": "added",
           "where": "Privacy page",
-          "text": "One new sentence explains that the Feedback link opens a form on the HOP ID site this NoteHop is connected to, that NoteHop receives nothing from it, and where that form's own privacy rules are written. The page appears in all nine languages. NoteHop still has no account tracking, no ads and no trackers: the browser only contacts the HOP ID site when you click the link."
+          "text": "One new sentence explains that the Feedback link opens a form on the HOP ID site this NoteHop is connected to, that NoteHop receives nothing from it, and where that form's own privacy rules are written. The page appears in all nine languages. NoteHop still has no account tracking, no ads and no trackers: the form opens only when you click the link."
         }
       ]
     },

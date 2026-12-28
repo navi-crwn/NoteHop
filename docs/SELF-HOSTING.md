@@ -113,7 +113,7 @@ cd NoteHop && git pull
 sudo ./deploy/install.sh            # or: sudo ./deploy/install.sh ./notehop (a new binary)
 ```
 
-Before restarting, the script copies the database to `/var/lib/notehop/backups/pre-update-*.db`. Schema migrations run by themselves at start. An older binary refuses to open a database a newer one has migrated; to go back a version, restore the `pre-update` backup.
+Before restarting, the script copies the database to `/var/lib/notehop/backups/pre-update-*.db`. Schema migrations run by themselves at start. An older binary refuses to open a database a newer one has migrated; to go back a version, restore the `pre-update` backup. These copies are not deleted by themselves; remove old ones when you no longer need them, and read [Inbox messages that no longer open](#inbox-messages-that-no-longer-open) first if you come from 1.7.0 or older.
 
 ## 6. Backup and restore
 
@@ -149,7 +149,19 @@ Run the same line without `-dry-run` to do it. The service can keep running.
 
 Do this soon after updating and keep every backup until then: daily backups are deleted after 14 days, and they can be the only place that still has a key.
 
-## 7. Optional: single sign-on with your own account server
+## 7. Reports from readers
+
+Every note has **Report this note**. A report holds a reason and a short message, never the text of the note. If you run a control center, reports are shown there. Without one, read them on the server:
+
+```bash
+sudo -u notehop notehop reports -db /var/lib/notehop/notehop.db             # the open ones, newest first
+sudo -u notehop notehop takedown -db /var/lib/notehop/notehop.db TOKEN      # delete the note with its fixed copies
+sudo -u notehop notehop reports -db /var/lib/notehop/notehop.db -done 12    # mark report 12 as handled
+```
+
+There is no message when a new report comes in, so look now and then. `NOTEHOP_CONTACT` puts an address on the contact page for people who want to write to you.
+
+## 8. Optional: single sign-on with your own account server
 
 NoteHop uses its own accounts while `NOTEHOP_SSO_URL` is empty. If you run an account server that can issue NoteHop tickets:
 
