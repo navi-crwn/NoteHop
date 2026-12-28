@@ -140,6 +140,22 @@ async function setNotice(text) {
     });
   }
 
+  await guard('an account with many notes', async () => {
+    const c = await b.newContext({ viewport: { width: 1280, height: 900 }, storageState: state, serviceWorkers: 'block' });
+    const p = await c.newPage(), now = Math.floor(Date.now() / 1000), N = 1500; let given = false;
+    await p.route(u => u.pathname === '/api/me/notes', async r => { given = true; await r.fulfill({ json: { notes: Array.from({ length: N }, (_, i) => ({ token: 't' + String(i).padStart(9, '0'), mode: 'read', encrypted: false, title: (i % 500 ? 'Shopping ' : 'Garden ') + i, created: now - i, updated: now - i, views: 0, version: 1 })) } }); });
+    await p.goto(BASE + '/dashboard?lang=en'); await p.waitForSelector('#mine .note-row');
+    const count = () => p.$$eval('#mine .note-row', x => x.length);
+    await p.waitForFunction(n => document.querySelectorAll('#mine .note-row').length === n, N, { timeout: 15000 }).catch(() => {});
+    ok('all of them end up in the list', given && await count() === N, String(await count()));
+    const type = q => p.evaluate(q => { const f = document.querySelector('#filter'); f.value = q; f.dispatchEvent(new Event('input', { bubbles: true })); return document.querySelectorAll('#mine .note-row').length; }, q);
+    const some = await type('shopping');
+    ok('a letter in the search draws the first ones only and lets the page go on', some > 0 && some <= 100, String(some));
+    await type('garden'); await p.waitForTimeout(700); // while the others were still being drawn
+    ok('what was left of the search before is dropped', (await p.$$eval('#mine .note-row b', x => x.map(e => e.textContent).join())) === 'Garden 0,Garden 500,Garden 1000');
+    await c.close();
+  });
+
   await b.close();
   console.log(R.join('\n'));
   const fails = R.filter(r => r.startsWith('FAIL')).length;

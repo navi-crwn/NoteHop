@@ -479,7 +479,8 @@
 
   // render(el, src, {checks, interactive, onCheck, copy, vars, wiki})
   //   vars: values for {{name}} template fields; wiki: title → note URL
-  function render(el, src, opts) {
+  function render(el, src, opts) { NH.fill(el, function () { draw(el, src, opts); }); }
+  function draw(el, src, opts) {
     opts = opts || {};
     src = src || '';
     if (opts.vars) src = fillVars(src, opts.vars, true);
