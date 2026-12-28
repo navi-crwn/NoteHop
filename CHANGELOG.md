@@ -27,7 +27,7 @@ What changed in NoteHop, newest first, written for the people who use it.
 - **"Open it if I'm away" and an end date.** When the note would be deleted before it opens, its owner now sees a warning.
 - **Inbox: switched off means off.** When the people who run the site switch off the inbox of a note, its owner can no longer switch it on again.
 
-- **Privacy page: more exact.** It names every cookie, says that your browser loads fonts and dialogs from hel.ink, that the names of folders and tags can be read by the server, and how long copies, reports and names stay after something is deleted. The FAQ now says the same.
+- **Privacy page: more exact.** It says what the cookies are for, that your browser loads fonts and dialogs from hel.ink, that the server can read the names of folders and tags, and how long copies, reports and names stay after something is deleted. The FAQ now says the same.
 - **Status page.** The line about the HOP watchdog is shown on hel.ink only, because it does not watch other servers.
 
 ### Fixed

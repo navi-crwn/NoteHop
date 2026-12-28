@@ -68,7 +68,7 @@ Setiap catatan baru dimulai dengan satu pilihan.
 | `/raw`, API tiruan (mock), SSH, halaman publik `/@name` Anda | Tidak | Ya, kecuali catatan itu memakai kata sandi |
 | Mesin pencari | Tidak pernah diindeks | Tidak pernah diindeks |
 
-Pemilik bisa mengubah catatan dari satu jenis ke jenis lain di dialog Bagikan. Browser mengenkripsi atau mendekripsi teksnya dan server hanya menukarnya. Tautan dan pengaturan tetap. Riwayat versi dihapus, dan catatan yang punya baris tambahan, saran, umpan, blok yang menghancurkan diri, kotak masuk, atau tanda tangan belum bisa diubah jenisnya.
+Pemilik bisa mengubah catatan dari satu jenis ke jenis lain di dialog Bagikan. Browser mengenkripsi atau mendekripsi teksnya dan server hanya menukarnya. Tautan dan pengaturan tetap. Riwayat versi dihapus, dan catatan yang punya kata sandi, baris tambahan, saran, umpan, blok yang menghancurkan diri, kotak masuk, atau tanda tangan belum bisa diubah jenisnya. Salinan tetap dari catatan dasar terbuka tanpa kunci, jadi hapus dulu sebelum mengenkripsi catatannya.
 
 Lampiran dan penulisan langsung bersama berfungsi di kedua jenis. Di catatan dasar, server juga bisa membacanya, karena kunci lampiran disimpan di teks catatan dan suntingan langsung tidak dienkripsi.
 
@@ -86,13 +86,13 @@ Untuk catatan terenkripsi:
 | Kunci (ada setelah `#` di tautan, yang tidak dikirim browser) | Kapan catatan dibuat, diubah, dan dibuka, serta berapa kali |
 | Balasan, saran, nama penanda tangan, pesan obrolan, dan suntingan langsung | Jenis tautan yang dipakai (hanya baca, bisa menulis, dan seterusnya), serta alamat tautan |
 | Lampiran (file juga dienkripsi) | Kedaluwarsa, waktu kunci dan waktu buka, serta jaringan yang diizinkan, jika Anda mengaturnya |
-| Kata sandi akun Anda dan daftar catatan Anda beserta judulnya | Kotak centang mana yang dicentang, berapa suara tiap pilihan jajak pendapat, dan berapa balasan yang ada |
+| Kata sandi akun Anda dan daftar catatan Anda beserta judulnya | Kotak centang mana yang dicentang, berapa suara tiap pilihan jajak pendapat, berapa balasan yang ada, serta nama folder dan tag Anda |
 | Teks yang Anda kirim ke bantuan menulis (langsung dari browser ke penyedia yang Anda pilih) | Alamat IP Anda, untuk pembatasan laju dan batas jaringan yang Anda atur; nama pengguna Anda jika punya akun |
 
 Sejauh mana "server tidak bisa membacanya" berlaku:
 
 - Pernyataan itu berlaku untuk catatan terenkripsi. Catatan dasar bisa dibaca. Begitu pula fitur yang bekerja dengan teks biasa: `/raw`, API tiruan, SSH, serta kotak masuk dan bot Telegram, yang membuat server melihat teksnya saat tiba lalu menyimpannya tersegel dengan kunci catatan.
-- Pernyataan itu bergantung pada kode yang dikirim server ke browser Anda. Enkripsi berjalan di JavaScript yang disajikan server, sehingga operator yang mengubah kode itu bisa menangkap kunci dari orang yang membuka catatan. Content Security Policy yang ketat menahan skrip pihak ketiga tetapi tidak mengubah hal ini. Jika ini penting bagi Anda, jalankan NoteHop sendiri, baca kodenya, atau pakai program baris perintah `notehop`, yang mengenkripsi di mesin Anda sendiri.
+- Pernyataan itu bergantung pada kode yang dikirim server ke browser Anda. Enkripsi berjalan di JavaScript yang disajikan server, sehingga operator yang mengubah kode itu bisa menangkap kunci dari orang yang membuka catatan. Content Security Policy yang ketat hanya mengizinkan skrip dari server ini dan dari `hel.ink`, yang menyediakan dialog bersama keluarga Hop; browser memeriksa file itu dengan hash yang tetap. Itu tidak mengubah hal di atas. Jika ini penting bagi Anda, jalankan NoteHop sendiri, baca kodenya, atau pakai program baris perintah `notehop`, yang mengenkripsi di mesin Anda sendiri.
 - Tautan adalah kuncinya. Siapa pun yang memegangnya bisa membaca catatan, termasuk layanan apa pun yang menyimpan tautan yang Anda tempelkan ke dalamnya.
 - Beberapa detail disimpan dalam bentuk terbaca bahkan untuk catatan terenkripsi: label peringatan konten dan alasannya yang opsional (hingga 255 karakter), yang ditampilkan sebelum catatan terbuka, serta alasan dan pesan dari laporan yang diajukan seseorang terhadap suatu catatan.
 - Cadangan database berisi semua yang ada di database: teks sandi, teks catatan dasar, dan data akun.
@@ -102,24 +102,41 @@ Sejauh mana "server tidak bisa membacanya" berlaku:
 - Terenkripsi di browser. AES-256-GCM dengan kunci acak 256-bit yang hanya ada di tautan. Anda bisa menambahkan kata sandi di atasnya.
 - Banyak tautan dengan hak berbeda: hanya baca, bisa menulis, hanya membalas (seperti buku tamu), hanya mencentang (untuk daftar centang), atau bisa mengusulkan perubahan. Jika satu tautan bocor, matikan tautan itu saja dan yang lain tetap berfungsi. Tautan pemilik tersendiri mengubah, membagikan, membekukan, atau menghapus catatan.
 - Hapus setelah dibaca: catatan dihancurkan setelah dibuka 1, 3, atau 10 kali. Bot pratinjau di aplikasi chat tidak menghabiskan jatah buka, karena pembaca menekan tombol terlebih dahulu.
-- Kedaluwarsa dan kapsul waktu: catatan hilang setelah 10 menit hingga 30 hari, atau tetap tertutup sampai tanggal yang Anda pilih.
+- Kedaluwarsa dan kapsul waktu: catatan hilang setelah 10 menit hingga 30 hari, atau tetap tertutup sampai tanggal yang Anda pilih. Anda juga bisa menghentikan perubahan mulai tanggal tertentu.
 - Alamat sendiri dan kode QR untuk catatan dasar, misalnya `/monday-meeting`. Kode QR dibuat di browser Anda.
 - Salinan tetap yang tidak bisa diubah siapa pun, dan persetujuan tanda tangan, tempat pembaca menyetujui suatu versi dengan nama mereka.
 - Menulis bersama: Anda melihat kursor dan nama satu sama lain secara langsung, ada obrolan di samping, dan semua orang bisa mengikuti presenter. Di catatan terenkripsi, server meneruskan data yang terenkripsi.
-- Blok di dalam teks: daftar centang, jajak pendapat (satu suara per orang), formulir, kalkulator, diagram Mermaid, papan Kanban dari judul Anda, slide, serta blok rahasia di balik PIN atau yang menghancurkan diri.
+- Blok di dalam teks: daftar centang (yang bisa mengosongkan centangnya sendiri setiap hari, minggu, atau bulan), jajak pendapat (satu suara per orang), formulir, kalkulator, diagram Mermaid, papan Kanban dari judul Anda, slide, serta blok rahasia di balik PIN atau yang menghancurkan diri.
 - Jenis catatan: Polos (seperti Notepad), Dokumen (Markdown dengan menu `/` dan menu format klik kanan), Kode (nomor baris, tidak pernah dijalankan, diunduh sebagai `.txt`), dan Web.
 - Catatan web: file HTML, CSS, dan JS dalam satu catatan, dengan tombol Jalankan, hasil, dan konsol. Kode berjalan di bingkai terisolasi di browser Anda tanpa akses internet dan tanpa akses ke halaman catatan, cookie-nya, atau kuncinya. Pembaca ditanya sebelum kode orang lain dijalankan.
 - Bantuan menulis, opsional: meringkas, menulis ulang, menerjemahkan, dan memperbaiki ejaan. Memakai AI bawaan browser, yang tetap di perangkat Anda, atau kunci API Anda sendiri untuk Claude, ChatGPT, Gemini, OpenRouter, atau Ollama. Teks dan kunci dikirim dari browser Anda ke penyedia dan tidak pernah lewat NoteHop.
 - Peringatan konten: tandai catatan sebagai 18+ atau sensitif, dengan alasan opsional. Pembaca mengonfirmasi sebelum catatan terbuka, dan `/raw` serta API tiruan menghormati pemeriksaan yang sama.
-- Lampiran: seret file atau gambar ke dalam catatan. Lampiran dienkripsi di browser, disimpan 24 jam, dan dibatasi 20 MB per catatan (satu file boleh memakai semuanya) dengan anggaran penyimpanan bersama yang bisa diatur operator.
-- Catatan saya: masukkan catatan ke folder dan beri tag, centang beberapa catatan untuk dipindahkan, diberi tag, diekspor, atau dihapus sekaligus (dengan Urungkan), dan urutkan daftarnya. Tombol QR di bilah catatan menampilkan tautan catatan sebagai kode QR.
-- Akun bersifat opsional. Dengan akun, daftar catatan Anda dienkripsi dengan kunci yang hanya bisa dibuka kata sandi Anda. Delapan kode pemulihan sekali pakai membantu Anda masuk lagi jika lupa kata sandi. Operator juga bisa menghubungkan server akun single sign-on, seperti HOP ID.
-- Privasi tambahan: kata sandi umpan yang membuka catatan palsu, akses hanya dari jaringan tertentu, pelacak kebocoran yang menunjukkan dari tautan mana teks yang disalin berasal, dan riwayat versi dengan perbedaannya.
+- Lampiran: seret file atau gambar ke dalam catatan. Lampiran dienkripsi di browser, disimpan 24 jam secara bawaan (`NOTEHOP_FILE_TTL_HOURS`), dan dibatasi 20 MB per catatan (satu file boleh memakai semuanya) dengan anggaran penyimpanan bersama dan batas per akun (`NOTEHOP_FILES_ACCOUNT_MB`, bawaan 100 MB) yang bisa diatur operator.
+- Catatanku: masukkan catatan ke folder dan beri tag, centang beberapa catatan untuk dipindahkan, diberi tag, diekspor, atau dihapus sekaligus (dengan Urungkan), urutkan daftarnya, impor file ekspor, dan lihat graf tautan antarcatatan Anda. Tombol QR di bilah catatan menampilkan tautan catatan sebagai kode QR.
+- Akun bersifat opsional. Dengan akun, daftar catatan Anda dienkripsi dengan kunci yang hanya bisa dibuka kata sandi Anda. Delapan kode pemulihan sekali pakai membantu Anda masuk lagi jika lupa kata sandi. Dengan akun, Anda juga bisa menyimpan catatan pinggir pribadi di samping catatan mana pun. Operator juga bisa menghubungkan server akun single sign-on, seperti HOP ID.
+- Privasi tambahan: kata sandi umpan yang membuka catatan palsu, akses hanya dari jaringan tertentu, catatan yang terbuka untuk orang yang punya tautannya jika Anda tidak muncul selama beberapa hari, salinan tersensor tanpa alamat email, nomor, dan kunci, pelacak kebocoran yang menunjukkan dari tautan mana teks yang disalin berasal, dan riwayat versi dengan perbedaannya.
 - Di sekitar: kirim pad atau file ke perangkat di jaringan yang sama, langsung dari browser ke browser.
+- Simpan dari halaman web: bookmark yang memulai catatan baru dengan judul, alamat, dan teks terpilih dari halaman yang sedang Anda buka.
 - Untuk pengembang: `/raw` untuk curl, CLI `notehop` yang mengenkripsi di terminal, API tiruan dari JSON di catatan dasar, webhook masuk dan keluar, SSH, dan bot Telegram.
 - Sembilan bahasa: English, 简体中文, Deutsch, Bahasa Indonesia, 日本語, Português (Brasil), Español, Français, dan Русский. Pengunjung anonim melihat bahasa Inggris. Pakai menu globe atau `?lang=xx` untuk memilih bahasa lain.
-- Tanpa iklan, tanpa pelacak, tanpa skrip pihak ketiga, dan aplikasi offline yang bisa dipasang (PWA).
-- Laporan dan moderasi: setiap catatan punya **Laporkan catatan ini**. Operator meninjau laporan dengan perintah `notehop takedown` atau dari pusat kendali lewat [HOP App Protocol](docs/REFERENCE.md#control-center-hop-app-protocol).
+- Tanpa iklan, tanpa pelacak, dan aplikasi offline yang bisa dipasang (PWA). Halaman memuat font dan dialog keluarga Hop dari `hel.ink` dan tidak memuat apa pun dari pihak lain.
+- Laporan dan moderasi: setiap catatan punya **Laporkan catatan ini**. Operator membaca laporan dengan `notehop reports` dan menghapus catatan dengan `notehop takedown`, atau melakukan keduanya di pusat kendali lewat [HOP App Protocol](docs/REFERENCE.md#control-center-hop-app-protocol).
+
+## Baris perintah
+
+Program `notehop` juga merupakan klien kecil. Program ini mengenkripsi dan mendekripsi di mesin Anda sendiri, jadi server tidak pernah melihat teksnya.
+
+```bash
+notehop new -server https://note.example.com < note.md                  # mencetak tautan untuk dibagikan (tautan pemilik ke stderr)
+notehop new -server https://note.example.com < note.md | notehop get    # keduanya disambung
+notehop get < link.txt                                                  # tautan dari stdin; "TOKEN KUNCI" juga bisa, dengan -server
+notehop decrypt -key-file key.txt payload.txt                           # offline: tidak pernah terhubung
+NOTEHOP_KEY="https://note.example.com/TOKEN#k=…" notehop decrypt payload.txt
+```
+
+Kunci catatan adalah rahasia. Jika dikirim sebagai `-key` (atau tautannya sebagai argumen), kunci itu muncul di daftar proses dan riwayat shell Anda. Sebaiknya pakai file (`-key-file`, berisi kunci saja atau tautan lengkap), variabel `NOTEHOP_KEY`, atau stdin.
+
+`decrypt` membaca isi yang tersimpan (teks terenkripsi, atau JSON jawaban saat catatan dibuka) dari file atau stdin dan membukanya dengan kunci dari tautan. Catatan dengan kata sandi juga butuh `-password` dan salt catatan itu (`-salt`). Program siap pakai untuk Linux (amd64, arm64), macOS (arm64, amd64), dan Windows (amd64), beserta file `SHA256SUMS`, dilampirkan pada setiap rilis.
 
 <a id="run-your-own"></a>
 
@@ -153,9 +170,9 @@ docker build -t notehop .
 docker run -d -p 127.0.0.1:8090:8080 -v notehop:/data -e NOTEHOP_BASE_URL=https://note.example.com notehop
 ```
 
-Setiap pengaturan adalah variabel lingkungan yang diawali `NOTEHOP_`. Semuanya tercantum di [docs/REFERENCE.md](docs/REFERENCE.md), bersama model enkripsi dan API.
+Setiap pengaturan adalah variabel lingkungan, dan hampir semuanya diawali `NOTEHOP_`. Semuanya tercantum di [docs/REFERENCE.md](docs/REFERENCE.md), bersama model enkripsi dan API.
 
-Cadangan: `notehop backup -db notehop.db copy.db` membuat salinan saat server berjalan, dan file itu hanya bisa dibaca pemiliknya. Penginstal VPS juga menyiapkan cadangan harian yang disimpan 14 hari. Cadangan berisi catatan dasar sebagai teks biasa, jadi simpan dengan hati-hati.
+Cadangan: `notehop backup -db notehop.db copy.db` membuat salinan saat server berjalan, dan file itu hanya bisa dibaca pemiliknya. Penginstal VPS juga menyiapkan cadangan harian yang disimpan 14 hari; salinan yang dibuat sebelum pembaruan tetap ada sampai Anda menghapusnya. Cadangan berisi catatan dasar sebagai teks biasa, jadi simpan dengan hati-hati.
 
 ## Catatan pertama Anda
 
@@ -193,14 +210,14 @@ Setiap catatan punya **Laporkan catatan ini** di menunya. Laporan (alasan dan pe
 
 | Folder | Isinya |
 |---|---|
-| `cmd/notehop/` | Programnya: server, pengaturannya, dan perintah `backup`, `new`, `get`, dan `takedown` |
+| `cmd/notehop/` | Programnya: server, pengaturannya, dan perintah `backup`, `new`, `get`, `decrypt`, `reports`, `takedown`, dan `rescue-inbox` |
 | `internal/app/` | Penangan HTTP, fitur catatan, relay penulisan bersama, SSH, Telegram, single sign-on, HOP App Protocol |
 | `internal/db/` | Skema SQLite dan migrasi otomatis |
 | `internal/client/` | Enkripsi CLI, sama dengan yang di browser |
 | `internal/i18n/` | Memuat 9 bahasa, dan tes yang menjaganya tetap sinkron |
 | `web/templates/`, `web/static/` | Halaman, JavaScript biasa, dan CSS, tanpa langkah build. Pustaka pihak ketiga disertakan di `web/static/vendor/` |
 | `web/i18n/` | Teks antarmuka dalam 9 bahasa, masing-masing satu file JSON |
-| `web/changelog.json` | Rekam jepret riwayat commit dan pull request, ditampilkan di halaman `/changelog`. Dibuat oleh `scripts/build-changelog.py` |
+| `web/changelog.json` | Rilis dari `CHANGELOG.md`, ditampilkan di halaman `/changelog`. Dibuat oleh `scripts/build-changelog.py` |
 | `deploy/` | Penginstal VPS, unit systemd, cadangan, contoh Caddy dan nginx |
 | `docs/` | Situs dokumentasi (GitHub Pages), referensi, panduan hosting sendiri, dan gambar README |
 | `scripts/` | Tes browser (Playwright), jalankan semuanya dengan `./scripts/e2e-all.sh`, dan skrip bantu |
@@ -224,12 +241,12 @@ Semua yang dibutuhkan NoteHop ada di repositori publik: tanpa repositori privat,
 | --- | --- | --- |
 | [HEL.ink](https://github.com/navi-crwn/HEL.ink) (hub, HOP ID) | Opsional: menambahkan “Masuk dengan HOP ID” | Akun dan proses masuk untuk semua aplikasi |
 | [Imperium](https://github.com/navi-crwn/Imperium) | Opsional | Panel admin untuk seluruh keluarga; butuh hub |
-| Font dan ubin keluarga | Tidak perlu dipasang: dimuat dari `hel.ink/hop-assets` | Tanpa hel.ink: font sistem, tanpa ubin melayang |
+| Font, ubin, dan dialog keluarga | Tidak perlu dipasang: dimuat dari `hel.ink/hop-assets` | Tanpa hel.ink: font sistem, tanpa ubin melayang, dialog bawaan browser |
 
-- **Urutan pemasangan**: `./install.sh` menanyakan apakah NoteHop bergabung ke hub HOP yang sudah berjalan (`--hub existing`) atau memasang [hub](https://github.com/navi-crwn/HEL.ink) bersama NoteHop (`--hub new`). Memasang NoteHop saja tanpa hub tidak ditawarkan lagi.
+- **Urutan pemasangan**: `./install.sh` menanyakan apakah NoteHop bergabung ke hub HOP yang sudah berjalan (`--hub existing`) atau memasang [hub](https://github.com/navi-crwn/HEL.ink) bersama NoteHop (`--hub new`). Untuk menjalankan NoteHop saja, pakai `deploy/install.sh` atau Docker (lihat [Jalankan sendiri](#run-your-own)).
 - **Pengaturan minimum**: `NOTEHOP_BASE_URL`; dengan hub: `NOTEHOP_SSO_URL`, `NOTEHOP_SSO_CLIENT=notehop`, `NOTEHOP_SSO_SECRET`.
 - **Sendiri atau dalam keluarga**: NoteHop berjalan sendiri dengan akunnya sendiri. Dengan hub, orang juga bisa masuk dengan HOP ID dan keluar dari semua aplikasi sekaligus.
-- **Tanpa Imperium**: NoteHop tetap berjalan; turunkan catatan dengan `notehop takedown` dan `notehop backup` di server.
+- **Tanpa Imperium**: NoteHop tetap berjalan; di server, `notehop reports` menampilkan laporan, `notehop takedown` menghapus catatan, dan `notehop backup` menyalin database.
 <!-- self-hosting:end -->
 
 ## Keluarga Hop

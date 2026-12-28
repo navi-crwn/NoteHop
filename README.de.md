@@ -68,7 +68,7 @@ Jede neue Notiz beginnt mit einer Wahl.
 | `/raw`, die Mock-API, SSH, deine öffentliche Seite `/@name` | Nein | Ja, außer die Notiz hat ein Passwort |
 | Suchmaschinen | Nie indexiert | Nie indexiert |
 
-Der Besitzer kann eine Notiz im Dialog „Teilen“ von einem Typ in den anderen umwandeln. Der Browser verschlüsselt oder entschlüsselt den Text, und der Server tauscht ihn nur aus. Links und Einstellungen bleiben erhalten. Der Versionsverlauf wird gelöscht, und eine Notiz mit angefügten Zeilen, Vorschlägen, einem Köder, sich selbst zerstörenden Blöcken, einem Posteingang oder Unterschriften lässt sich noch nicht umwandeln.
+Der Besitzer kann eine Notiz im Dialog „Teilen“ von einem Typ in den anderen umwandeln. Der Browser verschlüsselt oder entschlüsselt den Text, und der Server tauscht ihn nur aus. Links und Einstellungen bleiben erhalten. Der Versionsverlauf wird gelöscht, und eine Notiz mit Passwort, angefügten Zeilen, Vorschlägen, einem Köder, sich selbst zerstörenden Blöcken, einem Posteingang oder Unterschriften lässt sich noch nicht umwandeln. Feste Kopien einer einfachen Notiz öffnen sich ohne Schlüssel; lösche sie, bevor du die Notiz verschlüsselst.
 
 Anhänge und gemeinsames Schreiben in Echtzeit funktionieren in beiden Typen. In einer einfachen Notiz kann der Server auch diese lesen, weil der Schlüssel eines Anhangs im Notiztext steht und Live-Änderungen nicht verschlüsselt sind.
 
@@ -86,13 +86,13 @@ Bei einer verschlüsselten Notiz:
 | Den Schlüssel (er steht nach dem `#` im Link, den Browser nicht senden) | Wann die Notiz erstellt, geändert und geöffnet wurde und wie oft |
 | Antworten, Vorschläge, Namen bei Unterschriften, Chat-Nachrichten und Live-Änderungen | Welche Art von Link benutzt wurde (nur lesen, schreiben und so weiter) und die Linkadressen |
 | Anhänge (die Dateien sind ebenfalls verschlüsselt) | Ablauf, Sperr- und Öffnungszeiten und die erlaubten Netzwerke, wenn du sie festlegst |
-| Dein Kontopasswort und die Liste deiner Notizen mit ihren Titeln | Welche Kästchen angekreuzt sind, wie viele Stimmen jede Umfrageoption hat und wie viele Antworten es gibt |
+| Dein Kontopasswort und die Liste deiner Notizen mit ihren Titeln | Welche Kästchen angekreuzt sind, wie viele Stimmen jede Umfrageoption hat wie viele Antworten es gibt und wie deine Ordner und Tags heißen |
 | Text, den du an die Schreibhilfe sendest (er geht von deinem Browser zum gewählten Anbieter) | Deine IP-Adresse, für Ratenbegrenzungen und die Netzwerkbeschränkungen, die du festlegst; deinen Benutzernamen, wenn du ein Konto hast |
 
 Wie weit „der Server kann sie nicht lesen“ reicht:
 
 - Es gilt für verschlüsselte Notizen. Einfache Notizen sind lesbar. Das gilt auch für Funktionen, die mit Klartext arbeiten: `/raw`, die Mock-API, SSH sowie Posteingang und Telegram-Bot, bei denen der Server den Text beim Eintreffen sieht und ihn danach mit dem Schlüssel der Notiz versiegelt speichert.
-- Es hängt vom Code ab, den der Server an deinen Browser schickt. Die Verschlüsselung läuft in JavaScript, das der Server ausliefert. Ein Betreiber, der diesen Code ändert, könnte also Schlüssel von Menschen abgreifen, die Notizen öffnen. Eine strenge Content Security Policy hält fremde Skripte fern, ändert daran aber nichts. Wenn dir das wichtig ist, betreibe NoteHop selbst, lies den Code oder nutze das Kommandozeilenprogramm `notehop`, das auf deinem eigenen Rechner verschlüsselt.
+- Es hängt vom Code ab, den der Server an deinen Browser schickt. Die Verschlüsselung läuft in JavaScript, das der Server ausliefert. Ein Betreiber, der diesen Code ändert, könnte also Schlüssel von Menschen abgreifen, die Notizen öffnen. Eine strenge Content Security Policy erlaubt Skripte nur von diesem Server und von `hel.ink`, das die gemeinsamen Dialoge der Hop-Familie liefert; diese Datei prüft der Browser gegen einen festen Hash. Am Punkt davor ändert das nichts. Wenn dir das wichtig ist, betreibe NoteHop selbst, lies den Code oder nutze das Kommandozeilenprogramm `notehop`, das auf deinem eigenen Rechner verschlüsselt.
 - Der Link ist der Schlüssel. Wer ihn besitzt, kann die Notiz lesen, auch jeder Dienst, der einen Link speichert, den du dort eingefügt hast.
 - Manche Angaben werden auch bei einer verschlüsselten Notiz lesbar gespeichert: das Label der Inhaltswarnung und ihr optionaler Grund (bis zu 255 Zeichen), die vor dem Öffnen der Notiz angezeigt werden, sowie Grund und Nachricht einer Meldung, die jemand zu einer Notiz abgibt.
 - Backups der Datenbank enthalten alles, was die Datenbank enthält: Geheimtext, den Text einfacher Notizen und Kontodaten.
@@ -102,24 +102,41 @@ Wie weit „der Server kann sie nicht lesen“ reicht:
 - Im Browser verschlüsselt. AES-256-GCM mit einem zufälligen 256-Bit-Schlüssel, der nur im Link liegt. Zusätzlich kannst du ein Passwort setzen.
 - Viele Links mit unterschiedlichen Rechten: nur lesen, schreiben, nur antworten (wie ein Gästebuch), nur abhaken (für Checklisten) oder Änderungen vorschlagen. Ist ein Link in falsche Hände geraten, schaltest du nur ihn ab, und die anderen funktionieren weiter. Ein eigener Besitzer-Link ändert, teilt, friert ein oder löscht die Notiz.
 - Nach dem Lesen löschen: Die Notiz wird zerstört, nachdem sie 1-, 3- oder 10-mal geöffnet wurde. Vorschau-Bots von Chat-Apps verbrauchen keinen Aufruf, weil die lesende Person erst eine Schaltfläche drückt.
-- Ablauf und Zeitkapseln: Eine Notiz verschwindet nach 10 Minuten bis zu 30 Tagen oder bleibt bis zu einem Datum deiner Wahl verschlossen.
+- Ablauf und Zeitkapseln: Eine Notiz verschwindet nach 10 Minuten bis zu 30 Tagen oder bleibt bis zu einem Datum deiner Wahl verschlossen. Du kannst Änderungen auch ab einem Datum sperren.
 - Eine eigene Adresse und ein QR-Code für einfache Notizen, zum Beispiel `/monday-meeting`. Der QR-Code entsteht in deinem Browser.
 - Fixierte Kopien, die niemand ändern kann, und Freigabe per Unterschrift, bei der Lesende eine Version mit ihrem Namen bestätigen.
 - Gemeinsam schreiben: Ihr seht live die Cursor und Namen der anderen, es gibt einen Chat an der Seite, und alle können der Präsentierenden folgen. In einer verschlüsselten Notiz reicht der Server verschlüsselte Daten weiter.
-- Blöcke im Text: Checklisten, Umfragen (eine Stimme pro Person), Formulare, ein Rechner, Mermaid-Diagramme, ein Kanban-Board aus deinen Überschriften, Folien sowie geheime Blöcke hinter einer PIN oder solche, die sich selbst zerstören.
+- Blöcke im Text: Checklisten (die ihre Häkchen auf Wunsch täglich, wöchentlich oder monatlich löschen), Umfragen (eine Stimme pro Person), Formulare, ein Rechner, Mermaid-Diagramme, ein Kanban-Board aus deinen Überschriften, Folien sowie geheime Blöcke hinter einer PIN oder solche, die sich selbst zerstören.
 - Notiztypen: Einfacher Text (wie Notepad), Dokument (Markdown mit `/`-Menü und Rechtsklick-Formatmenü), Code (Zeilennummern, wird nie ausgeführt, Download als `.txt`) und Web.
 - Web-Notizen: HTML-, CSS- und JS-Dateien in einer Notiz, mit Run-Schaltfläche, Ergebnis und Konsole. Der Code läuft in einem isolierten Rahmen in deinem Browser, ohne Internetzugang und ohne Zugriff auf die Notizseite, ihre Cookies oder ihren Schlüssel. Lesende werden gefragt, bevor fremder Code läuft.
 - Schreibhilfe, optional: zusammenfassen, umformulieren, übersetzen und Rechtschreibung prüfen. Sie nutzt die eingebaute KI deines Browsers, die auf deinem Gerät bleibt, oder deinen eigenen API-Schlüssel für Claude, ChatGPT, Gemini, OpenRouter oder Ollama. Text und Schlüssel gehen von deinem Browser zum Anbieter und nie über NoteHop.
 - Inhaltswarnungen: Markiere eine Notiz als 18+ oder sensibel, mit einem optionalen Grund. Lesende bestätigen, bevor die Notiz sich öffnet, und `/raw` sowie die Mock-API beachten dieselbe Prüfung.
-- Anhänge: Zieh Dateien oder Bilder in eine Notiz. Sie werden im Browser verschlüsselt, 24 Stunden aufbewahrt und sind auf 20 MB pro Notiz begrenzt (eine Datei darf alles nutzen), mit einem gemeinsamen Speicherbudget, das der Betreiber festlegt.
-- Meine Notizen: Notizen in Ordner legen und mit Tags versehen, mehrere Notizen abhaken und gemeinsam verschieben, taggen, exportieren oder löschen (mit Rückgängig) und die Liste sortieren. Ein QR-Knopf in der Notizleiste zeigt den Link der Notiz als QR-Code.
-- Konten sind optional. Mit einem Konto ist deine Notizliste mit einem Schlüssel verschlüsselt, den nur dein Passwort öffnet. Acht einmalige Wiederherstellungscodes bringen dich zurück, wenn du das Passwort vergisst. Betreiber können außerdem einen Single-Sign-on-Kontoserver wie HOP ID anbinden.
-- Zusätzliche Privatsphäre: ein Köder-Passwort, das eine falsche Notiz öffnet, Zugriff nur aus bestimmten Netzwerken, eine Leck-Verfolgung, die zeigt, über welchen Link ein kopierter Text stammt, und ein Versionsverlauf mit Unterschieden.
+- Anhänge: Zieh Dateien oder Bilder in eine Notiz. Sie werden im Browser verschlüsselt, standardmäßig 24 Stunden aufbewahrt (`NOTEHOP_FILE_TTL_HOURS`) und sind auf 20 MB pro Notiz begrenzt (eine Datei darf alles nutzen), mit einem gemeinsamen Speicherbudget und einer Grenze pro Konto (`NOTEHOP_FILES_ACCOUNT_MB`, standardmäßig 100 MB), die der Betreiber festlegt.
+- Meine Notizen: Notizen in Ordner legen und mit Tags versehen, mehrere Notizen abhaken und gemeinsam verschieben, taggen, exportieren oder löschen (mit Rückgängig), die Liste sortieren, eine Exportdatei importieren und einen Graphen der Links zwischen deinen Notizen ansehen. Ein QR-Knopf in der Notizleiste zeigt den Link der Notiz als QR-Code.
+- Konten sind optional. Mit einem Konto ist deine Notizliste mit einem Schlüssel verschlüsselt, den nur dein Passwort öffnet. Acht einmalige Wiederherstellungscodes bringen dich zurück, wenn du das Passwort vergisst. Mit einem Konto kannst du auch private Randnotizen neben jeder Notiz führen. Betreiber können außerdem einen Single-Sign-on-Kontoserver wie HOP ID anbinden.
+- Zusätzliche Privatsphäre: ein Köder-Passwort, das eine falsche Notiz öffnet, Zugriff nur aus bestimmten Netzwerken, eine Notiz, die sich für die Leute mit dem Link öffnet, wenn du einige Tage weg bist, eine geschwärzte Kopie ohne E-Mail-Adressen, Nummern und Schlüssel, eine Leck-Verfolgung, die zeigt, über welchen Link ein kopierter Text stammt, und ein Versionsverlauf mit Unterschieden.
 - In der Nähe: Schicke einen Block oder Dateien direkt von Browser zu Browser an ein Gerät im selben Netzwerk.
+- Web-Clipper: ein Lesezeichen, das eine neue Notiz mit Titel, Adresse und markiertem Text der Seite beginnt, auf der du gerade bist.
 - Für Entwickler: `/raw` für curl, das CLI `notehop`, das im Terminal verschlüsselt, eine Mock-API aus JSON in einer einfachen Notiz, Webhooks in beide Richtungen, SSH und ein Telegram-Bot.
 - Neun Sprachen: English, 简体中文, Deutsch, Bahasa Indonesia, 日本語, Português (Brasil), Español, Français und Русский. Anonyme Besuchende sehen Englisch. Über das Globus-Menü oder `?lang=xx` wählst du eine andere.
-- Keine Werbung, keine Tracker, keine Skripte von Dritten und eine installierbare Offline-App (PWA).
-- Meldungen und Moderation: Jede Notiz hat **Diese Notiz melden**. Betreiber prüfen Meldungen mit dem Befehl `notehop takedown` oder über ein Kontrollzentrum per [HOP App Protocol](docs/REFERENCE.md#control-center-hop-app-protocol).
+- Keine Werbung, keine Tracker und eine installierbare Offline-App (PWA). Die Seiten laden Schriften und Dialoge der Hop-Familie von `hel.ink` und nichts von anderen.
+- Meldungen und Moderation: Jede Notiz hat **Diese Notiz melden**. Betreiber lesen die Meldungen mit `notehop reports` und löschen eine Notiz mit `notehop takedown`, oder sie tun beides in einem Kontrollzentrum per [HOP App Protocol](docs/REFERENCE.md#control-center-hop-app-protocol).
+
+## Kommandozeile
+
+Das Programm `notehop` ist auch ein kleiner Client. Es ver- und entschlüsselt auf deinem eigenen Rechner, der Server sieht den Text also nie.
+
+```bash
+notehop new -server https://note.example.com < note.md                  # gibt den Link zum Teilen aus (der Inhaber-Link geht an stderr)
+notehop new -server https://note.example.com < note.md | notehop get    # beides hintereinander
+notehop get < link.txt                                                  # Link von stdin; „TOKEN SCHLÜSSEL“ geht mit -server auch
+notehop decrypt -key-file key.txt payload.txt                           # offline: verbindet sich nie
+NOTEHOP_KEY="https://note.example.com/TOKEN#k=…" notehop decrypt payload.txt
+```
+
+Der Schlüssel der Notiz ist geheim. Als `-key` (oder als Link im Argument) steht er in der Prozessliste und im Verlauf deiner Shell. Nimm lieber eine Datei (`-key-file`, nur der Schlüssel oder der ganze Link), die Variable `NOTEHOP_KEY` oder stdin.
+
+`decrypt` liest den gespeicherten Inhalt (den verschlüsselten Text oder das JSON, das eine Anfrage zum Öffnen liefert) aus einer Datei oder von stdin und öffnet ihn mit dem Schlüssel aus dem Link. Eine Notiz mit Passwort braucht dazu `-password` und das Salt der Notiz (`-salt`). Fertige Programme für Linux (amd64, arm64), macOS (arm64, amd64) und Windows (amd64) hängen mit einer Datei `SHA256SUMS` an jeder Version.
 
 <a id="run-your-own"></a>
 
@@ -153,9 +170,9 @@ docker build -t notehop .
 docker run -d -p 127.0.0.1:8090:8080 -v notehop:/data -e NOTEHOP_BASE_URL=https://note.example.com notehop
 ```
 
-Jede Einstellung ist eine Umgebungsvariable, die mit `NOTEHOP_` beginnt. Sie sind in [docs/REFERENCE.md](docs/REFERENCE.md) aufgelistet, zusammen mit dem Verschlüsselungsmodell und der API.
+Jede Einstellung ist eine Umgebungsvariable, und fast alle beginnen mit `NOTEHOP_`. Sie sind in [docs/REFERENCE.md](docs/REFERENCE.md) aufgelistet, zusammen mit dem Verschlüsselungsmodell und der API.
 
-Backups: `notehop backup -db notehop.db copy.db` erstellt eine Kopie, während der Server läuft, und die Datei ist nur für ihren Besitzer lesbar. Der VPS-Installer richtet außerdem ein tägliches Backup ein, das 14 Tage aufbewahrt wird. Ein Backup enthält einfache Notizen als Klartext, bewahre es also sorgfältig auf.
+Backups: `notehop backup -db notehop.db copy.db` erstellt eine Kopie, während der Server läuft, und die Datei ist nur für ihren Besitzer lesbar. Der VPS-Installer richtet außerdem ein tägliches Backup ein, das 14 Tage aufbewahrt wird; die Kopien vor einem Update bleiben, bis du sie löschst. Ein Backup enthält einfache Notizen als Klartext, bewahre es also sorgfältig auf.
 
 ## Deine erste Notiz
 
@@ -193,14 +210,14 @@ Jede Notiz hat im Menü **Diese Notiz melden**. Die Meldung (ein Grund und eine 
 
 | Ordner | Was darin ist |
 |---|---|
-| `cmd/notehop/` | Das Programm: der Server, seine Einstellungen und die Befehle `backup`, `new`, `get` und `takedown` |
+| `cmd/notehop/` | Das Programm: der Server, seine Einstellungen und die Befehle `backup`, `new`, `get`, `decrypt`, `reports`, `takedown` und `rescue-inbox` |
 | `internal/app/` | HTTP-Handler, Notizfunktionen, das Relay für gemeinsames Schreiben, SSH, Telegram, Single Sign-on, das HOP App Protocol |
 | `internal/db/` | Das SQLite-Schema und automatische Migrationen |
 | `internal/client/` | Die Verschlüsselung des CLI, dieselbe wie im Browser |
 | `internal/i18n/` | Das Laden der 9 Sprachen und ein Test, der sie im Gleichschritt hält |
 | `web/templates/`, `web/static/` | Seiten, reines JavaScript und CSS, kein Build-Schritt. Bibliotheken von Dritten liegen eingebunden in `web/static/vendor/` |
 | `web/i18n/` | Die Texte der Oberfläche in 9 Sprachen, je eine JSON-Datei |
-| `web/changelog.json` | Ein Schnappschuss des Commit- und Pull-Request-Verlaufs, angezeigt auf der Seite `/changelog`. Erzeugt von `scripts/build-changelog.py` |
+| `web/changelog.json` | Die Versionen aus `CHANGELOG.md`, angezeigt auf der Seite `/changelog`. Erzeugt von `scripts/build-changelog.py` |
 | `deploy/` | Der VPS-Installer, systemd-Units, Backups, Beispiele für Caddy und nginx |
 | `docs/` | Die Dokumentationsseite (GitHub Pages), die Referenz, die Anleitung zum Selbst-Hosting und die README-Bilder |
 | `scripts/` | Browsertests (Playwright), alle mit `./scripts/e2e-all.sh`, und die Hilfsskripte |
@@ -224,12 +241,12 @@ Alles, was NoteHop braucht, liegt in öffentlichen Repositorys: kein privates Re
 | --- | --- | --- |
 | [HEL.ink](https://github.com/navi-crwn/HEL.ink) (Hub, HOP ID) | Optional: ergänzt „Mit HOP ID anmelden“ | Konten und Anmeldung für alle Apps |
 | [Imperium](https://github.com/navi-crwn/Imperium) | Optional | Admin-Panel für die ganze Familie; braucht den Hub |
-| Familien-Schriften und -Kacheln | Nichts zu installieren: kommen von `hel.ink/hop-assets` | Ohne hel.ink: Systemschriften, keine schwebenden Kacheln |
+| Schriften, Kacheln und Dialoge der Familie | Nichts zu installieren: kommen von `hel.ink/hop-assets` | Ohne hel.ink: Systemschriften, keine schwebenden Kacheln, die Dialoge des Browsers |
 
-- **Reihenfolge**: `./install.sh` fragt, ob NoteHop einem HOP-Hub beitritt, den du schon betreibst (`--hub existing`), oder den [Hub](https://github.com/navi-crwn/HEL.ink) zusammen mit NoteHop installiert (`--hub new`). NoteHop ganz allein zu installieren wird nicht mehr angeboten.
+- **Reihenfolge**: `./install.sh` fragt, ob NoteHop einem HOP-Hub beitritt, den du schon betreibst (`--hub existing`), oder den [Hub](https://github.com/navi-crwn/HEL.ink) zusammen mit NoteHop installiert (`--hub new`). Um NoteHop allein zu betreiben, nimm `deploy/install.sh` oder Docker (siehe [Selbst betreiben](#run-your-own)).
 - **Mindest-Einstellungen**: `NOTEHOP_BASE_URL`; mit Hub: `NOTEHOP_SSO_URL`, `NOTEHOP_SSO_CLIENT=notehop`, `NOTEHOP_SSO_SECRET`.
 - **Allein oder in der Familie**: NoteHop läuft allein mit eigenen Konten. Mit einem Hub kann man sich zusätzlich mit HOP ID anmelden und überall zugleich abmelden.
-- **Ohne Imperium**: NoteHop läuft weiter; Notizen sperrst du mit `notehop takedown` und `notehop backup` auf dem Server.
+- **Ohne Imperium**: NoteHop läuft weiter; auf dem Server zeigt `notehop reports` die Meldungen, `notehop takedown` löscht eine Notiz und `notehop backup` kopiert die Datenbank.
 <!-- self-hosting:end -->
 
 ## Die Hop-Familie

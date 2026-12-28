@@ -68,7 +68,7 @@ Chaque nouvelle note commence par un choix.
 | `/raw`, l'API factice (mock), SSH, votre page publique `/@name` | Non | Oui, sauf si la note a un mot de passe |
 | Moteurs de recherche | Jamais indexée | Jamais indexée |
 
-Le propriétaire peut faire passer une note d'un type à l'autre dans la boîte de dialogue Partager. Le navigateur chiffre ou déchiffre le texte et le serveur ne fait que l'échanger. Les liens et les réglages restent. L'historique des versions est effacé, et une note qui contient des lignes ajoutées, des suggestions, un leurre, des blocs qui s'autodétruisent, une boîte de réception ou des signatures ne peut pas encore changer de type.
+Le propriétaire peut faire passer une note d'un type à l'autre dans la boîte de dialogue Partager. Le navigateur chiffre ou déchiffre le texte et le serveur ne fait que l'échanger. Les liens et les réglages restent. L'historique des versions est effacé, et une note qui a un mot de passe ou qui contient des lignes ajoutées, des suggestions, un leurre, des blocs qui s'autodétruisent, une boîte de réception ou des signatures ne peut pas encore changer de type. Les copies figées d'une note basique s'ouvrent sans clé : supprimez-les avant de la chiffrer.
 
 Les pièces jointes et l'édition en direct fonctionnent dans les deux types. Dans une note basique, le serveur peut aussi les lire, car la clé d'une pièce jointe est stockée dans le texte de la note et les modifications en direct ne sont pas chiffrées.
 
@@ -86,13 +86,13 @@ Pour une note chiffrée :
 | La clé (elle se trouve après le `#` du lien, que les navigateurs n'envoient pas) | Quand la note a été créée, modifiée et ouverte, et combien de fois |
 | Les réponses, les suggestions, les noms des signatures, les messages de discussion et les modifications en direct | Le type de lien utilisé (lecture seule, peut écrire, etc.) et les adresses des liens |
 | Les pièces jointes (les fichiers sont chiffrés aussi) | L'expiration, les heures de verrouillage et d'ouverture, et les réseaux autorisés, si vous les définissez |
-| Le mot de passe de votre compte et la liste de vos notes avec leurs titres | Les cases cochées, le nombre de votes de chaque option d'un sondage et le nombre de réponses |
+| Le mot de passe de votre compte et la liste de vos notes avec leurs titres | Les cases cochées, le nombre de votes de chaque option d'un sondage, le nombre de réponses et les noms de vos dossiers et tags |
 | Le texte que vous envoyez à l'aide à la rédaction (il va de votre navigateur directement au fournisseur que vous choisissez) | Votre adresse IP, pour les limites de débit et les limites de réseau que vous définissez ; votre nom d'utilisateur si vous avez un compte |
 
 Jusqu'où va « le serveur ne peut pas la lire » :
 
 - Cela vaut pour les notes chiffrées. Les notes basiques sont lisibles. Les fonctions qui travaillent sur du texte clair le sont aussi : `/raw`, l'API factice, SSH, ainsi que la boîte de réception et le bot Telegram, où le serveur voit le texte à son arrivée puis le stocke scellé avec la clé de la note.
-- Cela dépend du code que le serveur envoie à votre navigateur. Le chiffrement s'exécute dans du JavaScript fourni par le serveur : un exploitant qui modifierait ce code pourrait donc capturer les clés des personnes qui ouvrent des notes. Une Content Security Policy stricte tient les scripts tiers à l'écart, mais n'y change rien. Si cela compte pour vous, hébergez NoteHop vous-même, lisez le code ou utilisez le programme en ligne de commande `notehop`, qui chiffre sur votre propre machine.
+- Cela dépend du code que le serveur envoie à votre navigateur. Le chiffrement s'exécute dans du JavaScript fourni par le serveur : un exploitant qui modifierait ce code pourrait donc capturer les clés des personnes qui ouvrent des notes. Une Content Security Policy stricte n'autorise que les scripts de ce serveur et de `hel.ink`, qui fournit les boîtes de dialogue communes de la famille Hop ; le navigateur vérifie ce fichier avec une empreinte fixe. Cela ne change rien au point précédent. Si cela compte pour vous, hébergez NoteHop vous-même, lisez le code ou utilisez le programme en ligne de commande `notehop`, qui chiffre sur votre propre machine.
 - Le lien est la clé. Quiconque le détient peut lire la note, y compris tout service qui conserve un lien que vous y avez collé.
 - Certains détails sont stockés lisibles même pour une note chiffrée : l'étiquette de l'avertissement de contenu et son motif facultatif (jusqu'à 255 caractères), affichés avant l'ouverture de la note, ainsi que le motif et le message d'un signalement déposé contre une note.
 - Les sauvegardes de la base de données contiennent tout ce que contient la base : le texte chiffré, le texte des notes basiques et les données des comptes.
@@ -102,24 +102,41 @@ Jusqu'où va « le serveur ne peut pas la lire » :
 - Chiffrée dans votre navigateur. AES-256-GCM avec une clé aléatoire de 256 bits qui ne vit que dans le lien. Vous pouvez ajouter un mot de passe en plus.
 - Plusieurs liens avec des droits différents : lecture seule, peut écrire, réponse seule (comme un livre d'or), cocher seulement (pour les listes de tâches) ou proposer des modifications. Si un lien fuit, désactivez-le seul et les autres continuent de fonctionner. Un lien de propriétaire distinct modifie, partage, fige ou supprime la note.
 - Suppression après lecture : la note est détruite après avoir été ouverte 1, 3 ou 10 fois. Les robots d'aperçu des applications de messagerie ne consomment pas d'ouverture, car la personne qui lit appuie d'abord sur un bouton.
-- Expiration et capsules temporelles : la note disparaît après 10 minutes à 30 jours, ou reste fermée jusqu'à une date de votre choix.
+- Expiration et capsules temporelles : la note disparaît après 10 minutes à 30 jours, ou reste fermée jusqu'à une date de votre choix. Vous pouvez aussi bloquer les modifications à partir d'une date.
 - Votre propre adresse et un code QR pour les notes basiques, par exemple `/monday-meeting`. Le code QR est généré dans votre navigateur.
 - Des copies figées que personne ne peut modifier, et la validation par signature, avec laquelle les lecteurs approuvent une version en y mettant leur nom.
 - Écrire ensemble : vous voyez en direct les curseurs et les noms des autres, il y a une discussion sur le côté et chacun peut suivre la personne qui présente. Dans une note chiffrée, le serveur relaie des données chiffrées.
-- Des blocs dans le texte : listes de tâches, sondages (une voix par personne), formulaires, calculatrice, diagrammes Mermaid, tableau Kanban construit à partir de vos titres, diapositives, et blocs secrets derrière un code PIN ou qui s'autodétruisent.
+- Des blocs dans le texte : listes de tâches (qui peuvent se décocher seules chaque jour, semaine ou mois), sondages (une voix par personne), formulaires, calculatrice, diagrammes Mermaid, tableau Kanban construit à partir de vos titres, diapositives, et blocs secrets derrière un code PIN ou qui s'autodétruisent.
 - Types de note : Simple (comme le Bloc-notes), Document (Markdown avec un menu `/` et un menu de mise en forme au clic droit), Code (numéros de ligne, jamais exécuté, téléchargé en `.txt`) et Web.
 - Notes web : des fichiers HTML, CSS et JS dans une seule note, avec un bouton Exécuter, le résultat et une console. Le code s'exécute dans un cadre isolé de votre navigateur, sans accès à internet ni à la page de la note, à ses cookies ou à sa clé. On demande d'abord au lecteur avant d'exécuter le code de quelqu'un d'autre.
 - Aide à la rédaction, facultative : résumer, reformuler, traduire et corriger l'orthographe. Elle utilise l'IA intégrée à votre navigateur, qui reste sur votre appareil, ou votre propre clé d'API pour Claude, ChatGPT, Gemini, OpenRouter ou Ollama. Le texte et la clé vont de votre navigateur au fournisseur sans jamais passer par NoteHop.
 - Avertissements de contenu : marquez une note comme 18+ ou sensible, avec un motif facultatif. Le lecteur confirme avant l'ouverture de la note, et `/raw` et l'API factice respectent la même vérification.
-- Pièces jointes : déposez des fichiers ou des images dans une note. Elles sont chiffrées dans le navigateur, conservées 24 heures et limitées à 20 Mo par note (un fichier peut tout utiliser), avec un budget de stockage partagé que l'exploitant peut régler.
-- Mes notes : rangez les notes dans des dossiers et ajoutez des tags, cochez plusieurs notes pour les déplacer, les taguer, les exporter ou les supprimer ensemble (avec Annuler), et triez la liste. Un bouton QR dans la barre de la note affiche son lien en QR code.
-- Les comptes sont facultatifs. Avec un compte, la liste de vos notes est chiffrée avec une clé que seul votre mot de passe ouvre. Huit codes de récupération à usage unique vous permettent de revenir si vous oubliez le mot de passe. Les exploitants peuvent aussi brancher un serveur de comptes à authentification unique, comme HOP ID.
-- Confidentialité renforcée : un mot de passe leurre qui ouvre une fausse note, un accès limité à certains réseaux, un traceur de fuite qui indique par quel lien un texte copié est sorti, et un historique des versions avec les différences.
+- Pièces jointes : déposez des fichiers ou des images dans une note. Elles sont chiffrées dans le navigateur, conservées 24 heures par défaut (`NOTEHOP_FILE_TTL_HOURS`) et limitées à 20 Mo par note (un fichier peut tout utiliser), avec un budget de stockage partagé et une limite par compte (`NOTEHOP_FILES_ACCOUNT_MB`, 100 Mo par défaut) que l'exploitant peut régler.
+- Mes notes : rangez les notes dans des dossiers et ajoutez des tags, cochez plusieurs notes pour les déplacer, les taguer, les exporter ou les supprimer ensemble (avec Annuler), triez la liste, importez un fichier exporté et affichez un graphe des liens entre vos notes. Un bouton QR dans la barre de la note affiche son lien en QR code.
+- Les comptes sont facultatifs. Avec un compte, la liste de vos notes est chiffrée avec une clé que seul votre mot de passe ouvre. Huit codes de récupération à usage unique vous permettent de revenir si vous oubliez le mot de passe. Avec un compte, vous pouvez aussi garder des notes privées en marge de n'importe quelle note. Les exploitants peuvent aussi brancher un serveur de comptes à authentification unique, comme HOP ID.
+- Confidentialité renforcée : un mot de passe leurre qui ouvre une fausse note, un accès limité à certains réseaux, une note qui s'ouvre pour les personnes qui ont le lien quand vous êtes absent depuis quelques jours, une copie caviardée sans adresses e-mail, numéros ni clés, un traceur de fuite qui indique par quel lien un texte copié est sorti, et un historique des versions avec les différences.
 - À proximité : envoyez un bloc ou des fichiers à un appareil du même réseau, directement de navigateur à navigateur.
+- Capture de pages web : un favori qui commence une nouvelle note avec le titre, l'adresse et le texte sélectionné de la page où vous êtes.
 - Pour les développeurs : `/raw` pour curl, la CLI `notehop` qui chiffre dans le terminal, une API factice à partir du JSON d'une note basique, des webhooks entrants et sortants, SSH et un bot Telegram.
 - Neuf langues : English, 简体中文, Deutsch, Bahasa Indonesia, 日本語, Português (Brasil), Español, Français et Русский. Les visiteurs anonymes voient l'anglais. Utilisez le menu du globe ou `?lang=xx` pour en choisir une autre.
-- Ni publicité, ni traceurs, ni scripts tiers, et une application hors ligne installable (PWA).
-- Signalement et modération : chaque note a **Signaler cette note**. Les exploitants examinent les signalements avec la commande `notehop takedown` ou depuis un centre de contrôle via le [HOP App Protocol](docs/REFERENCE.md#control-center-hop-app-protocol).
+- Ni publicité, ni traceurs, et une application hors ligne installable (PWA). Les pages chargent les polices et les boîtes de dialogue de la famille Hop depuis `hel.ink`, et rien d'ailleurs.
+- Signalement et modération : chaque note a **Signaler cette note**. Les exploitants lisent les signalements avec `notehop reports` et suppriment une note avec `notehop takedown`, ou font les deux dans un centre de contrôle via le [HOP App Protocol](docs/REFERENCE.md#control-center-hop-app-protocol).
+
+## Ligne de commande
+
+Le programme `notehop` est aussi un petit client. Il chiffre et déchiffre sur votre propre machine : le serveur ne voit jamais le texte.
+
+```bash
+notehop new -server https://note.example.com < note.md                  # affiche le lien à partager (le lien propriétaire va sur stderr)
+notehop new -server https://note.example.com < note.md | notehop get    # les deux à la suite
+notehop get < link.txt                                                  # lien lu sur stdin ; « TOKEN CLÉ » marche aussi, avec -server
+notehop decrypt -key-file key.txt payload.txt                           # hors ligne : ne se connecte jamais
+NOTEHOP_KEY="https://note.example.com/TOKEN#k=…" notehop decrypt payload.txt
+```
+
+La clé de la note est secrète. Passée avec `-key` (ou avec le lien en argument), elle apparaît dans la liste des processus et dans l'historique de votre terminal. Préférez un fichier (`-key-file`, la clé seule ou le lien entier), la variable `NOTEHOP_KEY` ou stdin.
+
+`decrypt` lit le contenu enregistré (le texte chiffré, ou le JSON que renvoie une requête d'ouverture) depuis un fichier ou stdin et l'ouvre avec la clé du lien. Une note avec mot de passe demande aussi `-password` et le sel de la note (`-salt`). Des programmes prêts à l'emploi pour Linux (amd64, arm64), macOS (arm64, amd64) et Windows (amd64), avec un fichier `SHA256SUMS`, sont joints à chaque version.
 
 <a id="run-your-own"></a>
 
@@ -153,9 +170,9 @@ docker build -t notehop .
 docker run -d -p 127.0.0.1:8090:8080 -v notehop:/data -e NOTEHOP_BASE_URL=https://note.example.com notehop
 ```
 
-Chaque réglage est une variable d'environnement qui commence par `NOTEHOP_`. Elles sont toutes listées dans [docs/REFERENCE.md](docs/REFERENCE.md), avec le modèle de chiffrement et l'API.
+Chaque réglage est une variable d'environnement, et presque toutes commencent par `NOTEHOP_`. Elles sont toutes listées dans [docs/REFERENCE.md](docs/REFERENCE.md), avec le modèle de chiffrement et l'API.
 
-Sauvegardes : `notehop backup -db notehop.db copy.db` fait une copie pendant que le serveur tourne, et seul son propriétaire peut lire le fichier. L'installateur de VPS met aussi en place une sauvegarde quotidienne, conservée 14 jours. Une sauvegarde contient les notes basiques en texte clair, conservez-la donc avec soin.
+Sauvegardes : `notehop backup -db notehop.db copy.db` fait une copie pendant que le serveur tourne, et seul son propriétaire peut lire le fichier. L'installateur de VPS met aussi en place une sauvegarde quotidienne, conservée 14 jours ; les copies faites avant une mise à jour restent jusqu'à ce que vous les supprimiez. Une sauvegarde contient les notes basiques en texte clair, conservez-la donc avec soin.
 
 ## Votre première note
 
@@ -193,14 +210,14 @@ Chaque note a **Signaler cette note** dans son menu. Le signalement (un motif et
 
 | Dossier | Ce qu'il contient |
 |---|---|
-| `cmd/notehop/` | Le programme : le serveur, ses réglages et les commandes `backup`, `new`, `get` et `takedown` |
+| `cmd/notehop/` | Le programme : le serveur, ses réglages et les commandes `backup`, `new`, `get`, `decrypt`, `reports`, `takedown` et `rescue-inbox` |
 | `internal/app/` | Gestionnaires HTTP, fonctions des notes, relais d'écriture à plusieurs, SSH, Telegram, authentification unique, HOP App Protocol |
 | `internal/db/` | Le schéma SQLite et les migrations automatiques |
 | `internal/client/` | Le chiffrement de la CLI, identique à celui du navigateur |
 | `internal/i18n/` | Le chargement des 9 langues et un test qui les garde synchronisées |
 | `web/templates/`, `web/static/` | Pages, JavaScript brut et CSS, sans étape de compilation. Les bibliothèques tierces sont incluses dans `web/static/vendor/` |
 | `web/i18n/` | Les textes de l'interface en 9 langues, un fichier JSON par langue |
-| `web/changelog.json` | Un instantané de l'historique des commits et des pull requests, affiché sur la page `/changelog`. Généré par `scripts/build-changelog.py` |
+| `web/changelog.json` | Les versions de `CHANGELOG.md`, affichées sur la page `/changelog`. Généré par `scripts/build-changelog.py` |
 | `deploy/` | L'installateur de VPS, les unités systemd, les sauvegardes, des exemples Caddy et nginx |
 | `docs/` | Le site de documentation (GitHub Pages), la référence, le guide d'auto-hébergement et les images du README |
 | `scripts/` | Les tests de navigateur (Playwright), tous avec `./scripts/e2e-all.sh`, et les scripts utilitaires |
@@ -224,12 +241,12 @@ Tout ce dont NoteHop a besoin se trouve dans des dépôts publics : aucun dépô
 | --- | --- | --- |
 | [HEL.ink](https://github.com/navi-crwn/HEL.ink) (hub, HOP ID) | Facultatif : ajoute « Se connecter avec HOP ID » | Comptes et connexion pour toutes les apps |
 | [Imperium](https://github.com/navi-crwn/Imperium) | Facultatif | Panneau d'administration de toute la famille ; nécessite le hub |
-| Polices et tuiles de la famille | Rien à installer : chargés depuis `hel.ink/hop-assets` | Sans hel.ink : polices système, pas de tuiles flottantes |
+| Polices, tuiles et boîtes de dialogue de la famille | Rien à installer : chargés depuis `hel.ink/hop-assets` | Sans hel.ink : polices système, pas de tuiles flottantes, les boîtes de dialogue du navigateur |
 
-- **Ordre d'installation** : `./install.sh` demande si NoteHop doit rejoindre un hub HOP que vous faites déjà tourner (`--hub existing`) ou installer le [hub](https://github.com/navi-crwn/HEL.ink) avec NoteHop (`--hub new`). Installer NoteHop tout seul n'est plus proposé.
+- **Ordre d'installation** : `./install.sh` demande si NoteHop doit rejoindre un hub HOP que vous faites déjà tourner (`--hub existing`) ou installer le [hub](https://github.com/navi-crwn/HEL.ink) avec NoteHop (`--hub new`). Pour utiliser NoteHop seul, prenez `deploy/install.sh` ou Docker (voir [L'héberger soi-même](#run-your-own)).
 - **Réglages minimaux** : `NOTEHOP_BASE_URL`; avec le hub: `NOTEHOP_SSO_URL`, `NOTEHOP_SSO_CLIENT=notehop`, `NOTEHOP_SSO_SECRET`.
 - **Seul ou en famille** : NoteHop fonctionne seul avec ses propres comptes. Avec un hub, on peut aussi se connecter avec HOP ID et se déconnecter de toutes les apps d'un coup.
-- **Sans Imperium** : NoteHop continue de fonctionner ; retirez une note avec `notehop takedown` et `notehop backup` sur le serveur.
+- **Sans Imperium** : NoteHop continue de fonctionner ; sur le serveur, `notehop reports` affiche les signalements, `notehop takedown` supprime une note et `notehop backup` copie la base de données.
 <!-- self-hosting:end -->
 
 ## La famille Hop
