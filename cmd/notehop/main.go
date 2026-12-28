@@ -174,6 +174,24 @@ func fileTTL() time.Duration {
 // version is set at build time: -ldflags "-X main.version=v1.2.3".
 var version = "dev"
 
+const usage = `usage: notehop [-addr :8080] [-db notehop.db]   run the server
+       notehop COMMAND [options]               each command has -h
+
+Notes, on your own machine:
+  new           encrypt a file or stdin and print the link of the new note
+  get           download a note and decrypt it here
+  decrypt       decrypt a stored note without a connection
+
+On the server:
+  backup        copy the database while the server runs
+  reports       list what readers reported
+  takedown      delete a note with its fixed copies, or one attachment
+  rescue-inbox  bring back lost inbox keys from backups
+
+  help          show this text
+  -version      print the version
+`
+
 func main() {
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
@@ -195,14 +213,21 @@ func main() {
 		case "rescue-inbox":
 			rescueInbox(os.Args[2:])
 			return
+		case "reports":
+			reports(os.Args[2:])
+			return
+		case "help":
+			fmt.Print(usage)
+			return
 		}
 	}
 	showVersion := flag.Bool("version", false, "print version and exit")
 	addr := flag.String("addr", env("NOTEHOP_ADDR", ":8080"), "listen address")
 	dbPath := flag.String("db", env("NOTEHOP_DB", "notehop.db"), "SQLite database file")
+	flag.Usage = func() { fmt.Fprint(os.Stderr, usage) }
 	flag.Parse()
 	if flag.NArg() > 0 { // a mistyped subcommand must not start the server
-		fmt.Fprintf(os.Stderr, "notehop: unknown command %q (commands: backup, new, get, decrypt, takedown, rescue-inbox; or flags -addr, -db, -version)\n", flag.Arg(0))
+		fmt.Fprintf(os.Stderr, "notehop: unknown command %q\n\n%s", flag.Arg(0), usage)
 		os.Exit(2)
 	}
 	if *showVersion {
@@ -420,6 +445,75 @@ func takedown(args []string) {
 	if original != "" {
 		fmt.Printf("this was a fixed copy; the note it was made from has another text now and is still online: %s\n", original)
 	}
+}
+
+// reports is for a server without a control center: it lists what readers sent with "Report this note" and marks a report as
+// handled. Taking the note down is takedown's work.
+func reports(args []string) {
+	fs := flag.NewFlagSet("reports", flag.ExitOnError)
+	dbPath := fs.String("db", env("NOTEHOP_DB", "notehop.db"), "SQLite database file")
+	all := fs.Bool("all", false, "also list the reports that were handled")
+	done := fs.Int64("done", 0, "mark the report with this `number` as handled")
+	fs.Usage = func() {
+		fmt.Fprintln(os.Stderr, "usage: notehop reports [-db notehop.db] [-all]")
+		fmt.Fprintln(os.Stderr, "       notehop reports [-db notehop.db] -done NUMBER")
+		fs.PrintDefaults()
+	}
+	fs.Parse(args)
+	if fs.NArg() != 0 {
+		fs.Usage()
+		os.Exit(2)
+	}
+	if _, err := os.Stat(*dbPath); err != nil { // Open would make an empty database here
+		log.Fatalf("reports: %v", err)
+	}
+	d, err := db.Open(*dbPath)
+	if err != nil {
+		log.Fatalf("database: %v", err)
+	}
+	defer d.Close()
+	if *done != 0 {
+		if err := d.SetReportStatus(*done, "resolved"); err != nil {
+			log.Fatalf("reports: %d: %v", *done, err)
+		}
+		fmt.Printf("report %d marked as handled\n", *done)
+		return
+	}
+	if err := listReports(os.Stdout, d, *all); err != nil {
+		log.Fatalf("reports: %v", err)
+	}
+}
+
+// listReports prints the open reports, or all of them, newest first. What the reader wrote is quoted, so it cannot send
+// control characters to the terminal.
+func listReports(w io.Writer, d *db.DB, all bool) error {
+	status, n := "open", 0
+	if all {
+		status = ""
+	}
+	for cursor := int64(0); ; {
+		page, err := d.Reports(status, cursor, 200)
+		if err != nil {
+			return err
+		}
+		for _, r := range page {
+			fmt.Fprintf(w, "%d  %s  %s  %s  note %s\n", r.ID, time.Unix(r.Created, 0).UTC().Format("2006-01-02 15:04 UTC"), r.Status, r.Reason, r.Token)
+			if r.Note != "" {
+				fmt.Fprintf(w, "    %q\n", r.Note)
+			}
+			cursor = r.ID
+		}
+		n += len(page)
+		if len(page) < 200 {
+			break
+		}
+	}
+	if n == 0 {
+		fmt.Fprintln(w, "no reports")
+		return nil
+	}
+	fmt.Fprintln(w, "\nDelete a note with: notehop takedown TOKEN. Mark a report as handled with: notehop reports -done NUMBER.")
+	return nil
 }
 
 // rescueInbox brings back inbox keys from backups (internal/db/rescue.go). The service may keep running.

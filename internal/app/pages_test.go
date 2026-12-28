@@ -70,3 +70,23 @@ func TestDedicatedPages(t *testing.T) {
 		t.Error("the back link is not translated")
 	}
 }
+
+// The family watchdog looks at the servers on hel.ink only, so another NoteHop does not say that it is watched.
+func TestStatusWatchdogOnlyInTheFamily(t *testing.T) {
+	srv := newTestApp(t)
+	for host, want := range map[string]bool{"note.hel.ink": true, "note.example.com": false, "": false} {
+		req, _ := http.NewRequest("GET", srv.URL+"/status", nil)
+		if host != "" {
+			req.Host = host
+		}
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := io.ReadAll(res.Body)
+		res.Body.Close()
+		if got := strings.Contains(string(b), "hel.ink/status"); got != want {
+			t.Errorf("host %q: the line about the watchdog is there: %v, want %v", host, got, want)
+		}
+	}
+}

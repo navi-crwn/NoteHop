@@ -22,14 +22,14 @@ import (
 	"github.com/navi-crwn/NoteHop/internal/db"
 )
 
-// SSH access for public notes, for terminals without the CLI:
+// SSH access for basic notes, for terminals without the CLI:
 //
-//	ssh -p 2222 note.example.com < todo.md       new public note, prints its links
+//	ssh -p 2222 note.example.com < todo.md       new basic note, prints its links
 //	ssh -p 2222 note.example.com new "Title" < f same, with a title
-//	ssh -p 2222 note.example.com get <link>      prints a public note
+//	ssh -p 2222 note.example.com get <link>      prints a basic note
 //
 // ⚠️ Not end-to-end: SSH encrypts the connection, but the server reads the
-// text to store it. Notes made here are public (like /raw) and expire after
+// text to store it. Notes made here are basic (like /raw) and expire after
 // 30 days. Anyone may connect; there are no accounts over SSH.
 
 const sshExpiry = 30 * 24 * time.Hour
@@ -48,7 +48,7 @@ func (a *App) ServeSSH(ctx context.Context, addr, keyPath string) error {
 		return err
 	}
 	go func() { <-ctx.Done(); ln.Close() }()
-	log.Printf("SSH for public notes on %s", addr)
+	log.Printf("SSH for basic notes on %s", addr)
 	for {
 		c, err := ln.Accept()
 		if err != nil {
@@ -141,10 +141,10 @@ wait: // until the client says what to run
 	ch.SendRequest("exit-status", false, status)
 }
 
-const sshHelp = `NoteHop over SSH (public notes only, not end-to-end encrypted):
-  ssh HOST < file.md            new public note from the file
+const sshHelp = `NoteHop over SSH (basic notes only: the server can read them):
+  ssh HOST < file.md            new basic note from the file
   ssh HOST new "Title" < file   same, with a title
-  ssh HOST get LINK-OR-SLUG     print a public note
+  ssh HOST get LINK-OR-SLUG     print a basic note
 For encrypted notes use the browser or the notehop CLI ("notehop new").
 `
 
@@ -183,7 +183,7 @@ func (a *App) sshRun(cmd string, stdin io.Reader, ip string) string {
 		if err != nil {
 			return "error: " + err.Error() + "\n"
 		}
-		return fmt.Sprintf("%s\nadmin (keep private): %s\nexpires in 30 days; public: the server can read it.\n", share, admin)
+		return fmt.Sprintf("%s\nadmin (keep private): %s\nexpires in 30 days; basic: the server can read it.\n", share, admin)
 	}
 	return "error: unknown command " + verb + "\n\n" + sshHelp
 }

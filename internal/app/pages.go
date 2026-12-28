@@ -34,6 +34,7 @@ type liveStatus struct {
 	Version string
 	Since   string
 	DBOK    bool
+	Family  bool // on hel.ink: only there does the family watchdog look at this server
 }
 
 var processStart = time.Now()
@@ -42,7 +43,7 @@ func (a *App) statusPage(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 	defer cancel()
 	l := a.locale(w, r)
-	s := &liveStatus{Version: a.cfg.Version, Since: processStart.UTC().Format("2006-01-02 15:04 UTC"), DBOK: a.db.PingContext(ctx) == nil}
+	s := &liveStatus{Version: a.cfg.Version, Since: processStart.UTC().Format("2006-01-02 15:04 UTC"), DBOK: a.db.PingContext(ctx) == nil, Family: onFamilyHost(r)}
 	if s.Version == "" {
 		s.Version = a.asset
 	}

@@ -9,8 +9,8 @@
     <dt>{{$.L.T "status.since"}}</dt><dd>{{.Since}}</dd>
     <dt>{{$.L.T "status.db"}}</dt><dd>{{if .DBOK}}OK{{else}}<b>{{$.L.T "status.db_down"}}</b>{{end}}</dd>
   </dl>
+  {{if .Family}}<p>{{$.L.H "status.more"}}</p>{{end}}
   {{end}}
-  <p>{{.L.H "status.more"}}</p>
 </section>
 {{end}}
 {{define "scripts"}}{{end}}

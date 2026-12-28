@@ -124,9 +124,10 @@ func (a *App) userAction(u *db.User, q actionReq) (map[string]any, error) {
 	return nil, errHopUnknownAction
 }
 
-// purgeUser removes everything about an account: notes with their attachments,
-// folders and tags, the vault, sessions and the account itself. This is what
-// account.deleted asks for, also for a password account linked to that HOP ID.
+// purgeUser deletes an account: its notes with their attachments, folders and tags,
+// the vault, sessions and the account itself. This is what account.deleted asks for,
+// also for a password account linked to that HOP ID. What stays is listed at
+// db.DeleteUser, and the reports about its notes and the audit log stay too.
 func (a *App) purgeUser(u *db.User) (map[string]any, error) {
 	notes, err := a.db.DeleteNotesByOwner(u.ID)
 	a.dropGoneRooms()
