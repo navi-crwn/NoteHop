@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/navi-crwn/NoteHop/internal/db"
+	"github.com/navi-crwn/NoteHop/internal/i18n"
 )
 
 // Features that only exist for public (unencrypted) notes, because the
@@ -104,7 +105,7 @@ func (a *App) mock(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if e := runBeforeRead(n, time.Now(), a.clientIP(r)); e != nil {
-		fail(e.status, e.key)
+		fail(e.status, i18n.T(i18n.Default, e.key, e.kv...))
 		return
 	}
 	var c struct{ B string }

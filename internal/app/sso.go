@@ -9,6 +9,7 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -361,10 +362,11 @@ func ticketTime(t *ssoTicket, counts bool) int64 {
 	return t.Iat * 1000
 }
 
+// clip keeps the first n letters. Letters, not bytes: a cut inside one leaves a broken character.
 func clip(s string, n int) string {
 	s = strings.TrimSpace(s)
-	if len(s) > n {
-		return s[:n]
+	if r := []rune(s); len(r) > n {
+		return strings.TrimSpace(string(r[:n]))
 	}
 	return s
 }
@@ -539,6 +541,9 @@ func embedded(r *http.Request) bool {
 	return strings.HasPrefix(r.Header.Get("Sec-Purpose"), "prefetch")
 }
 
+// countrySeconds are the names under a country's domain where anybody can register (co.uk, com.au, web.id).
+var countrySeconds = strings.Fields("ac asso biz co com desa edu firm gen go gob gouv gov gv id ind info ltd me mil my name ne net nom nic or org plc ponpes press pro sch web")
+
 // familyURL reports whether u is an https address on the domain of the
 // account server at sso (the parent domain of its host).
 func familyURL(u, sso string) bool {
@@ -550,9 +555,13 @@ func familyURL(u, sso string) bool {
 	if err != nil || err2 != nil || t.Scheme != "https" || t.Host == "" || t.User != nil {
 		return false
 	}
-	base := h.Hostname()
-	if parts := strings.Split(base, "."); len(parts) > 2 {
-		base = strings.Join(parts[len(parts)-2:], ".")
+	base, own := h.Hostname(), 2
+	parts := strings.Split(base, ".")
+	if n := len(parts); n > 2 && len(parts[n-1]) == 2 && slices.Contains(countrySeconds, parts[n-2]) {
+		own = 3 // example.co.uk, not co.uk, which is open to everybody
+	}
+	if len(parts) > own {
+		base = strings.Join(parts[len(parts)-own:], ".")
 	}
 	host := t.Hostname()
 	return host == base || strings.HasSuffix(host, "."+base)

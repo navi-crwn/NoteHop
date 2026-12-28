@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/navi-crwn/NoteHop/internal/db"
 )
@@ -408,6 +409,39 @@ func TestSSOButtonDefaultsToHOPID(t *testing.T) {
 		code, _, body := c.do("GET", p, nil, nil)
 		if code != 200 || !strings.Contains(body, "Continue with HOP ID") || strings.Contains(body, "Continue with SSO") {
 			t.Errorf("%s: %d, button does not say HOP ID", p, code)
+		}
+	}
+}
+
+func TestFamilyURL(t *testing.T) {
+	for _, tc := range []struct {
+		next, hub string
+		want      bool
+	}{
+		{"https://bio.hel.ink/", "https://hub.hel.ink", true},
+		{"https://hel.ink/", "https://hub.hel.ink", true},
+		{"https://evil.ink/", "https://hub.hel.ink", false},
+		{"https://note.example.co.uk/", "https://hub.example.co.uk", true},
+		{"https://example.co.uk/", "https://hub.example.co.uk", true},
+		{"https://evil.co.uk/", "https://hub.example.co.uk", false},
+		{"https://evil.co.uk/", "https://example.co.uk", false},
+		{"https://evil.web.id/", "https://hub.contoh.web.id", false},
+		{"https://catatan.contoh.my.id/", "https://hub.contoh.my.id", true},
+		{"https://note.foo.io/", "https://hub.foo.io", true},
+		{"https://note.localhost/", "https://hub.localhost", false},
+	} {
+		if got := familyURL(tc.next, tc.hub); got != tc.want {
+			t.Errorf("familyURL(%q, %q) = %v", tc.next, tc.hub, got)
+		}
+	}
+}
+
+// A cut in the middle of a letter leaves a byte that is no text: the page shows a broken character.
+func TestClipCutsBetweenLetters(t *testing.T) {
+	for _, s := range []string{strings.Repeat("あ", 70), strings.Repeat("Ж", 70), strings.Repeat("é", 70), "plain"} {
+		got := clip(s, 60)
+		if !utf8.ValidString(got) || utf8.RuneCountInString(got) != min(60, utf8.RuneCountInString(s)) {
+			t.Errorf("clip(%.12s…) = %q", s, got)
 		}
 	}
 }

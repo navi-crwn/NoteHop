@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestProfileAndMock(t *testing.T) {
@@ -69,5 +70,15 @@ func TestProfileNotFooledBySettingsText(t *testing.T) {
 		if code, _, _ := c.do("GET", "/@budi", nil, nil); code != 404 {
 			t.Fatalf("watch %q put a note on the profile: %d", u, code)
 		}
+	}
+}
+
+// A program reads the answers of the mock address, so they are sentences and not names from the text catalog.
+func TestMockErrorsAreText(t *testing.T) {
+	c := newClient(t, newTestApp(t))
+	n := c.create(map[string]any{"encrypted": false, "content": `{"t":"","b":"{}"}`, "open_at": time.Now().Unix() + 3600})
+	code, m, raw := c.do("GET", "/mock/"+n.token, nil, nil)
+	if msg, _ := m["error"].(string); code != http.StatusTooEarly || strings.HasPrefix(msg, "err.") || !strings.Contains(msg, " ") {
+		t.Fatalf("mock of a note that opens later: %d %s", code, raw)
 	}
 }

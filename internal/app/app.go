@@ -221,7 +221,15 @@ func (a *App) routes() {
 	m := http.NewServeMux()
 	static, _ := fs.Sub(web.Static, "static")
 	files := http.FileServer(http.FS(static))
-	m.Handle("GET /static/", http.StripPrefix("/static/", cacheForever(files)))
+	m.Handle("GET /static/", http.StripPrefix("/static/", cacheForever(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// No list of the files in a folder.
+		if info, err := fs.Stat(static, cmp.Or(strings.Trim(r.URL.Path, "/"), ".")); err == nil && info.IsDir() {
+			w.Header().Del("Cache-Control")
+			http.NotFound(w, r)
+			return
+		}
+		files.ServeHTTP(w, r)
+	}))))
 	m.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("ok")) })
 
 	m.HandleFunc("GET /{$}", a.page("home", "home.title", "meta.desc_home"))

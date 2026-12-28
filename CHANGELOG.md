@@ -59,6 +59,11 @@ What changed in NoteHop, newest first, written for the people who use it.
 - **Import with a locked vault.** NoteHop now asks you to unlock the vault first. Before, encrypted notes from the file could not be opened afterwards.
 - **Counts in every language.** "1 note", "2 notes" and their forms in the other languages replace "note(s)".
 - **Signing out.** A picture or a link on another site can no longer sign you out.
+- **Burn after reading: a check of the /raw address does not open the note.** "curl -I" and the preview of a chat app used up a basic note that can be read once, before anybody saw the text.
+- **Note settings: two changes at the same moment are both kept.** One of them could get lost, for example when the note was open in two tabs.
+- **Names in Japanese, Russian and other scripts are not cut in the middle of a letter.** A long name from your HOP ID ended in a broken character.
+- **Mock API: errors are sentences.** A note that opens later or allows other networks only answered with an internal name.
+- **Installing on your own server: signing out only leads to your own domain.** With a hub on a domain like example.co.uk, a prepared link could send people to any other .co.uk site afterwards.
 - **Installing on your own server: no update without a copy of the database.** update.sh and joining a HOP hub went on when the copy failed. They stop now, check the copy, and include what was written last. They say that there is nothing to copy only when that is certain, also when the database is in a Docker volume.
 - **Installing with Docker: the server starts.** A new install could not write to its data folder and stopped at once with "unable to open database file". It now runs as the owner of that folder. If yours does not start, run install.sh again.
 
