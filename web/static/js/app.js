@@ -93,6 +93,8 @@
       init.headers['Content-Type'] = 'application/json';
       init.body = JSON.stringify(body);
     }
+    // Sent while the page goes away: let the browser finish it (it allows 64 KB for that).
+    if (typeof init.body === 'string' && init.body.length < 20000 && (NH.leaving || document.visibilityState === 'hidden')) init.keepalive = true;
     return fetch(path, init).then(function (r) {
       return r.text().then(function (txt) {
         var data = null;

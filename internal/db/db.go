@@ -419,16 +419,19 @@ func (d *DB) TakeView(n *Note) (int64, error) {
 }
 
 // UpdateContent replaces the body if nobody saved since baseVersion. Saving
-// folds checklist ticks into the text, so the override map is cleared.
-func (d *DB) UpdateContent(id, baseVersion int64, content string, ownerBlob *string) (int64, error) {
+// folds checklist ticks into the text, so the override map is cleared. folded
+// is what the editor took into its text: when somebody ticked something else
+// since, the save is refused, so the editor can take that in first and no tick
+// is lost. nil (a client from before that) clears them all.
+func (d *DB) UpdateContent(id, baseVersion int64, content string, ownerBlob *string, folded map[string]bool) (int64, error) {
 	tx, err := d.Begin()
 	if err != nil {
 		return 0, err
 	}
 	defer tx.Rollback()
-	var old string
+	var old, ticks string
 	var oldVersion, updated int64
-	if err := tx.QueryRow(`SELECT content, version, updated FROM notes WHERE id = ? AND frozen = 0`, id).Scan(&old, &oldVersion, &updated); err != nil {
+	if err := tx.QueryRow(`SELECT content, version, updated, checks FROM notes WHERE id = ? AND frozen = 0`, id).Scan(&old, &oldVersion, &updated, &ticks); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return 0, ErrConflict
 		}
@@ -436,6 +439,15 @@ func (d *DB) UpdateContent(id, baseVersion int64, content string, ownerBlob *str
 	}
 	if oldVersion != baseVersion {
 		return 0, ErrConflict
+	}
+	if folded != nil {
+		var stored map[string]bool
+		_ = json.Unmarshal([]byte(ticks), &stored)
+		for i, on := range stored {
+			if f, ok := folded[i]; !ok || f != on {
+				return 0, ErrConflict
+			}
+		}
 	}
 	q := `UPDATE notes SET content = ?, version = version + 1, checks = '{}', updated = ?`
 	args := []any{content, now()}

@@ -648,8 +648,10 @@ func (a *App) apiSave(w http.ResponseWriter, r *http.Request) {
 		Content   string  `json:"content"`
 		Version   int64   `json:"version"`
 		OwnerBlob *string `json:"owner_blob"`
+		// The ticks this text has taken in; with others stored the answer is 409, as for a newer version.
+		Checks map[string]bool `json:"checks"`
 	}
-	if !readJSON(w, r, &q, maxContent+8<<10) {
+	if !readJSON(w, r, &q, maxContent+128<<10) {
 		return
 	}
 	if !validContent(x.note.Encrypted, q.Content, maxContent, "t", "b") {
@@ -663,7 +665,7 @@ func (a *App) apiSave(w http.ResponseWriter, r *http.Request) {
 			q.OwnerBlob = nil
 		}
 	}
-	v, err := a.db.UpdateContent(x.note.ID, q.Version, q.Content, q.OwnerBlob)
+	v, err := a.db.UpdateContent(x.note.ID, q.Version, q.Content, q.OwnerBlob, q.Checks)
 	if errors.Is(err, db.ErrConflict) {
 		apiErr(w, http.StatusConflict, "err.conflict")
 		return
