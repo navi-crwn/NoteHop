@@ -244,7 +244,7 @@ func (q createReq) invalid() string {
 		return "err.bad_slug"
 	case q.Slug != "" && q.Encrypted:
 		return "err.slug_basic_only" // an encrypted note keeps the long link: its key rides in it
-	case q.ExpiresIn < 0 || time.Duration(q.ExpiresIn)*time.Second > maxExpiry:
+	case q.ExpiresIn < 0 || q.ExpiresIn > int64(maxExpiry/time.Second):
 		return "err.bad_expiry"
 	case q.MaxViews < 0 || q.MaxViews > maxViews:
 		return "err.bad_views"
@@ -579,6 +579,15 @@ func (a *App) raw(w http.ResponseWriter, r *http.Request) {
 	if e := runBeforeRead(n, time.Now(), a.clientIP(r)); e != nil {
 		w.WriteHeader(e.status)
 		w.Write([]byte(i18n.T(i18n.Default, e.key, e.kv...) + "\n"))
+		return
+	}
+	// curl -I and the preview a chat app makes of a link read no text, so they spend no view either.
+	if r.Method == http.MethodHead {
+		return
+	}
+	if n.MaxViews > 0 && isPreviewBot(r.UserAgent()) {
+		title, desc := previewText(n, a.locale(w, r))
+		w.Write([]byte(title + "\n" + desc + "\n"))
 		return
 	}
 	views, err := a.db.TakeView(n)

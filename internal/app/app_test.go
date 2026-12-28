@@ -341,6 +341,73 @@ func TestRaw(t *testing.T) {
 	}
 }
 
+// curl -I and the preview a chat app makes of a link must not use up a note that can be read once.
+func TestRawSpendsAViewOnlyForReaders(t *testing.T) {
+	c := newClient(t, newTestApp(t))
+	n := basic(c, map[string]any{"max_views": 1})
+	if code, _, _ := c.do("HEAD", "/raw/"+n.token, nil, nil); code != 200 {
+		t.Fatalf("head: %d", code)
+	}
+	code, _, raw := c.do("GET", "/raw/"+n.token, nil, map[string]string{"User-Agent": "WhatsApp/2.23.20.0"})
+	if code != 200 || strings.Contains(raw, "terbaca") || strings.TrimSpace(raw) == "" {
+		t.Fatalf("preview: %d %q", code, raw)
+	}
+	if code, _, raw := c.do("GET", "/raw/"+n.token, nil, nil); code != 200 || len(raw) < 2 {
+		t.Fatalf("the reader comes after them: %d %q", code, raw)
+	}
+	if code, _, _ := c.do("HEAD", "/raw/"+n.token, nil, nil); code != 404 {
+		t.Fatalf("head of a note that was read: %d", code)
+	}
+}
+
+func TestStaticFoldersAreNotListed(t *testing.T) {
+	c := newClient(t, newTestApp(t))
+	for _, p := range []string{"/static/", "/static/js/", "/static/css", "/static/js"} {
+		if code, _, raw := c.do("GET", p, nil, nil); code != 404 || strings.Contains(raw, ".js\"") {
+			t.Errorf("%s: %d", p, code)
+		}
+	}
+	if code, _, _ := c.do("GET", "/static/css/app.css", nil, nil); code != 200 {
+		t.Errorf("a file: %d", code)
+	}
+}
+
+// 2^62 seconds became a negative number of nanoseconds, which passed the check.
+func TestHugeLifetimeIsRefused(t *testing.T) {
+	c := newClient(t, newTestApp(t))
+	for _, s := range []int64{366 * 86400, 1 << 40, 1 << 62, 1<<63 - 1} {
+		code, m, _ := c.do("POST", "/api/notes", map[string]any{"mode": "read", "encrypted": true, "content": fakeCipher("x"), "admin": key(), "write": key(), "expires_in": s}, nil)
+		if code != 400 || m["code"] != "err.bad_expiry" {
+			t.Errorf("expires_in %d: %d %v", s, code, m)
+		}
+		n := c.create(nil)
+		if code, m, _ := c.do("POST", "/api/n/"+n.token+"/config", map[string]any{"open_at": s}, map[string]string{"X-Admin": n.admin}); s > 1<<39 && (code != 400 || m["code"] != "err.open_at_range") {
+			t.Errorf("open_at %d: %d %v", s, code, m)
+		}
+	}
+}
+
+// Two settings saved at the same moment must both be kept: each request reads the settings, changes one and
+// writes them all back.
+func TestSettingsSavedTogetherAreAllKept(t *testing.T) {
+	c := newClient(t, newTestApp(t))
+	for i := 0; i < 20; i++ {
+		n := c.create(map[string]any{"mode": "edit"})
+		adm := map[string]string{"X-Admin": n.admin}
+		var wg sync.WaitGroup
+		for _, q := range []map[string]any{{"sign_off": true}, {"watermark": true}, {"ip_allow": []string{"127.0.0.1"}}, {"dms_days": 3}, {"reset": "daily"}} {
+			wg.Add(2)
+			go func() { defer wg.Done(); c.do("POST", "/api/n/"+n.token+"/config", q, adm) }()
+			go func() { defer wg.Done(); c.do("GET", "/api/n/"+n.token, nil, adm) }() // the owner's page checks in
+		}
+		wg.Wait()
+		_, m, _ := c.do("GET", "/api/n/"+n.token, nil, adm)
+		if m["sign_off"] != true || m["watermark"] != true || m["dms_days"] != float64(3) || m["reset"] != "daily" || m["ip_allow"] == nil {
+			t.Fatalf("round %d lost a setting: %v", i, m)
+		}
+	}
+}
+
 func TestDeleteAndOwnership(t *testing.T) {
 	srv := newTestApp(t)
 	c := newClient(t, srv)
