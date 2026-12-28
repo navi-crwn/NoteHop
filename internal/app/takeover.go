@@ -40,8 +40,7 @@ func (a *App) apiTakeover(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !a.limit.allow("t"+u.Username, 20) {
-		w.Header().Set("Retry-After", "60")
-		apiErr(w, http.StatusTooManyRequests, "err.rate_limited")
+		a.tooMany(w, "t"+u.Username)
 		return
 	}
 	n, _, err := a.db.NoteByLink(r.PathValue("token"))

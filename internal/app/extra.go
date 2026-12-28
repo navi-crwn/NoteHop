@@ -339,6 +339,7 @@ func (a *App) apiVote(w http.ResponseWriter, r *http.Request) {
 	}
 	votes, err := a.db.Vote(n.ID, q.Poll, q.Option, q.Voter, netHash(x.ip, n.ID), votersPerNet)
 	if errors.Is(err, db.ErrVoteLimit) {
+		w.Header().Set("Retry-After", "86400") // this network has used its votes on this poll: waiting a minute is no use
 		apiErr(w, http.StatusTooManyRequests, "err.vote_limit")
 		return
 	}
@@ -491,6 +492,6 @@ var voterRe = regexp.MustCompile(`^[A-Za-z0-9_-]{16,64}$`)
 
 // netHash identifies an address per note without storing the address.
 func netHash(ip string, note int64) string {
-	h := sha256.Sum256([]byte(ip + "/" + strconv.FormatInt(note, 10)))
+	h := sha256.Sum256([]byte(limitAddr(ip) + "/" + strconv.FormatInt(note, 10)))
 	return hex.EncodeToString(h[:8])
 }

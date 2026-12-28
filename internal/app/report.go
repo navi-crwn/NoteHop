@@ -59,7 +59,7 @@ func (a *App) apiReport(w http.ResponseWriter, r *http.Request) {
 		apiErr(w, http.StatusBadRequest, "err.bad_report")
 		return
 	}
-	ipHash := a.reportHash(a.clientIP(r))
+	ipHash := a.reportHash(limitAddr(a.clientIP(r)))
 	if k, err := a.db.ReportsFrom(ipHash, time.Now().Add(-time.Hour).Unix()); err != nil || k >= reportsPerHour {
 		w.Header().Set("Retry-After", "3600")
 		apiErr(w, http.StatusTooManyRequests, "err.report_limit")

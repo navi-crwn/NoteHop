@@ -11,7 +11,6 @@ import (
 	"log"
 	"math/big"
 	"net/http"
-	"net/netip"
 	"regexp"
 	"strconv"
 	"strings"
@@ -246,12 +245,7 @@ func (q createReq) invalid() string {
 // /64, so one subscriber cannot rotate through its addresses) and reports
 // whether it stays within NOTEHOP_GUEST_NOTES_IP.
 func (a *App) guestNote(ip string) bool {
-	if p, err := netip.ParseAddr(ip); err == nil && p.Is6() && !p.Is4In6() {
-		if pre, err := p.Prefix(64); err == nil {
-			ip = pre.String()
-		}
-	}
-	return a.guests.take(ip, 1, int64(a.cfg.GuestNotesPerIP), time.Now())
+	return a.guests.take(limitAddr(ip), 1, int64(a.cfg.GuestNotesPerIP), time.Now())
 }
 
 func (a *App) apiCreate(w http.ResponseWriter, r *http.Request) {

@@ -72,8 +72,7 @@ func (a *App) apiResetVault(w http.ResponseWriter, r *http.Request) {
 	}
 	// A few tries a minute per account, on top of the per-address limit.
 	if !a.limit.allow("v"+u.Username, 5) {
-		w.Header().Set("Retry-After", "60")
-		apiErr(w, http.StatusTooManyRequests, "err.rate_limited")
+		a.tooMany(w, "v"+u.Username)
 		return
 	}
 	var q struct {

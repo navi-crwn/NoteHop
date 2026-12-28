@@ -209,6 +209,10 @@ func mustJSON(v any) []byte {
 }
 
 func (a *App) apiLive(w http.ResponseWriter, r *http.Request) {
+	if key := "lv" + limitAddr(a.clientIP(r)); !a.limit.allow(key, 120) {
+		a.tooMany(w, key)
+		return
+	}
 	x, ok := a.access(w, r)
 	if !ok {
 		return

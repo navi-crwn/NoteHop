@@ -144,7 +144,7 @@ func (a *App) writeProof(n *db.Note, supplied, ip string, exempt func() bool) (m
 	if !match && exempt() {
 		return false, 0
 	}
-	wait := a.pwTries.attempt(root, ip, match, time.Now())
+	wait := a.pwTries.attempt(root, limitAddr(ip), match, time.Now())
 	if wait > 0 && match && exempt() {
 		return true, 0
 	}

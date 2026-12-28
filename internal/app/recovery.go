@@ -257,9 +257,8 @@ func (a *App) apiRecover(w http.ResponseWriter, r *http.Request) {
 	if u != nil {
 		who = u.Username
 	}
-	if !a.limit.allow("r"+who, 5) {
-		w.Header().Set("Retry-After", "60")
-		apiErr(w, http.StatusTooManyRequests, "err.rate_limited")
+	if !a.limit.allow("rc"+who, 5) {
+		a.tooMany(w, "rc"+who)
 		return
 	}
 	var codes []db.RecoveryCode

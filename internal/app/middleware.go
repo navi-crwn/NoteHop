@@ -6,7 +6,9 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/netip"
 	"runtime/debug"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -124,9 +126,8 @@ func (a *App) secure(next http.Handler) http.Handler {
 		// Public text and mock APIs are free to read, but not a free CDN: one
 		// address gets 120 requests a minute across /raw and /mock.
 		if (r.Method == http.MethodGet || r.Method == http.MethodHead) && (strings.HasPrefix(r.URL.Path, "/raw/") || strings.HasPrefix(r.URL.Path, "/mock/")) &&
-			!a.limit.allow("g"+a.clientIP(r), 120) {
-			w.Header().Set("Retry-After", "60")
-			apiErr(w, http.StatusTooManyRequests, "err.rate_limited")
+			!a.limit.allow("g"+limitAddr(a.clientIP(r)), 120) {
+			a.tooMany(w, "g"+limitAddr(a.clientIP(r)))
 			return
 		}
 		// The control center's calls are signed, not cookie-authenticated,
@@ -140,29 +141,69 @@ func (a *App) secure(next http.Handler) http.Handler {
 				apiErr(w, http.StatusForbidden, "err.cross_site")
 				return
 			}
-			bucket, rate := "w", 120
-			switch {
-			case r.URL.Path == "/api/notes":
-				bucket, rate = "c", 30
-			case r.URL.Path == "/api/files" || (strings.HasPrefix(r.URL.Path, "/api/n/") && strings.HasSuffix(r.URL.Path, "/files")):
-				bucket, rate = "f", 20
-			case strings.HasPrefix(r.URL.Path, "/in/"):
-				bucket, rate = "i", 60
-			case r.URL.Path == "/api/login" || r.URL.Path == "/api/register" || r.URL.Path == "/api/vault":
-				bucket, rate = "a", 15
-			case strings.HasPrefix(r.URL.Path, "/api/recover") || r.URL.Path == "/api/me/secret" || r.URL.Path == "/api/me/recovery" || r.URL.Path == "/api/me/vault/reset":
-				bucket, rate = "k", 20 // recovery.go adds a limit per account
-			case strings.HasSuffix(r.URL.Path, "/report"):
-				bucket, rate = "r", 10 // report.go adds 5 per hour per address
+			// Counted twice: per address, and per account for a signed-in browser, so an account cannot get around the
+			// limit by moving between networks. Signed out, only the address counts.
+			u := a.currentUser(r)
+			bucket, rate := writeLimit(r.URL.Path, u != nil)
+			keys := []string{bucket + limitAddr(a.clientIP(r))}
+			if u != nil {
+				keys = append(keys, bucket+"#"+strconv.FormatInt(u.ID, 10))
 			}
-			if !a.limit.allow(bucket+a.clientIP(r), rate) {
-				w.Header().Set("Retry-After", "60")
-				apiErr(w, http.StatusTooManyRequests, "err.rate_limited")
-				return
+			for _, k := range keys {
+				if !a.limit.allow(k, rate) {
+					a.tooMany(w, k)
+					return
+				}
 			}
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// writeLimit is the limit a request that changes something counts against: a name for the group of addresses that
+// share it, and how many a minute.
+func writeLimit(path string, signedIn bool) (bucket string, perMin int) {
+	switch {
+	case path == "/api/notes" && signedIn:
+		return "cu", 120 // importing a backup makes one note after another
+	case path == "/api/notes":
+		return "c", 30
+	case signedIn && strings.HasPrefix(path, "/api/n/") && strings.HasSuffix(path, "/open"):
+		return "o", 600 // reading: Export and the to-do, link and code filters open every note of the list
+	case path == "/api/files" || (strings.HasPrefix(path, "/api/n/") && strings.HasSuffix(path, "/files")):
+		return "f", 20
+	case strings.HasPrefix(path, "/in/"):
+		return "i", 60
+	case strings.HasPrefix(path, "/api/telegram/"):
+		return "tg", 600 // everybody's messages come from the few addresses of Telegram; the call carries a secret
+	case path == "/api/login" || path == "/api/register" || path == "/api/vault":
+		return "a", 15 // auth.go adds a limit per username
+	case strings.HasPrefix(path, "/api/recover") || path == "/api/me/secret" || path == "/api/me/recovery" ||
+		path == "/api/me/vault/reset" || strings.HasPrefix(path, "/api/me/link-hopid"):
+		return "k", 20 // these check a password or a code; recovery.go adds a limit per account
+	case path == "/api/me/notes/bulk":
+		return "b", 60 // up to 500 notes in one request
+	case strings.HasSuffix(path, "/report"):
+		return "r", 10 // report.go adds 5 per hour per address
+	}
+	return "w", 120
+}
+
+// tooMany answers 429 and says when the window behind key ends.
+func (a *App) tooMany(w http.ResponseWriter, key string) {
+	w.Header().Set("Retry-After", strconv.Itoa(a.limit.wait(key)))
+	apiErr(w, http.StatusTooManyRequests, "err.rate_limited")
+}
+
+// limitAddr is the address a limit is kept for. A home or a phone gets a whole IPv6 /64 and can use a new address for
+// every request, so those count as one.
+func limitAddr(ip string) string {
+	if p, err := netip.ParseAddr(ip); err == nil && p.Is6() && !p.Is4In6() {
+		if n, err := p.WithZone("").Prefix(64); err == nil {
+			return n.String()
+		}
+	}
+	return ip
 }
 
 // Fetch Metadata remains available when no-referrer makes a form's Origin
@@ -213,6 +254,18 @@ func (l *limiter) allow(key string, perMin int) bool {
 	}
 	w.n++
 	return w.n <= perMin
+}
+
+// wait is how many seconds are left in key's window, at least one.
+func (l *limiter) wait(key string) int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if w := l.m[key]; w != nil {
+		if left := time.Minute - time.Since(w.start); left > 0 {
+			return int(left/time.Second) + 1
+		}
+	}
+	return 1
 }
 
 func (l *limiter) gc() {

@@ -109,6 +109,7 @@
           var err = new Error(msg || ('HTTP ' + r.status));
           err.code = data && data.code;
           err.status = r.status;
+          err.retryAfter = +r.headers.get('Retry-After') || 0;
           throw err;
         }
         return data;
@@ -118,6 +119,18 @@
       err.status = 0;
       throw err;
     });
+  };
+
+  // For work on many notes one after another (import, export): past the server's limit per minute it waits as long as
+  // the server says and asks again, so no note is left out for being too fast. A longer wait is an answer, not a pause.
+  NH.apiWait = function (method, path, body, headers) {
+    var tries = 0;
+    return (function go() {
+      return NH.api(method, path, body, headers).catch(function (x) {
+        if (x.status !== 429 || !x.retryAfter || x.retryAfter > 60 || ++tries > 5) throw x;
+        return new Promise(function (done) { setTimeout(done, x.retryAfter * 1000); }).then(go);
+      });
+    })();
   };
 
   // ---------- delete with Undo ----------
