@@ -107,11 +107,11 @@
     if (r.text !== undefined) return Promise.resolve(r.text);
     if (!readable(r)) { r.text = null; return Promise.resolve(null); }
     var path = '/api/n/' + encodeURIComponent(r.n.token), hdr = r.a ? { 'X-Admin': r.a } : {};
-    return NH.api('GET', path, undefined, hdr).then(function (meta) {
-      if (!r.k) return NH.api('POST', path + '/open', { poll: true }).then(function (d) { return NHC.codec(false).decode(d.content); });
+    return NH.apiWait('GET', path, undefined, hdr).then(function (meta) {
+      if (!r.k) return NH.apiWait('POST', path + '/open', { poll: true }).then(function (d) { return NHC.codec(false).decode(d.content); });
       return NHC.noteKeys(r.k, r.p || '', meta.salt).then(function (keys) {
         hdr['X-Write'] = keys.write;
-        return NH.api('POST', path + '/open', { poll: !!(meta.max_views && !meta.admin) }, hdr).then(function (d) {
+        return NH.apiWait('POST', path + '/open', { poll: !!(meta.max_views && !meta.admin) }, hdr).then(function (d) {
           return NHC.codec(meta.encrypted, keys.aes).decode(d.content);
         });
       });
@@ -288,9 +288,10 @@
       // A tick box to pick the note for the actions on many notes (move, tags, export, delete).
       var pick = h('input', { type: 'checkbox', 'aria-label': NH.t('bulk.pick', { title: shownName(r) }) });
       pick.checked = !!selected[n.token];
-      pick.addEventListener('change', function () { if (pick.checked) selected[n.token] = r; else delete selected[n.token]; row.classList.toggle('picked', pick.checked); drawBulk(); });
+      pick.addEventListener('change', function () { if (pick.checked) selected[n.token] = r; else delete selected[n.token]; row.classList.toggle('picked', pick.checked); drawBulk(); if (pick.checked) row.scrollIntoView({ block: 'nearest' }); });
       var body = h('div.note-main', link, labelRow);
-      var row = h('li.note-row' + (pick.checked ? '.picked' : ''), h('label.pick', pick), h('span.mode-ico', { title: info.label }, NH.icon(n.frozen ? 'snow' : info.icon)), body, acts);
+      // On a phone two or more actions get a line of their own, so the title keeps the width (app.css).
+      var row = h('li.note-row' + (acts.children.length > 1 ? '.acts-below' : '') + (pick.checked ? '.picked' : ''), h('label.pick', pick), h('span.mode-ico', { title: info.label }, NH.icon(n.frozen ? 'snow' : info.icon)), body, acts);
       return row;
     }));
   }
@@ -359,7 +360,19 @@
     var all = $('#bulk-all');
     all.checked = lastShown.length > 0 && shownPicked === lastShown.length;
     all.indeterminate = shownPicked > 0 && shownPicked < lastShown.length;
+    placeBulk();
   }
+  // The bar floats over the list. Its height is room the list keeps free under a row that is ticked or reached with
+  // the keyboard, and messages (the toasts) go above the bar, wherever scrolling has put it.
+  function placeBulk() {
+    var css = document.documentElement.style;
+    if (bar.hidden) { css.removeProperty('--bulk-h'); css.removeProperty('--bulk-top'); return; }
+    var box = bar.getBoundingClientRect();
+    css.setProperty('--bulk-h', Math.ceil(box.height) + 'px');
+    css.setProperty('--bulk-top', Math.max(0, Math.ceil(innerHeight - box.top)) + 'px');
+  }
+  window.addEventListener('scroll', placeBulk, { passive: true });
+  window.addEventListener('resize', placeBulk);
   $('#bulk-all').addEventListener('change', function () {
     var on = this.checked;
     lastShown.forEach(function (r) { if (on) selected[r.n.token] = r; else delete selected[r.n.token]; });
@@ -523,7 +536,7 @@
       var rm = h('button.icon-btn.sm', { type: 'button', title: NH.t('new.forget_one'), 'aria-label': NH.t('new.forget_one') }, NH.icon('x'));
       rm.addEventListener('click', function () { NH.recent.remove(n.token); drawDevice(); offerClaim(); });
       acts.appendChild(rm);
-      kids.push(h('li.note-row' + (gone ? '.gone' : ''), h('span.mode-ico', NH.icon('phone')),
+      kids.push(h('li.note-row' + (acts.children.length > 1 ? '.acts-below' : '') + (gone ? '.gone' : ''), h('span.mode-ico', NH.icon('phone')),
         h('a.note-link', { href: NH.noteURL(n.token, { k: n.k, a: n.a }) }, h('b', n.t || NH.t('common.untitled')), h('small.muted', '/' + n.token + ' · ' + meta.join(' · '))),
         acts));
     });
@@ -598,6 +611,12 @@
       if (skipped) NH.toast(NH.t(vault ? 'dash.export_skipped' : 'dash.export_skipped_locked', { n: skipped }));
     }).finally(function () { btn.disabled = false; });
   }
+  // The new notes' keys go into the vault and nowhere else: without it they could never be opened again.
+  $('#import-file').addEventListener('click', function (e) {
+    if (vault) return;
+    e.preventDefault();
+    NH.toast(NH.t('dash.import_locked'), 'err');
+  });
   $('#import-file').addEventListener('change', function () {
     var file = this.files[0];
     this.value = '';
@@ -610,29 +629,54 @@
       return NH.confirm(NH.t('dash.import_confirm', { n: data.notes.length }), { ok: NH.t('dash.import') }).then(function (ok) { return ok ? importNotes(data.notes) : null; });
     }).catch(function (x) { NH.toast(x.message || NH.t('dash.import_bad'), 'err'); });
   });
-  // One at a time: new notes, new keys, encrypted here like any new note.
+  // One at a time: new notes, new keys, encrypted here like any new note. A line above the list counts along, and at
+  // the end the page says how many notes came in and how many did not.
   function importNotes(notes) {
-    // A row that is not an object (null, a number) is skipped instead of stopping the whole import.
-    return notes.filter(function (n) { return n && typeof n === 'object'; }).slice(0, 500).reduce(function (p, n) {
+    var line = h('p.alert.info', { role: 'status' }), labels = {}, failed = 0, why = '', leave = function (e) { e.preventDefault(); e.returnValue = ''; };
+    ul.parentNode.insertBefore(line, ul);
+    window.addEventListener('beforeunload', leave);
+    return notes.reduce(function (p, n, i) {
       return p.then(function (count) {
+        line.textContent = NH.t('dash.importing', { n: i + 1, max: notes.length });
+        // A row that is not an object (null, a number) is skipped instead of stopping the whole import.
+        if (!n || typeof n !== 'object') { failed++; return count; }
         var k = NHC.newKey(), admin = NHC.newKey(), title = String(n.title || '').slice(0, 200);
         return NHC.noteKeys(k, '', '').then(function (keys) {
           // A note type from the backup is kept only if it is one we know.
           var y = n.type && (n.type.y === 'plain' || n.type.y === 'code') ? { y: n.type.y, l: String(n.type.l || '').slice(0, 32) } : {};
           if (y.y === 'plain') delete y.l;
           return Promise.all([NHC.codec(true, keys.aes).encode(Object.assign({ t: title, b: String(n.body || '') }, y)), vault ? vault.seal({ t: title, k: k, a: admin, p: '' }) : '']).then(function (r) {
-            return NH.api('POST', '/api/notes', { encrypted: true, password: false, salt: '', content: r[0], mode: 'read', admin: admin, write: keys.write, owner_blob: r[1] });
+            return NH.apiWait('POST', '/api/notes', { encrypted: true, password: false, salt: '', content: r[0], mode: 'read', admin: admin, write: keys.write, owner_blob: r[1] });
           });
         }).then(function (made) {
-          // The folder and tags from the backup come back too (an export carries them).
-          var tags = Array.isArray(n.tags) ? n.tags.map(String) : [], folder = typeof n.folder === 'string' ? n.folder : '';
-          if (!made || !made.token || (!folder && !tags.length)) return;
-          return NH.api('POST', '/api/me/notes/bulk', { action: 'label', tokens: [made.token], folder: folder, add_tags: tags }).catch(function () {});
-        }).then(function () { return count + 1; }, function () { return count; });
+          // The folder and tags from the backup come back too (an export carries them): notes with the same ones together.
+          var tags = Array.isArray(n.tags) ? n.tags.map(String).slice(0, 10) : [], folder = typeof n.folder === 'string' ? n.folder : '';
+          if (made && made.token && (folder || tags.length)) {
+            var key = JSON.stringify([folder, tags]);
+            (labels[key] = labels[key] || { action: 'label', tokens: [], folder: folder, add_tags: tags }).tokens.push(made.token);
+          }
+          return count + 1;
+        }).catch(function (x) { failed++; why = why || x.message; return count; });
       });
     }, Promise.resolve(0)).then(function (count) {
-      NH.toast(NH.t('dash.imported', { n: count }), 'ok');
-      reload();
+      return Object.keys(labels).reduce(function (p, key) {
+        var all = labels[key], parts = [];
+        for (var i = 0; i < all.tokens.length; i += 500) parts.push(Object.assign({}, all, { tokens: all.tokens.slice(i, i + 500) }));
+        return parts.reduce(function (q, part) {
+          return q.then(function () { return NH.apiWait('POST', '/api/me/notes/bulk', part).catch(function () {}); });
+        }, p);
+      }, Promise.resolve()).then(function () {
+        window.removeEventListener('beforeunload', leave);
+        if (!failed) {
+          line.remove();
+          NH.toast(NH.t('dash.imported', { n: count }), 'ok');
+          return reload();
+        }
+        // Not reloaded: the line with what went wrong stays until it is read.
+        line.className = 'alert warn';
+        line.replaceChildren(NH.t('dash.imported', { n: count }) + ' ' + NH.t('dash.import_failed', { n: failed }) + (why ? ' ' + why : '') + ' ',
+          h('button.btn.sm', { type: 'button', onclick: function () { location.reload(); } }, NH.t('dash.import_show')));
+      });
     });
   }
 

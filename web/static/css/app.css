@@ -507,6 +507,7 @@ details.spoiler[open] { padding-bottom: 4px; }
 .page-head p { margin: 0; }
 .note-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
 .note-row { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border: 1px solid var(--line); border-radius: 13px; background: var(--panel); }
+.note-row { scroll-margin-block: 72px calc(var(--bulk-h, 0px) + 24px); }
 .note-row.gone { opacity: .55; }
 .note-row.picked { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, var(--panel)); }
 .note-row .pick { display: grid; place-items: center; flex: none; margin: -6px -4px -6px -6px; padding: 6px; cursor: pointer; }
@@ -526,14 +527,27 @@ details.spoiler[open] { padding-bottom: 4px; }
 .label-have { border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px 0; margin: 0 0 12px; }
 .label-have legend { font-weight: 600; padding: 0 4px; }
 @media (max-width: 640px) {
-  .bulk-bar { bottom: 8px; padding: 10px; }
-  .bulk-bar .btn-row { margin-inline-start: 0; width: 100%; }
-  .bulk-bar .btn-row .btn { flex: 1 1 auto; }
+  /* two lines: what is picked, and the four actions with the icon above the word */
+  .bulk-bar { bottom: 8px; padding: 6px 8px 8px; gap: 6px 10px; }
+  .bulk-bar .pick-all { min-height: 44px; padding-inline-start: 6px; }
+  .bulk-bar #bulk-clear { margin-inline-start: auto; padding-inline: 8px; }
+  .bulk-bar .btn-row { margin-inline-start: 0; width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .bulk-bar .btn-row .btn { flex-direction: column; justify-content: center; gap: 3px; height: auto; min-height: 50px; padding: 5px 2px; font-size: 11.5px; line-height: 1.2; white-space: normal; overflow-wrap: anywhere; text-align: center; }
 }
 .note-link { flex: 1; min-width: 0; display: grid; color: var(--text); }
 .note-link:hover { text-decoration: none; }
 .note-link:hover b { color: var(--accent); }
 .note-link b, .note-link small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 640px) {
+  /* A phone: the title has the row to itself and may take two lines, the actions stand below it. The sign in front
+     of the title repeats what the line under it says (who can do what), so it gives up its place. */
+  .note-row.acts-below { flex-wrap: wrap; row-gap: 6px; }
+  .note-row.acts-below > .mode-ico { display: none; }
+  .note-row.acts-below > .btn-row { flex: 1 0 100%; justify-content: flex-end; }
+  .note-link b, .note-link small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
+  .note-row .pick { align-self: flex-start; width: 44px; height: 44px; margin: -8px -8px -8px -12px; padding: 0; }
+  .label-chip { height: 32px; padding: 0 11px; }
+}
 .mode-ico { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; background: var(--panel-2); color: var(--accent); flex: none; }
 .mode-ico svg { width: 17px; height: 17px; }
 .note-list .empty { text-align: center; padding: 40px 10px; border: 1px dashed var(--line-2); border-radius: 14px; }
@@ -564,7 +578,7 @@ details.spoiler[open] { padding-bottom: 4px; }
 @media (max-width: 600px) { .mode-grid { grid-template-columns: 1fr; } }
 
 /* ---------- toasts ---------- */
-.toasts { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 100; display: grid; gap: 8px; justify-items: center; pointer-events: none; }
+.toasts { position: fixed; bottom: max(20px, calc(var(--bulk-top, 0px) + 10px)); left: 50%; transform: translateX(-50%); z-index: 100; display: grid; gap: 8px; justify-items: center; pointer-events: none; }
 .toast { padding: 10px 16px; border-radius: 11px; background: var(--panel); border: 1px solid var(--line-2); box-shadow: var(--shadow); font-size: .9rem;
   animation: up .2s ease-out; transition: opacity .3s, transform .3s; max-width: calc(100vw - 32px); }
 .toast.ok { border-color: color-mix(in srgb, var(--green) 50%, transparent); }
@@ -572,6 +586,8 @@ details.spoiler[open] { padding-bottom: 4px; }
 .toast.out { opacity: 0; transform: translateY(6px); }
 /* "Note deleted · Undo": the one toast with a button, so it takes clicks */
 .toast.undo { display: flex; align-items: center; justify-content: space-between; gap: 12px; pointer-events: auto; min-width: min(320px, calc(100vw - 32px)); }
+.toast.undo > span { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.toast.undo > .btn { flex: none; }
 @keyframes up { from { opacity: 0; transform: translateY(8px); } }
 
 /* single sign-on button */
