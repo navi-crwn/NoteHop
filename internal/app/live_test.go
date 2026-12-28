@@ -244,3 +244,57 @@ func TestLiveDisconnectCleansUp(t *testing.T) {
 	waitFor("room dropped", func() bool { return a.live.count() == 0 })
 	waitFor("goroutines gone", func() bool { return runtime.NumGoroutine() <= before+2 })
 }
+
+// Only a tab that says its editor is open is offered as the one that saves; a tab that shows the note follows like a reader.
+func TestLiveOnlyAnOpenEditorSaves(t *testing.T) {
+	_, _, c := newAppDB(t)
+	n := c.create(nil)
+	dial := func(ed any) (*wsPeer, map[string]any) {
+		t.Helper()
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		conn, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(c.srv.URL, "http")+"/api/n/"+n.token+"/live", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := &wsPeer{t, conn}
+		t.Cleanup(func() { conn.CloseNow() })
+		m := map[string]any{"t": "auth", "write": n.write, "admin": n.admin}
+		if ed != nil {
+			m["ed"] = ed
+		}
+		p.send(m)
+		return p, p.recv()
+	}
+	reading, h1 := dial(false)
+	old, h2 := dial(nil) // a page from before the update: it may write, and saves for itself
+	editor, h3 := dial(true)
+	if h1["w"] != false || h2["w"] != true || h3["w"] != true {
+		t.Fatalf("may write: reading %v, old page %v, editor %v", h1["w"], h2["w"], h3["w"])
+	}
+	want := []map[string]any{{"w": false, "c": false}, {"w": false, "c": true}}
+	for i, p := range h3["peers"].([]any) {
+		if m := p.(map[string]any); m["w"] != want[i]["w"] || m["c"] != want[i]["c"] {
+			t.Errorf("peer %d is announced as %v, want %v", i, m, want[i])
+		}
+	}
+	reading.next("join")
+	if j := reading.next("join"); j["w"] != true || j["c"] != true {
+		t.Errorf("the editor joins as %v", j)
+	}
+	editor.send(map[string]any{"t": "saved", "d": "x"})
+	if m := reading.next("saved"); m == nil || m["d"] != "x" {
+		t.Errorf("the others are not told what was saved: %v", m)
+	}
+	// The source of the text for a newcomer is an open editor, never the reading tab.
+	editor.send(map[string]any{"t": "need"})
+	if m := old.next("need"); m == nil {
+		t.Error("the text is not asked from a tab with an editor")
+	}
+	old.send(map[string]any{"t": "aw", "d": "end"})
+	for m := reading.recv(); m != nil && m["t"] != "aw"; m = reading.recv() {
+		if m["t"] == "need" {
+			t.Error("the text is asked from a tab that only shows the note")
+		}
+	}
+}

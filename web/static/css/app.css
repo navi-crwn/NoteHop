@@ -507,6 +507,7 @@ details.spoiler[open] { padding-bottom: 4px; }
 .page-head p { margin: 0; }
 .note-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
 .note-row { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border: 1px solid var(--line); border-radius: 13px; background: var(--panel); }
+.note-row { scroll-margin-block: 72px calc(var(--bulk-h, 0px) + 24px); }
 .note-row.gone { opacity: .55; }
 .note-row.picked { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, var(--panel)); }
 .note-row .pick { display: grid; place-items: center; flex: none; margin: -6px -4px -6px -6px; padding: 6px; cursor: pointer; }
@@ -521,19 +522,37 @@ details.spoiler[open] { padding-bottom: 4px; }
 .label-chip svg { width: 13px; height: 13px; flex: none; }
 .bulk-bar { position: sticky; bottom: 12px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 12px; padding: 10px 14px; border: 1px solid var(--accent); border-radius: 14px; background: var(--panel); box-shadow: 0 8px 28px rgba(0,0,0,.14); }
 .bulk-bar[hidden] { display: none; }
+.bulk-bar #bulk-clear { position: relative; }
+.bulk-bar #bulk-clear svg { display: none; }
 .bulk-bar .pick-all { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; }
 .bulk-bar .btn-row { margin-inline-start: auto; flex-wrap: wrap; }
 .label-have { border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px 0; margin: 0 0 12px; }
 .label-have legend { font-weight: 600; padding: 0 4px; }
 @media (max-width: 640px) {
-  .bulk-bar { bottom: 8px; padding: 10px; }
-  .bulk-bar .btn-row { margin-inline-start: 0; width: 100%; }
-  .bulk-bar .btn-row .btn { flex: 1 1 auto; }
+  /* two lines: what is picked, and the four actions with the icon above the word */
+  .bulk-bar { bottom: 8px; padding: 6px 8px 8px; gap: 6px 10px; }
+  .bulk-bar .pick-all { flex: 1 1 0; min-width: 0; min-height: 44px; padding-inline-start: 6px; line-height: 1.25; }
+  .bulk-bar .pick-all input { flex: none; }
+  .bulk-bar #bulk-clear { width: 44px; min-height: 44px; padding: 0; justify-content: center; }
+  .bulk-bar #bulk-clear svg { display: block; }
+  .bulk-bar #bulk-clear span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .bulk-bar .btn-row { margin-inline-start: 0; width: 100%; flex-wrap: nowrap; gap: 6px; }
+  .bulk-bar .btn-row .btn { flex: 1 1 auto; flex-direction: column; justify-content: center; gap: 3px; height: auto; min-height: 50px; padding: 5px 2px; font-size: 11.5px; line-height: 1.2; white-space: normal; text-align: center; }
 }
 .note-link { flex: 1; min-width: 0; display: grid; color: var(--text); }
 .note-link:hover { text-decoration: none; }
 .note-link:hover b { color: var(--accent); }
 .note-link b, .note-link small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 640px) {
+  /* A phone: the title has the row to itself and may take two lines, the actions stand below it. The sign in front
+     of the title repeats what the line under it says (who can do what), so it gives up its place. */
+  .note-row.acts-below { flex-wrap: wrap; row-gap: 6px; }
+  .note-row.acts-below > .mode-ico { display: none; }
+  .note-row.acts-below > .btn-row { flex: 1 0 100%; justify-content: flex-end; }
+  .note-link b, .note-link small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
+  .note-row .pick { align-self: flex-start; width: 44px; height: 44px; margin: -8px -8px -8px -12px; padding: 0; }
+  .label-chip { height: 32px; padding: 0 11px; }
+}
 .mode-ico { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; background: var(--panel-2); color: var(--accent); flex: none; }
 .mode-ico svg { width: 17px; height: 17px; }
 .note-list .empty { text-align: center; padding: 40px 10px; border: 1px dashed var(--line-2); border-radius: 14px; }
@@ -564,7 +583,7 @@ details.spoiler[open] { padding-bottom: 4px; }
 @media (max-width: 600px) { .mode-grid { grid-template-columns: 1fr; } }
 
 /* ---------- toasts ---------- */
-.toasts { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 100; display: grid; gap: 8px; justify-items: center; pointer-events: none; }
+.toasts { position: fixed; bottom: max(20px, calc(var(--bulk-top, 0px) + 10px)); left: 50%; transform: translateX(-50%); z-index: 100; display: grid; gap: 8px; justify-items: center; pointer-events: none; }
 .toast { padding: 10px 16px; border-radius: 11px; background: var(--panel); border: 1px solid var(--line-2); box-shadow: var(--shadow); font-size: .9rem;
   animation: up .2s ease-out; transition: opacity .3s, transform .3s; max-width: calc(100vw - 32px); }
 .toast.ok { border-color: color-mix(in srgb, var(--green) 50%, transparent); }
@@ -572,6 +591,8 @@ details.spoiler[open] { padding-bottom: 4px; }
 .toast.out { opacity: 0; transform: translateY(6px); }
 /* "Note deleted · Undo": the one toast with a button, so it takes clicks */
 .toast.undo { display: flex; align-items: center; justify-content: space-between; gap: 12px; pointer-events: auto; min-width: min(320px, calc(100vw - 32px)); }
+.toast.undo > span { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.toast.undo > .btn { flex: none; }
 @keyframes up { from { opacity: 0; transform: translateY(8px); } }
 
 /* single sign-on button */
@@ -967,6 +988,8 @@ body.sheet-open { overflow: hidden; }
   .compose .starters { margin: 0 -10px 10px; padding: 0 10px 2px; width: calc(100% + 20px); }
   /* the chips keep their words and wrap; the Create button stays at the bottom of the screen */
   .chips { gap: 6px; margin-inline: -10px; padding-inline: 10px; }
+  .chips > .pick { min-width: 0; max-width: 100%; }
+  .chip-btn .pick-val { white-space: normal; line-height: 1.25; text-align: start; }
   .chip-btn { padding: 0 9px; gap: 5px; font-size: 13px; }
   .create-row #create { position: fixed; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 30; width: auto; height: 44px; margin: 0; box-shadow: 0 10px 30px rgba(10, 12, 20, .35); }
   body[data-page=new] main { padding-bottom: 84px; }
@@ -1189,7 +1212,7 @@ body.sheet-open { overflow: hidden; }
 .code-grid li::marker { color: #5b6078; font-weight: 500; }
 .codes-box .btn-row { margin-bottom: 12px; }
 .check-row { display: flex; align-items: center; gap: 10px; font-weight: 600; margin: 4px 0 12px; cursor: pointer; }
-.check-row input { width: 18px; height: 18px; }
+.check-row input { flex: none; width: 18px; height: 18px; }
 .sec-facts { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 0; margin: 0 0 14px; }
 .sec-facts li { padding: 12px 14px; border-radius: 12px; background: var(--panel-2); font-size: .85rem; line-height: 1.5; color: var(--muted); }
 .sec-facts b { display: block; color: var(--text); margin-bottom: 2px; }

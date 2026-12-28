@@ -1,11 +1,14 @@
 package app
 
 import (
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/navi-crwn/NoteHop/internal/db"
 )
@@ -121,8 +124,9 @@ func (a *App) userAction(u *db.User, q actionReq) (map[string]any, error) {
 	return nil, errHopUnknownAction
 }
 
-// purgeUser removes everything about an account: notes, sessions and the
-// account itself. This is what account.deleted asks for.
+// purgeUser removes everything about an account: notes with their attachments,
+// folders and tags, the vault, sessions and the account itself. This is what
+// account.deleted asks for, also for a password account linked to that HOP ID.
 func (a *App) purgeUser(u *db.User) (map[string]any, error) {
 	notes, err := a.db.DeleteNotesByOwner(u.ID)
 	a.dropGoneRooms()
@@ -132,6 +136,7 @@ func (a *App) purgeUser(u *db.User) (map[string]any, error) {
 	if err := a.db.DeleteUser(u.ID); err != nil {
 		return nil, err
 	}
+	a.tickets.dropUser(u.ID)
 	return map[string]any{"purged": true, "counts": map[string]any{"notes": notes, "users": 1}}, nil
 }
 
@@ -147,6 +152,7 @@ type hopProfile struct {
 	Avatar         string   `json:"avatar"`
 	AvatarURL      string   `json:"avatar_url"`
 	Roles          []string `json:"roles"`
+	ShowOwner      *bool    `json:"show_owner"` // nil: a hub that does not say
 	Status         string   `json:"status"`
 	ProfileVersion int      `json:"profile_version"`
 }
@@ -179,7 +185,9 @@ func (a *App) hopProfile(w http.ResponseWriter, r *http.Request, body []byte) {
 // applyProfile updates the local copy of an account's profile. It never
 // creates an account (that happens at first sign-on). The username only
 // changes when the new one passes the name rules and is free; otherwise the
-// old one stays and the reply says so.
+// old one stays and the reply says so. The status in a profile is left alone:
+// it is the one from when the profile was sent, and only account.status and a
+// sign-in say what holds now.
 func (a *App) applyProfile(p hopProfile) (map[string]any, error) {
 	if p.id() == "" {
 		return nil, db.ErrNotFound
@@ -196,19 +204,16 @@ func (a *App) applyProfile(p hopProfile) (map[string]any, error) {
 		p.Avatar = p.AvatarURL
 	}
 	u.Email, u.DisplayName, u.Avatar = clip(p.Email, 254), clip(p.DisplayName, 60), a.avatarURL(p.Avatar)
+	if p.ShowOwner != nil {
+		u.ShowOwner = *p.ShowOwner
+	}
 	if err := a.db.UpdateSSOProfile(u); err != nil {
 		return nil, err
 	}
 	if name := strings.ToLower(strings.TrimSpace(p.Username)); name != "" && name != u.Username {
-		kept := true
-		if userRe.MatchString(name) && a.usernameProblem(name) == "" {
-			switch err := a.db.SetUsername(u.ID, name); {
-			case err == nil:
-				kept = false
-				u.Username = name
-			case !errors.Is(err, db.ErrTaken):
-				return nil, err
-			}
+		kept, err := a.takeHubName(u, name)
+		if err != nil {
+			return nil, err
 		}
 		res["username_kept"] = kept
 	}
@@ -221,13 +226,85 @@ func (a *App) applyProfile(p hopProfile) (map[string]any, error) {
 			u.Role = role
 		}
 	}
-	if p.Status != "" {
-		if err := a.setStatus(u, p.Status); err != nil {
-			return nil, err
-		}
-	}
 	res["username"], res["role"], res["status"] = u.Username, u.Role, u.Status
 	return res, nil
+}
+
+// hubNameRe is the hub's rule for usernames (plus the names NoteHop itself always allowed): dots and dashes are fine
+// for a HOP ID account, so /@name is the same name as in every other HOP app.
+var hubNameRe = regexp.MustCompile(`^[a-z0-9_][a-z0-9._-]{2,31}$`)
+
+func (a *App) goodHubName(name string) bool {
+	return hubNameRe.MatchString(name) && !strings.Contains(name, "..") && !strings.HasSuffix(name, ".") && a.usernameProblem(name) == ""
+}
+
+// takeHubName gives a HOP ID account the name it has at the hub, when that name fits and is free here; kept says the
+// account's own name stayed. A name NoteHop once made from the e-mail address does not stay in any case: it told
+// everybody the address, so it gives way to a neutral one.
+func (a *App) takeHubName(u *db.User, name string) (kept bool, err error) {
+	name = strings.ToLower(strings.TrimSpace(name))
+	if name == "" || name == u.Username {
+		return true, nil
+	}
+	if a.goodHubName(name) {
+		switch err := a.db.SetUsername(u.ID, name); {
+		case err == nil:
+			u.Username = name
+			return false, nil
+		case !errors.Is(err, db.ErrTaken):
+			return true, err
+		}
+	}
+	if !madeFromMail(u.Username, u.Email) {
+		return true, nil
+	}
+	for try := 0; try < 6; try++ {
+		n := neutralName()
+		err := a.db.SetUsername(u.ID, n)
+		if err == nil {
+			u.Username = n
+			return false, nil
+		}
+		if !errors.Is(err, db.ErrTaken) {
+			return true, err
+		}
+	}
+	return true, nil
+}
+
+// neutralName is for an account whose hub name cannot be used here: it says nothing about the person.
+func neutralName() string {
+	const abc = "abcdefghjkmnpqrstuvwxyz23456789"
+	b := make([]byte, 6)
+	rand.Read(b)
+	for i := range b {
+		b[i] = abc[int(b[i])%len(abc)]
+	}
+	return "user_" + string(b)
+}
+
+// madeFromMail recognises the names NoteHop used to make: the part before the @, with a random tail when that was taken.
+func madeFromMail(name, email string) bool {
+	base := db.MailName(email)
+	if base == "" {
+		return false
+	}
+	tail, ok := strings.CutPrefix(name, base+"_")
+	return name == base || (ok && len(tail) == 5)
+}
+
+// eventTime is when the hub made an event, in unix milliseconds; 0 when it does not say.
+func eventTime(at string) int64 {
+	t, err := time.Parse(time.RFC3339, at)
+	if err != nil {
+		return 0
+	}
+	return t.UnixMilli()
+}
+
+// staleEvent is the answer to a message that is older than what is already applied: done, and nothing changes.
+func staleEvent(u *db.User) map[string]any {
+	return map[string]any{"ignored": true, "reason": "older than what is already applied", "sub": u.SSOID}
 }
 
 // setStatus marks an account suspended (locked and banned count as
@@ -270,24 +347,27 @@ func (a *App) hopEvent(w http.ResponseWriter, r *http.Request, body []byte) {
 		hopFail(w, http.StatusBadRequest, "bad_request", "an event needs an id and a type")
 		return
 	}
-	first, err := a.db.FirstEvent(e.ID)
+	seen, err := a.db.EventSeen(e.ID)
 	if err != nil {
 		hopServerErr(w, "event", err)
 		return
 	}
-	if !first {
+	if seen {
 		hopOK(w, map[string]any{"duplicate": true})
 		return
 	}
 	res, err := a.applyEvent(e)
-	if errors.Is(err, db.ErrNotFound) {
-		// Nothing here for that account: the event is done as far as we're concerned.
-		hopOK(w, map[string]any{"ignored": true, "reason": "no such account here"})
+	if err != nil && !errors.Is(err, db.ErrNotFound) {
+		hopServerErr(w, "event "+e.Type, err) // not recorded, so the account server's retry gets another go
+		return
+	}
+	if err := a.db.MarkEvent(e.ID); err != nil {
+		hopServerErr(w, "event", err)
 		return
 	}
 	if err != nil {
-		a.db.ForgetEvent(e.ID) // so the account server's retry gets another go
-		hopServerErr(w, "event "+e.Type, err)
+		// Nothing here for that account: the event is done as far as we're concerned.
+		hopOK(w, map[string]any{"ignored": true, "reason": "no such account here"})
 		return
 	}
 	a.audit(r, "event."+e.Type, e.ID, res)
@@ -304,15 +384,35 @@ func (a *App) applyEvent(e hopEvent) (map[string]any, error) {
 	if d.Profile != nil {
 		p = *d.Profile
 	}
+	// Deliveries are retried for hours, so they can arrive in another order than they were made: per account, a status or
+	// a profile older than the one applied last is left out. A hub that sends no time is applied as it comes.
+	at := eventTime(e.At)
 	switch e.Type {
 	case "profile.updated":
-		return a.applyProfile(p)
+		u, err := a.db.UserBySSO(p.id())
+		if err != nil {
+			return nil, err
+		}
+		if at != 0 && at < u.ProfileAt {
+			return staleEvent(u), nil
+		}
+		res, err := a.applyProfile(p)
+		if err != nil {
+			return nil, err
+		}
+		return res, a.db.SetHubTimes(u.ID, 0, at)
 	case "account.status":
 		u, err := a.db.UserBySSO(p.id())
 		if err != nil {
 			return nil, err
 		}
+		if at != 0 && at < u.StatusAt {
+			return staleEvent(u), nil
+		}
 		if err := a.setStatus(u, p.Status); err != nil {
+			return nil, err
+		}
+		if err := a.db.SetHubTimes(u.ID, at, 0); err != nil {
 			return nil, err
 		}
 		return map[string]any{"sub": u.SSOID, "status": u.Status}, nil

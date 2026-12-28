@@ -18,7 +18,7 @@ import (
 
 // noteActions is what the control center offers for a note: the manifest and a note's own page list the same.
 // noteAction also knows release_slug, but that needs a name to release, so it is offered on the names page only.
-var noteActions = []string{"delete", "takedown", "freeze", "set_expiry", "disable_inbox", "disable_watch", "mark_nsfw", "unmark_nsfw", "mark_sensitive"}
+var noteActions = []string{"delete", "takedown", "freeze", "set_expiry", "disable_inbox", "allow_inbox", "disable_watch", "mark_nsfw", "unmark_nsfw", "mark_sensitive"}
 
 // hopNoteRow is one note as the control center lists it.
 func (a *App) hopNoteRow(n *db.Note) map[string]any {
@@ -256,7 +256,9 @@ func (a *App) noteAction(n *db.Note, q actionReq) (map[string]any, error) {
 		a.db.ReleaseSlug(slug)
 		return map[string]any{"slug": slug, "released": true}, nil
 	case "disable_inbox":
-		return map[string]any{"id": id, "inbox": false}, a.db.DeleteInbox(n.ID)
+		return map[string]any{"id": id, "inbox": false}, a.db.BlockInbox(n.ID, true) // the owner cannot switch it on again
+	case "allow_inbox":
+		return map[string]any{"id": id, "inbox_allowed": true}, a.db.BlockInbox(n.ID, false)
 	case "disable_watch":
 		cfg := parseConfig(n.Config)
 		cfg.Watch, cfg.WatchKey = "", ""
@@ -316,10 +318,20 @@ func (a *App) hopFileAction(w http.ResponseWriter, r *http.Request, body []byte)
 
 // ---------- reports ----------
 
+// reportedNote is the note a report is about, nil once it is gone. A report outlives its note and SQLite may hand the
+// note's id to a new one, so a note made after the report is never the one that was reported.
+func (a *App) reportedNote(x *db.Report) *db.Note {
+	n, err := a.db.NoteByID(x.NoteID)
+	if err != nil || n.Created > x.Created {
+		return nil
+	}
+	return n
+}
+
 func (a *App) hopReportRow(x *db.Report) map[string]any {
 	row := map[string]any{"id": x.ID, "note_id": strconv.FormatInt(x.NoteID, 10), "token": x.Token, "reason": x.Reason, "note": x.Note,
 		"created": iso(x.Created), "status": x.Status, "url": a.noteURL(x.Token), "note_exists": false}
-	if n, err := a.db.NoteByID(x.NoteID); err == nil {
+	if n := a.reportedNote(x); n != nil {
 		row["note_exists"], row["encrypted"], row["title"] = true, n.Encrypted, publicTitle(n)
 	}
 	return row
@@ -367,7 +379,7 @@ func (a *App) hopReportAction(w http.ResponseWriter, r *http.Request, body []byt
 		status = "resolved"
 	case "takedown":
 		status = "resolved"
-		if n, err := a.db.NoteByID(x.NoteID); err == nil {
+		if n := a.reportedNote(x); n != nil {
 			gone, err := a.takedown(n)
 			if err != nil {
 				hopServerErr(w, "report takedown", err)

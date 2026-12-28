@@ -59,6 +59,17 @@ func (d *DB) AddFileFor(f File, limit, ownerLimit int64) (bool, error) {
 			return false, nil
 		}
 	}
+	// Visitors without an account share half of the space: whoever fills that from many addresses does not keep the
+	// people with an account from attaching anything.
+	if f.OwnerID == 0 && limit > 0 {
+		var used int64
+		if err := tx.QueryRow(`SELECT COALESCE(SUM(size), 0) FROM files WHERE owner_id = 0`).Scan(&used); err != nil {
+			return false, err
+		}
+		if used+f.Size > limit/2 {
+			return false, nil
+		}
+	}
 	if f.OwnerID != 0 && ownerLimit > 0 {
 		var used int64
 		if err := tx.QueryRow(`SELECT COALESCE(SUM(size), 0) FROM files WHERE owner_id = ? AND expires > ?`, f.OwnerID, now()).Scan(&used); err != nil {
@@ -215,6 +226,20 @@ func (d *DB) RescueInboxKeys(path string) (int, error) {
 		n++
 	}
 	return n, rows.Err()
+}
+
+// BlockInbox switches a note's inbox off for good, or allows one again (the control center's decision, not the owner's).
+func (d *DB) BlockInbox(noteID int64, blocked bool) error {
+	if err := deleted(d.Exec(`UPDATE notes SET inbox_blocked = ? WHERE id = ?`, blocked, noteID)); err != nil || !blocked {
+		return err
+	}
+	return d.DeleteInbox(noteID)
+}
+
+func (d *DB) InboxBlocked(noteID int64) (bool, error) {
+	var b bool
+	err := d.QueryRow(`SELECT inbox_blocked FROM notes WHERE id = ?`, noteID).Scan(&b)
+	return b, err
 }
 
 // DeleteInbox takes the address away. The key pair stays: the messages that

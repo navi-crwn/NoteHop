@@ -120,8 +120,8 @@ func (a *App) apiNearby(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Guessing someone's code means many tries from their network: slow them down.
-	if !a.limit.allow("nb"+a.clientIP(r), 30) {
-		apiErr(w, http.StatusTooManyRequests, "err.rate_limited")
+	if key := "nb" + limitAddr(a.clientIP(r)); !a.limit.allow(key, 30) {
+		a.tooMany(w, key)
 		return
 	}
 	rc := http.NewResponseController(w)

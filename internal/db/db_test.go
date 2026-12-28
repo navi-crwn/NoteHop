@@ -135,9 +135,7 @@ func TestSessionVerifiedAt(t *testing.T) {
 	d.Exec(`DROP TABLE admin_seeds`)
 	// and migration 19 (note_labels)
 	d.Exec(`DROP TABLE note_labels`)
-	// and the inbox keys
-	d.Exec(`DROP TABLE inbox_keys`)
-	d.Exec(`DROP INDEX notes_admin`)
+	undo20(d)
 	d.Exec(`PRAGMA user_version = 13`)
 	d.Close()
 

@@ -51,6 +51,34 @@
 
   var eachTask = NHTasks.each, setTask = NHTasks.set, applyChecks = NHTasks.apply;
 
+  // foldChecks puts ticks set on base into cur, which somebody has been editing since: each one goes to the task it was set
+  // on, also when lines were added, moved up or down, or removed around it.
+  function foldChecks(base, cur, checks) {
+    var a = [], b = [], to = {};
+    eachTask(base, function (line, i, m) { a.push(line.slice(m[0].length).trim()); });
+    eachTask(cur, function (line, i, m) { b.push(line.slice(m[0].length).trim()); });
+    var s = 0, ea = a.length, eb = b.length;
+    while (s < ea && s < eb && a[s] === b[s]) { to[s] = s; s++; }
+    while (ea > s && eb > s && a[ea - 1] === b[eb - 1]) to[--ea] = --eb;
+    // Between them: the longest list of tasks both have in the same order, and then the ones whose words were changed.
+    var n = ea - s, k = eb - s, i, j, L = [];
+    if (n * k <= 1e6) {
+      for (i = n; i >= 0; i--) {
+        L[i] = [];
+        for (j = k; j >= 0; j--) L[i][j] = i === n || j === k ? 0 : a[s + i] === b[s + j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+      }
+      var gi = 0, gj = 0;
+      var gap = function (ti, tj) { if (ti - gi === tj - gj) while (gi < ti) to[s + gi++] = s + gj++; gi = ti + 1; gj = tj + 1; };
+      for (i = 0, j = 0; i < n && j < k;) {
+        if (a[s + i] === b[s + j]) { gap(i, j); to[s + i] = s + j; i++; j++; } else if (L[i + 1][j] >= L[i][j + 1]) i++; else j++;
+      }
+      gap(n, k);
+    }
+    var out = {};
+    Object.keys(checks).forEach(function (c) { if (to[c] !== undefined) out[to[c]] = checks[c]; });
+    return applyChecks(cur, out);
+  }
+
   function toggleTask(src, index, checked) {
     return eachTask(src, function (line, i, m) { return i === index ? setTask(line, m, checked) : null; });
   }
@@ -492,6 +520,6 @@
     render(el, src, opts);
   }
 
-  window.NHMD = { render: render, renderAs: renderAs, html: html, applyChecks: applyChecks, toggleTask: toggleTask, SPAN: SPAN,
+  window.NHMD = { render: render, renderAs: renderAs, html: html, applyChecks: applyChecks, foldChecks: foldChecks, toggleTask: toggleTask, SPAN: SPAN,
     templateVars: templateVars, fillVars: fillVars, calcLine: calcLine, parseNum: parseNum };
 })();

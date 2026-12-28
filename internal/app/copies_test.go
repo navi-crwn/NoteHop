@@ -67,6 +67,38 @@ func TestInboxOffKeepsItsKey(t *testing.T) {
 	}
 }
 
+// The control center switches an inbox off (the owner cannot switch it on) and allows it again later: the messages it
+// took in stay readable all the time, and the new ones open with the same key.
+func TestInboxBlockedAndAllowedKeepsItsKey(t *testing.T) {
+	srv, _, d := hopApp(t, Config{})
+	c := newClient(t, srv)
+	n := c.create(nil)
+	c.inboxOn(n, "s")
+	first := strings.Repeat("s", 60)
+	x, _, _ := d.NoteByLink(n.token)
+	act := func(action string) {
+		t.Helper()
+		if code, env := call(t, srv, "imperium", "POST", "/hop/content/note/"+strconv.FormatInt(x.ID, 10)+"/actions", map[string]any{"action": action, "reason": "spam"}); code != 200 {
+			t.Fatalf("%s: %d %v", action, code, env)
+		}
+	}
+	key := func() any {
+		_, m, _ := c.do("POST", "/api/n/"+n.token+"/open", nil, nil)
+		return m["inbox_key"]
+	}
+	act("disable_inbox")
+	if key() != first {
+		t.Fatal("blocked: the old messages lost their key")
+	}
+	if code, m, _ := c.do("POST", "/api/n/"+n.token+"/inbox", map[string]any{"pub": inboxPub(), "priv": strings.Repeat("z", 60), "fresh": true}, n.adm()); code != 403 || m["code"] != "err.inbox_blocked" {
+		t.Fatalf("the owner switched a blocked inbox on: %d %v", code, m)
+	}
+	act("allow_inbox")
+	if m := c.inboxOn(n, "z"); m["inbox_key"] != first || m["inbox"] == nil {
+		t.Fatalf("allowed again: %v %v", m["inbox_key"], m["inbox"])
+	}
+}
+
 func TestInboxStopsWithTheNote(t *testing.T) {
 	_, d, c := newAppDB(t)
 	n := c.create(map[string]any{"mode": "edit"})

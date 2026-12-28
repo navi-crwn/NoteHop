@@ -106,7 +106,7 @@ const visiblePanel = p => p.evaluate(() => [...document.querySelectorAll('.h-pan
   // ---------- GitHub unreachable ----------
   const off = await open(b, null, false);
   await off.goto(BASE + '/'); await off.waitForTimeout(500);
-  ok('repo offline: shows dashes and a note', await off.evaluate(() => [...document.querySelectorAll('#h-repo dd[data-k]')].every(d => d.textContent === '–')) && (await off.textContent('#h-weeks-p')).length > 10);
+  ok('repo offline: no empty numbers or bars, only a note', await off.evaluate(() => [...document.querySelectorAll('#h-repo dd[data-k], #h-langbar, #h-legend, #h-weeks')].every(d => !d.offsetWidth)) && (await off.textContent('#h-weeks-p')).length > 10);
   await off.context().close();
 
   // ---------- phone ----------

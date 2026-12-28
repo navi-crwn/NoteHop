@@ -313,8 +313,9 @@
         lab.style.setProperty('--c', c);
         legend.appendChild(lab);
       });
+      bar.hidden = legend.hidden = !(s.langs || []).length;
       var w = (s.weeks || []).slice(-52), max = Math.max.apply(null, w.concat([1]));
-      if (!w.length) { $('#h-weeks-p').classList.add('hide'); return; }
+      if (!w.length) { weeks.hidden = true; $('#h-weeks-p').classList.add('hide'); return; }
       w.forEach(function (v, i) {
         var cell = h('i' + (v ? '.l' + Math.min(3, Math.ceil(v / max * 3)) : ''), { title: NH.t('home.o_week', { n: v }) });
         cell.style.transitionDelay = (i * 12) + 'ms';
@@ -322,7 +323,9 @@
       });
       M.once(weeks, function () { weeks.classList.add('in'); });
     }, function () {
-      NH.$$('dd[data-k]', box).forEach(function (dd) { dd.textContent = '–'; });
+      // No numbers at all (a new server that has not reached GitHub yet): only what is known stays, and a line says why.
+      box.classList.add('no-numbers');
+      NH.$$('dd[data-k]', box).forEach(function (dd) { dd.parentNode.hidden = true; });
       $('#h-weeks-p').textContent = NH.t('home.o_offline');
     });
   })();

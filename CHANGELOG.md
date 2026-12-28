@@ -4,6 +4,38 @@ What changed in NoteHop, newest first, written for the people who use it.
 
 ## [Unreleased]
 
+### Added
+
+- **Security: a notice when recovery codes may belong to an old username.** If your username changed after you made your codes and NoteHop cannot tell which name they belong to, the Security page says so and asks you to make new ones. The recovery page then has a field for the username you had when you made them.
+- **My notes: import shows how far it is.** Importing an export file shows how many notes are done, takes files with more than 500 notes, and offers to show which ones could not be imported.
+- **Installing on your own server: --no-backup.** update.sh has this option for people who keep their own copy of the database.
+
+### Changed
+
+- **Your public page: your username is the one from HOP ID.** Names with dots and dashes work here too now. If your HOP ID name cannot be used, NoteHop picks a neutral name. The address of your old page leads to the new one, and nobody else can take your old name for 90 days.
+- **Your public page follows your HOP ID setting.** If you chose not to say who made what you share, your page is not shown.
+- **My notes on a phone: titles have the full width.** The buttons stand below the title. A note you tick stays in sight above the selection bar, messages no longer cover the bar, and the bar is lower.
+- **Limits on requests.** They now count per account as well as per connection, and a home connection with IPv6 counts as one. When something is refused, the page knows how long to wait, and large imports slow down instead of failing.
+- **Attachments: visitors share half of the space.** People without an account can no longer fill all of it and keep everyone else from attaching files.
+- **Home page: the GitHub numbers stay.** The last numbers are kept when GitHub cannot be reached or the site restarts, and there are no empty boxes when there are none.
+- **Inbox: switched off means off.** When the people who run the site switch off the inbox of a note, its owner can no longer switch it on again.
+
+### Fixed
+
+- **Editing together: "Saved together" is now only shown when it is true.** With the same note open in another tab that only showed it, your changes could stay unsaved while the page said they were saved, and were lost when you closed it. Only a tab with the editor open saves for the others now. The others say "Not saved" until it is done and save by themselves after a few seconds if needed.
+- **Editing: a save that failed is tried again by itself.** Before, nothing happened until you typed the next letter. On a phone the note is also saved when you switch to another app.
+- **Checklists: ticks from others stay.** Ticks that people set while the owner was writing were lost at the next save.
+- **Recovery codes work after a new username.** Changing your HOP ID username, or linking a HOP ID, could make all your recovery codes useless without a word. New codes no longer depend on the name, and codes you already have work again wherever the old name is known.
+- **Your public page never shows your e-mail address in its name.** For some accounts the username was made from the part before the @. Those get their HOP ID name at the next sign-in, or a neutral one.
+- **Notes stay open after a new username.** A browser that had your vault open no longer asks for the vault key again when your username changes.
+- **Suspended accounts: their public page and basic notes are not shown.** They come back when the account is active again. A suspension that was lifted while NoteHop was offline now ends at your next sign-in.
+- **Deleted accounts leave nothing behind.** Deleting a HOP ID also removes its reports, attachments and open sign-ins here.
+- **New note on a phone.** In Russian the page was wider than the screen, because a settings button did not fit. Long button texts now take two lines.
+- **Import with a locked vault.** NoteHop now asks you to unlock the vault first. Before, encrypted notes from the file could not be opened afterwards.
+- **Counts in every language.** "1 note", "2 notes" and their forms in the other languages replace "note(s)".
+- **Signing out.** A picture or a link on another site can no longer sign you out.
+- **Installing on your own server: no update without a copy of the database.** update.sh and joining a HOP hub went on when the copy failed. They stop now, check the copy, and include what was written last.
+
 ## [1.7.0] - 2026-12-27 - Folders and tags, a QR code for each note and Undo after deleting
 
 You can sort notes into folders and tags, show a note as a QR code, link your HOP ID to an older NoteHop account, and undo a delete for a few seconds.

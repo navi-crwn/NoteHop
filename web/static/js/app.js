@@ -14,10 +14,24 @@
     var s = Object.prototype.hasOwnProperty.call(CAT, key) ? CAT[key] : key;
     if (vars) Object.keys(vars).forEach(function (k) {
       var v = k === 'time' ? NH.date(vars[k]) : vars[k];
-      s = s.split('{' + k + '}').join(v);
+      s = pick(s, k, v).split('{' + k + '}').join(v);
     });
     return s;
   };
+  // "{name|one|other}" is the word that goes with the number; Russian has three, "{name|one|few|many}". The same rule
+  // as in internal/i18n/i18n.go (pluralForm); a number written for people ("1,234") counts by its digits.
+  function pick(s, name, v) {
+    var parts = s.split('{' + name + '|');
+    return parts.length === 1 ? s : parts[0] + parts.slice(1).map(function (p) {
+      var end = p.indexOf('}'), forms = p.slice(0, end).split('|');
+      return forms[Math.min(pluralForm(v), forms.length - 1)] + p.slice(end + 1);
+    }).join('');
+  }
+  function pluralForm(v) {
+    var n = +String(v).replace(/\D/g, ''), d = n % 10, h = n % 100;
+    if (NH.lang === 'ru') return d === 1 && h !== 11 ? 0 : d >= 2 && d <= 4 && (h < 12 || h > 14) ? 1 : 2;
+    return n === 1 || (n === 0 && (NH.lang === 'fr' || NH.lang === 'pt-BR')) ? 0 : 1;
+  }
 
   NH.$ = function (s, r) { return (r || document).querySelector(s); };
   NH.$$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
@@ -79,6 +93,8 @@
       init.headers['Content-Type'] = 'application/json';
       init.body = JSON.stringify(body);
     }
+    // Sent while the page goes away: let the browser finish it (it allows 64 KB for that).
+    if (typeof init.body === 'string' && init.body.length < 20000 && (NH.leaving || document.visibilityState === 'hidden')) init.keepalive = true;
     return fetch(path, init).then(function (r) {
       return r.text().then(function (txt) {
         var data = null;
@@ -95,6 +111,7 @@
           var err = new Error(msg || ('HTTP ' + r.status));
           err.code = data && data.code;
           err.status = r.status;
+          err.retryAfter = +r.headers.get('Retry-After') || 0;
           throw err;
         }
         return data;
@@ -117,7 +134,7 @@
   NH.myNotes = function () {
     var all = [];
     return (function page(before) {
-      return NH.api('GET', '/api/me/notes' + (before ? '?before=' + before : '')).then(function (r) {
+      return NH.apiWait('GET', '/api/me/notes' + (before ? '?before=' + before : '')).then(function (r) {
         all = all.concat(r.notes);
         return r.next ? page(r.next) : all;
       });
@@ -128,6 +145,18 @@
     var parts = [];
     for (var i = 0; i < tokens.length; i += 500) parts.push(tokens.slice(i, i + 500));
     return parts;
+  };
+
+  // For work on many notes one after another (import, export): past the server's limit per minute it waits as long as
+  // the server says and asks again, so no note is left out for being too fast. A longer wait is an answer, not a pause.
+  NH.apiWait = function (method, path, body, headers) {
+    var tries = 0;
+    return (function go() {
+      return NH.api(method, path, body, headers).catch(function (x) {
+        if (x.status !== 429 || !x.retryAfter || x.retryAfter > 60 || ++tries > 5) throw x;
+        return new Promise(function (done) { setTimeout(done, x.retryAfter * 1000); }).then(go);
+      });
+    })();
   };
 
   // ---------- delete with Undo ----------

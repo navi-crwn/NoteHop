@@ -14,12 +14,13 @@ import (
 // Real-time collaboration. The server is a relay: every payload ("d") is
 // encrypted in the browser with the note key, so it only sees message types,
 // sizes and who is connected. Document state lives in the browsers (Yjs);
-// the oldest writer in the room is the source for newcomers and the one who
+// the oldest open editor in the room is the source for newcomers and the one who
 // saves to the database.
 //
 // Client → server: {"t": "auth", "write": proof, "admin": token} first, then
 // {"t": type, "to": peer id (optional), "d": ciphertext}.
-// Types: "y" doc update (writers only), "need" ask for the doc state,
+// Types: "y" doc update (writers only), "saved" what was just saved and as which
+// version (writers only), "need" ask for the doc state,
 // "sync" reply to "need" (writers only), "aw" presence and cursor, "chat",
 // "follow" presenter position.
 
@@ -34,7 +35,8 @@ const (
 type livePeer struct {
 	id     int
 	token  string // the access link this connection came in through
-	write  bool   // may change the document
+	write  bool   // may change the document, and has the editor open
+	saves  bool   // said so itself: only such a tab may be the one that saves
 	admin  bool
 	name   string
 	send   chan []byte
@@ -190,15 +192,19 @@ func (r *liveRoom) broadcast(from int, msg []byte) {
 	}
 }
 
+// peerInfo tells the others about one connection. w: this one can be the one that saves, so its editor must be open. A tab
+// showing the note never saves, whatever rights it has, and the others would wait for it for ever. c: it may change the
+// text. A tab from before "ed" was sent counts as c only: it saves for itself.
 type peerInfo struct {
 	ID    int  `json:"id"`
 	Write bool `json:"w"`
+	Can   bool `json:"c"`
 }
 
 func info(ps []*livePeer) []peerInfo {
 	out := make([]peerInfo, len(ps))
 	for i, p := range ps {
-		out[i] = peerInfo{p.id, p.write}
+		out[i] = peerInfo{p.id, p.saves, p.write}
 	}
 	return out
 }
@@ -209,6 +215,10 @@ func mustJSON(v any) []byte {
 }
 
 func (a *App) apiLive(w http.ResponseWriter, r *http.Request) {
+	if key := "lv" + limitAddr(a.clientIP(r)); !a.limit.allow(key, 120) {
+		a.tooMany(w, key)
+		return
+	}
 	x, ok := a.access(w, r)
 	if !ok {
 		return
@@ -243,6 +253,7 @@ func (a *App) apiLive(w http.ResponseWriter, r *http.Request) {
 		T     string `json:"t"`
 		Write string `json:"write"`
 		Admin string `json:"admin"`
+		Ed    *bool  `json:"ed"` // is the editor open in this tab
 	}
 	if err != nil || json.Unmarshal(raw, &auth) != nil || auth.T != "auth" {
 		c.Close(websocket.StatusPolicyViolation, "auth")
@@ -267,7 +278,8 @@ func (a *App) apiLive(w http.ResponseWriter, r *http.Request) {
 		return x.can(modeEdit) && (x.admin || runBeforeWrite(x.note, time.Now(), x.ip) == nil)
 	}
 
-	p := &livePeer{token: x.link.Token, write: canWrite(), admin: x.admin, send: make(chan []byte, 256), cancel: cancel}
+	write := canWrite() && (auth.Ed == nil || *auth.Ed)
+	p := &livePeer{token: x.link.Token, write: write, saves: write && auth.Ed != nil, admin: x.admin, send: make(chan []byte, 256), cancel: cancel}
 	room, others, ok := a.live.join(n.ID, p)
 	if !ok {
 		c.Close(websocket.StatusTryAgainLater, "full")
@@ -275,7 +287,7 @@ func (a *App) apiLive(w http.ResponseWriter, r *http.Request) {
 	}
 	// The note or this link can be deleted between the checks above and the
 	// join, after any close already ran. Look once more now that we are in.
-	if _, _, err := a.db.NoteByLink(x.link.Token); err != nil {
+	if _, _, err := a.noteByLink(x.link.Token); err != nil {
 		a.live.leave(n.ID, room, p)
 		c.Close(websocket.StatusPolicyViolation, "gone")
 		return
@@ -285,7 +297,7 @@ func (a *App) apiLive(w http.ResponseWriter, r *http.Request) {
 		room.broadcast(p.id, mustJSON(map[string]any{"t": "leave", "id": p.id}))
 	}()
 	p.send <- mustJSON(map[string]any{"t": "hello", "id": p.id, "w": p.write, "peers": info(others)})
-	room.broadcast(p.id, mustJSON(map[string]any{"t": "join", "id": p.id, "w": p.write}))
+	room.broadcast(p.id, mustJSON(map[string]any{"t": "join", "id": p.id, "w": p.saves, "c": p.write}))
 
 	go func() {
 		for {
@@ -349,13 +361,13 @@ func (a *App) apiLive(w http.ResponseWriter, r *http.Request) {
 		// A scheduled lock or a freeze can start mid-session.
 		if p.write && now.Sub(checked) > liveRecheck {
 			checked = now
-			if fresh, _, err := a.db.NoteByLink(r.PathValue("token")); err != nil || fresh.Frozen {
+			if fresh, _, err := a.noteByLink(r.PathValue("token")); err != nil || fresh.Frozen {
 				return
 			} else {
 				x.note = fresh
 				still := canWrite()
 				room.mu.Lock()
-				p.write = still
+				p.write, p.saves = still, p.saves && still
 				room.mu.Unlock()
 				if !still {
 					deliver(p, mustJSON(map[string]any{"t": "ro"}))
@@ -364,7 +376,7 @@ func (a *App) apiLive(w http.ResponseWriter, r *http.Request) {
 		}
 		out := mustJSON(map[string]any{"t": m.T, "from": p.id, "d": m.D})
 		switch m.T {
-		case "y":
+		case "y", "saved":
 			if p.write {
 				room.broadcast(p.id, out)
 			}

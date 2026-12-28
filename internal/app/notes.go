@@ -11,7 +11,6 @@ import (
 	"log"
 	"math/big"
 	"net/http"
-	"net/netip"
 	"regexp"
 	"strconv"
 	"strings"
@@ -118,8 +117,25 @@ func (x access) can(modes ...string) bool {
 	return false
 }
 
+// noteByLink finds the note behind a link. A basic note of a suspended account is not there for anybody: its text is
+// public and readable here, like the /@name page that lists it. An encrypted note stays: the server cannot tell what
+// is in it, and only people who were given its key can read it.
+func (a *App) noteByLink(token string) (*db.Note, *db.Link, error) {
+	n, l, err := a.db.NoteByLink(token)
+	if err != nil || n.Encrypted {
+		return n, l, err
+	}
+	switch off, err := a.db.OwnerSuspended(n); {
+	case err != nil:
+		return nil, nil, err
+	case off:
+		return nil, nil, db.ErrNotFound
+	}
+	return n, l, nil
+}
+
 func (a *App) access(w http.ResponseWriter, r *http.Request) (access, bool) {
-	n, l, err := a.db.NoteByLink(r.PathValue("token"))
+	n, l, err := a.noteByLink(r.PathValue("token"))
 	if err != nil {
 		if !errors.Is(err, db.ErrNotFound) {
 			log.Printf("note lookup: %v", err)
@@ -257,12 +273,7 @@ func (q createReq) invalid() string {
 // /64, so one subscriber cannot rotate through its addresses) and reports
 // whether it stays within NOTEHOP_GUEST_NOTES_IP.
 func (a *App) guestNote(ip string) bool {
-	if p, err := netip.ParseAddr(ip); err == nil && p.Is6() && !p.Is4In6() {
-		if pre, err := p.Prefix(64); err == nil {
-			ip = pre.String()
-		}
-	}
-	return a.guests.take(ip, 1, int64(a.cfg.GuestNotesPerIP), time.Now())
+	return a.guests.take(limitAddr(ip), 1, int64(a.cfg.GuestNotesPerIP), time.Now())
 }
 
 func (a *App) apiCreate(w http.ResponseWriter, r *http.Request) {
@@ -540,7 +551,7 @@ func (a *App) apiOpen(w http.ResponseWriter, r *http.Request) {
 // raw serves plain text for curl. Encrypted notes can't be decrypted here,
 // so they explain that instead of pretending.
 func (a *App) raw(w http.ResponseWriter, r *http.Request) {
-	n, _, err := a.db.NoteByLink(r.PathValue("token"))
+	n, _, err := a.noteByLink(r.PathValue("token"))
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	if err != nil {
@@ -610,8 +621,10 @@ func (a *App) apiSave(w http.ResponseWriter, r *http.Request) {
 		Content   string  `json:"content"`
 		Version   int64   `json:"version"`
 		OwnerBlob *string `json:"owner_blob"`
+		// The ticks this text has taken in; with others stored the answer is 409, as for a newer version.
+		Checks map[string]bool `json:"checks"`
 	}
-	if !readJSON(w, r, &q, maxContent+8<<10) {
+	if !readJSON(w, r, &q, maxContent+128<<10) {
 		return
 	}
 	if !validContent(x.note.Encrypted, q.Content, maxContent, "t", "b") {
@@ -625,7 +638,7 @@ func (a *App) apiSave(w http.ResponseWriter, r *http.Request) {
 			q.OwnerBlob = nil
 		}
 	}
-	v, err := a.db.UpdateContent(x.note.ID, q.Version, q.Content, q.OwnerBlob)
+	v, err := a.db.UpdateContent(x.note.ID, q.Version, q.Content, q.OwnerBlob, q.Checks)
 	if errors.Is(err, db.ErrConflict) {
 		apiErr(w, http.StatusConflict, "err.conflict")
 		return
@@ -837,7 +850,7 @@ func (a *App) gateConfirm(w http.ResponseWriter, r *http.Request) {
 	if tok == "" {
 		tok = r.PathValue("at")
 	}
-	_, _, err := a.db.NoteByLink(tok)
+	_, _, err := a.noteByLink(tok)
 	if err != nil {
 		a.notFound(w, r)
 		return

@@ -21,12 +21,12 @@ Every setting is an environment variable. On a VPS they live in `/etc/notehop/no
 | `NOTEHOP_FILE_TTL_HOURS` | `24` | How long an attachment is kept, in whole hours, 1 to 720. Anything else is ignored (logged) and the default used. Applies to files uploaded after the change |
 | `NOTEHOP_FILES_ACCOUNT_MB` | `100` | Live (not yet expired) attachments one signed-in account may hold at once (MB), counted by size and uploader id only. `0` = no limit; a negative or non-numeric value is ignored (logged) and the default used. The per-IP limit below still applies |
 | `NOTEHOP_FILES_IP_MB` | `100` | Attachments one IP address may upload per 24 hours (MB). `0` = no limit |
-| `NOTEHOP_FILES_TOTAL_MB` | `10240` | Shared budget across all users, capped at 10 GB. Nonpositive values use the cap. Expired blobs count until deleted by the janitor |
+| `NOTEHOP_FILES_TOTAL_MB` | `10240` | Shared budget across all users, capped at 10 GB. Nonpositive values use the cap. Expired blobs count until deleted by the janitor. Visitors without an account share half of it, so they can never keep people with an account from attaching files |
 | `NOTEHOP_MIN_FREE_MB` | `1024` | Minimum free space reserved on the SQLite filesystem; nonpositive values use the default |
 | `NOTEHOP_MIN_FREE_PERCENT` | `5` | Reserved disk percentage; the greater of this and the MB reserve applies |
 | `NOTEHOP_AI` | `on` | Writing help: `on` (on-device AI + own API key; the editor page's `connect-src` opens for the providers in `middleware.go`), `device` (browser's built-in AI only), `off` (no AI button) |
 | `NOTEHOP_AI_ORIGINS` | empty | Extra origins for the "Other" (OpenAI-compatible) provider, for example `https://ai.company.example`. Origins only, comma-separated |
-| `NOTEHOP_GITHUB` | `navi-crwn/NoteHop` | GitHub repository (`owner/name`) whose numbers show on the home page through `GET /api/repo`. Fetched at most once an hour. `-` hides that section |
+| `NOTEHOP_GITHUB` | `navi-crwn/NoteHop` | GitHub repository (`owner/name`) whose numbers show on the home page through `GET /api/repo`. Fetched at most once an hour. The last answer is kept in the database, so a restart or an outage at GitHub still shows numbers. `-` hides that section |
 | `NOTEHOP_SSH_ADDR` | empty | Turn on SSH for basic notes, for example `:2222` |
 | `NOTEHOP_SSH_KEY` | `ssh_host_ed25519_key` next to the DB | SSH host key (made on first start) |
 | `NOTEHOP_PRIVATE_HOOKS` | `false` | Allow Watch webhooks to private/loopback addresses and `http://` (own network only) |
@@ -107,8 +107,10 @@ admin  = 32 random bytes                       → owner link: #k=<K>&a=<admin>;
 - Notes with a password: `POST /open` also needs `X-Write`, so a wrong password is refused **without** using up a view. Wrong proofs are counted per address (10 a minute) and per note (200 an hour); past that every attempt gets 429 for a while, the owner's session and the admin key excepted. Right proofs are never counted, so an open editor keeps working.
 - Accounts: `PBKDF2(password, "notehop/account/"+username, 600000)` → 64 bytes: the first 32 are the vault key (stays in the browser), the last 32 the login secret (argon2id-hashed on the server).
 - Single sign-on accounts: NoteHop never sees their password, so the vault key comes from a separate phrase: `vault = PBKDF2(phrase, "notehop/vault/"+sso_id, 600000)`. The server only gets `HMAC(vault, "notehop/vault-check")` (argon2id-hashed) to tell a right phrase from a typo.
-- Password change and recovery: the vault key itself never changes. After a change, the first 32 bytes of the password's PBKDF2 become a wrapping key, and `users.vault_wrap = AES-GCM(that key, vault key)`. Recovery codes are 16 characters (80 bits); `HKDF-SHA256(code, salt "notehop/recovery/"+username)` → 32 bytes that seal the vault key (`recovery_codes.wrap`) + 32 bytes of proof, of which the server keeps only the SHA-256.
+- Password change and recovery: the vault key itself never changes. After a change, the first 32 bytes of the password's PBKDF2 become a wrapping key, and `users.vault_wrap = AES-GCM(that key, vault key)`. Recovery codes are 16 characters (80 bits); `HKDF-SHA256(code, salt "notehop/recovery/"+S)` → 32 bytes that seal the vault key (`recovery_codes.wrap`) + 32 bytes of proof, of which the server keeps only the SHA-256. S never changes: `sub/<HOP ID>` for a HOP ID account, the username for a password account. `recovery_codes.salt` keeps it with the codes, so linking a HOP ID or a new username leaves them working. Codes of a HOP ID account made before that used the username of the day; `recovery_codes.names` lists the names it may have been when that is not certain, the recover page tries them all, and the security page asks for new codes.
 - PIN blocks: `salt.b64 + "." + AES-GCM(PBKDF2(PIN, salt, 250000))`.
+
+Limits a minute, per address (a whole /64 for IPv6) and, when signed in, per account too: new notes 30 for visitors and 120 for an account; attachments 20; opening a note 120 for visitors and 600 for an account; the inbox 60; bulk changes 60; sign-in, sign-up and vault 15, plus 20 for each username; password change, recovery and linking 20, plus 5 for each account; reports 10; joining a live session 120; everything else that writes 120. A refused request gets 429 with `Retry-After`.
 
 What the server can see in an encrypted note: the ciphertext's size, times, view counts, link modes, the settings for expiry, open and lock times and allowed networks, which checkboxes are ticked (index + true/false), the votes of each poll (option index and a random browser ID), the number of replies, and any content warning label and reason, which are stored readable so the gate can show them before decryption.
 
@@ -125,7 +127,7 @@ Everything is JSON. Headers: `X-Admin` (owner token), `X-Write` (proof of the ke
 | `POST /api/notes` | anyone | Create a note `{encrypted, password, salt, content, mode, slug, expires_in, max_views, admin, write, owner_blob, content_warning, warning_reason}`. `slug` is accepted only when `encrypted` is false; burn blocks and a decoy only when it is true; `password` needs a `salt`, and its `write` is derived from the password (see above) |
 | `GET /api/n/{token}` | anyone | Metadata without content (owner: + links, snapshots) |
 | `POST /api/n/{token}/open` | anyone (+X-Write with a password; 429 after too many wrong ones) | Content + replies + checks; counts a view. `{"poll":true}` doesn't count (refused for delete-after-reading notes) |
-| `PUT /api/n/{token}` | edit mode / owner + X-Write | Save `{content, version}`; 409 when the version is stale |
+| `PUT /api/n/{token}` | edit mode / owner + X-Write | Save `{content, version, checks}`; 409 when the version is stale, or when somebody ticked something `checks` (the ticks this text has taken in, `{index: true/false}`) does not have. Without `checks` all stored ticks are cleared |
 | `POST /api/n/{token}/entries` | edit/append/owner + X-Write | Add a reply |
 | `DELETE /api/n/{token}/entries/{id}` | owner | Delete a reply |
 | `POST /api/n/{token}/checks` | edit/check/owner + X-Write | `{index, checked}` |
@@ -143,7 +145,7 @@ Everything is JSON. Headers: `X-Admin` (owner token), `X-Write` (proof of the ke
 | `POST /api/n/{token}/convert` | owner + X-Admin | Change a note between basic and encrypted `{to: "basic"\|"encrypted", content, version}`; the browser prepares `content`. Refused when the note has entries, suggestions, a decoy, burn blocks, an inbox or sign-offs, or is a frozen copy |
 | `DELETE /api/n/{token}` | owner or account owner | Delete the note |
 | `GET` · `PUT /api/margins/{ref}` | account | Private margin notes (vault-encrypted) next to anyone's note |
-| `GET /api/n/{token}/live` (WebSocket) | key holders | Live collaboration. First message `{t:"auth", write, admin}`, then `{t, to, d}` with `d` encrypted. Types: `y` (Yjs update, writers only), `need`/`sync`/`nosync` (initial state), `aw` (presence/cursors), `chat`, `follow`. Not for frozen or delete-after-reading notes |
+| `GET /api/n/{token}/live` (WebSocket) | key holders | Live collaboration. First message `{t:"auth", write, admin, ed}` (`ed`: the editor is open in this tab; only such a tab is offered to the others as the one that saves), then `{t, to, d}` with `d` encrypted. Types: `y` (Yjs update, writers only), `saved` (version and mark of what was just stored, writers only), `need`/`sync`/`nosync` (initial state), `aw` (presence/cursors), `chat`, `follow`. Not for frozen or delete-after-reading notes |
 | `GET /api/nearby` (WebSocket) | anyone, per public IP + 6-digit `?code=` | WebRTC signaling for `/nearby` (`hi`, `sig`); pads and files go browser to browser |
 | `POST /api/files` | anyone (20/min/IP) | Upload an attachment: the body is raw ciphertext (`application/octet-stream`). Answers `{id, expires}`; the key is only in the note's text (`nh-file:ID#KEY`) |
 | `GET /api/files/{id}` | anyone who knows the ID | The attachment's ciphertext (404 after `NOTEHOP_FILE_TTL_HOURS`, 24 by default) |
@@ -152,15 +154,16 @@ Everything is JSON. Headers: `X-Admin` (owner token), `X-Write` (proof of the ke
 | `POST /api/telegram/{secret}` | Telegram | Bot webhook (checked with `X-Telegram-Bot-Api-Secret-Token`) |
 | `GET /mock/{token}/{path…}` | anyone | JSON from a basic note without a view limit, CORS `*` |
 | `GET /raw/{token}` | anyone | Plain text (basic notes only) |
-| `GET /@{username}` | anyone | Public profile (the basic notes its owner picked) |
-| `GET /api/repo` | anyone | GitHub numbers for the home page (cached for an hour): `{repo, url, stars, forks, issues, license, pushed, langs, weeks}`. 404 when `NOTEHOP_GITHUB=-`, 503 before the first successful fetch |
+| `GET /@{username}` | anyone | Public profile (the basic notes its owner picked). A name the account had before leads to the present one; it stays reserved for that account for 90 days. 404 for a suspended account and when its owner does not want to be named |
+| `GET /api/repo` | anyone | GitHub numbers for the home page (cached for an hour): `{repo, url, stars, forks, issues, license, pushed, langs, weeks}`. 404 when `NOTEHOP_GITHUB=-`, 503 with `Retry-After` while GitHub has never answered |
 | `POST /api/register` · `/api/login` · `/api/logout`, `GET /api/me` | | Accounts |
 | `GET /api/me/notes` | account | Dashboard rows: `token` (the note's first read-only link, else its first link), `mode`, `blob` (the owner's vault-sealed title and keys, opaque to the server), `encrypted`, `title` (basic notes only: the plain-text title the server can read anyway, so a note with an empty blob still has a name; always `""` for an encrypted note), counters and times |
 | `GET /auth/sso` · `GET /auth/sso/callback` | | Single sign-on (HMAC ticket, `aud`, `state` + `nh_sso` cookie, one-time `jti`) |
+| `GET /auth/sso/logout` | | The hub's sign-out for all apps, as a page visit. An image, a frame or a script on another site gets nothing; a plain link from another site only makes this session ask the hub again |
 | `POST /api/vault` | SSO account | `{check}`: store the vault phrase check the first time (201), or verify it (200 / 401). The answer includes `vault_wrap` |
-| `POST /api/me/recovery` | account | `{current, codes:[{proof, wrap}]×8}`: replace all recovery codes (needs the current secret) |
+| `POST /api/me/recovery` | account | `{current, salt, codes:[{proof, wrap}]×8}`: replace all recovery codes (needs the current secret) |
 | `POST /api/me/secret` | account | `{current, next, vault_wrap}`: change the password (or the SSO vault key); other devices are signed out |
-| `POST /api/recover` | public | `{username, proof}` (SSO accounts: no username, must be signed in): check a code → `{wrap, ticket}` |
+| `POST /api/recover` | public | `{username, proofs}` (SSO accounts: no username, must be signed in; up to 10 proofs of one code, one for each name it may belong to): check a code → `{wrap, match, ticket}` |
 | `POST /api/recover/finish` | public | `{ticket, next, vault_wrap}`: new password, the code is used up, every session ends and a new one starts |
 | `GET /` · `/new` · `/diff` · `/nearby` · `/faq` | anyone | Home page, full create page, text compare, nearby devices, FAQ |
 | `GET /sw.js` · `/manifest.webmanifest` · `/offline` | | Installable app (PWA) |
@@ -179,10 +182,10 @@ With single sign-on configured, NoteHop also speaks the HOP App Protocol v1 unde
 | `GET /hop/health` · `/hop/manifest` · `/hop/stats` · `/hop/metrics` | Health, self-description (content types, actions, extensions, settings), KPIs with a 14-day series, Prometheus text |
 | `GET /hop/users?q&cursor&limit` · `GET /hop/users/{sub}` | Accounts (username or email contains `q`): role, status, vault set, notes, sessions |
 | `POST /hop/users/{sub}/actions` | `{action, reason, params}`: `revoke_sessions`, `delete_notes`, `purge`, `set_role` (`params.role` admin/user), `reset_vault` |
-| `POST /hop/profile` | Profile push from the account server: email, name, avatar, `username` (only when free per the name rules, else `username_kept: true`), `roles` (promotes **and** demotes), `status` |
-| `POST /hop/events` | `{id, type, at, data}`, idempotent by `id`: `profile.updated`, `account.status` (`suspended` signs out and blocks sign-in), `account.deleted` (purge), `session.revoked` |
+| `POST /hop/profile` | Profile push from the account server: email, name, avatar, `username` (the hub's name, dots and dashes included, when free; else `username_kept: true`), `roles` (promotes **and** demotes), `show_owner` (off: `/@name` answers 404). A `status` in a profile is ignored |
+| `POST /hop/events` | `{id, type, at, data}`, idempotent by `id` (stored once the change is made; a database error answers 5xx). Per account, a `profile.updated` or `account.status` with an older `at` than the last one applied, or than the last sign-in, changes nothing. An unknown type answers 200: `profile.updated`, `account.status` (`suspended` signs out and blocks sign-in), `account.deleted` (purge), `session.revoked` |
 | `GET /hop/content?type=note\|file&q&owner&status&cursor&limit` · `GET /hop/content/note/{id}` · `GET /hop/content/file/{id}` | Notes by link-name prefix or public title; `status` = encrypted, public, expiring, frozen, burn. Attachments: id, size, created, expires |
-| `POST /hop/content/note/{id}/actions` · `…/file/{id}/actions` | Notes: `delete`, `takedown` (name held 365 days, like the CLI), `freeze` (read-only for everyone), `set_expiry` (`params.expires` ISO or null), `release_slug`, `disable_inbox`, `disable_watch`. Files: `delete` |
+| `POST /hop/content/note/{id}/actions` · `…/file/{id}/actions` | Notes: `delete`, `takedown` (name held 365 days, like the CLI), `freeze` (read-only for everyone), `set_expiry` (`params.expires` ISO or null), `release_slug`, `disable_inbox` (the owner cannot switch it on again), `allow_inbox`, `disable_watch`. Files: `delete` |
 | `GET /hop/reports?status&cursor` · `POST /hop/reports/{id}/actions` | Reader reports; `dismiss`, `resolve`, `takedown` |
 | `GET /hop/settings` · `PUT /hop/settings` | Environment values, read-only, plus `registration`, the one setting the control center may change (stored in the `settings` table, overriding `NOTEHOP_REGISTRATION`) |
 | `GET /hop/search?q` · `GET /hop/audit?cursor` | Exact link name, public titles, usernames and emails; the audit log |

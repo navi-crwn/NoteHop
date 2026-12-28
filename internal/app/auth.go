@@ -124,6 +124,12 @@ func (a *App) apiLogin(w http.ResponseWriter, r *http.Request) {
 		apiErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	// Guessing one account's password from many addresses: a limit per username, on top of the one per address. An
+	// unknown name is counted the same way, so the answer does not tell which names exist.
+	if key := "l" + q.Username; !a.limit.allow(key, 20) {
+		a.tooMany(w, key)
+		return
+	}
 	u, err := a.db.UserByName(q.Username)
 	if err != nil {
 		checkAuth(secret, dummyHash)

@@ -80,7 +80,7 @@ func ssoUser(t *testing.T, srv *httptest.Server, sub, email string, roles []stri
 	c := noRedirect(t, srv)
 	state := ssoStart(t, c, "/")
 	n := time.Now().Unix()
-	tk := signTicket(ssoTicket{Sub: sub, Email: email, Name: "N", Roles: roles, State: state, Jti: randToken(16), Iat: n, Exp: n + 120, V: 2}, testSecret)
+	tk := signTicket(ssoTicket{Sub: sub, Email: email, Username: strings.ReplaceAll(strings.Split(email, "@")[0], ".", "_"), Name: "N", Roles: roles, State: state, Jti: randToken(16), Iat: n, Exp: n + 120, V: 2}, testSecret)
 	if code, _ := ssoCallback(t, c, tk); code != http.StatusSeeOther {
 		t.Fatalf("sso login %s: %d", sub, code)
 	}
@@ -313,7 +313,7 @@ func TestHopEvents(t *testing.T) {
 	srv, _, d := hopApp(t, Config{})
 	u := ssoUser(t, srv, "5", "ani@example.com", nil)
 	ev := func(id, typ string, dataV map[string]any) (int, map[string]any) {
-		return call(t, srv, "helink", "POST", "/hop/events", map[string]any{"id": id, "type": typ, "at": "2026-10-27T00:00:00Z", "data": dataV})
+		return call(t, srv, "helink", "POST", "/hop/events", map[string]any{"id": id, "type": typ, "at": time.Now().Format(time.RFC3339), "data": dataV})
 	}
 	// Suspension signs the user out and keeps them out, through both doors.
 	code, env := ev("e1", "account.status", map[string]any{"sub": "5", "status": "suspended"})

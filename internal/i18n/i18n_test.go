@@ -144,3 +144,67 @@ func TestResolve(t *testing.T) {
 		t.Error("Get must fall back to English and map the old short codes")
 	}
 }
+
+var pluralRe = regexp.MustCompile(`\{([a-z_]+)\|([^{}]*)\}`)
+
+// Words that change with a number: every marker has the forms its language needs, the number itself is a placeholder of
+// the same text, and no text falls back on "note(s)".
+func TestPluralCatalogs(t *testing.T) {
+	forms := map[string]int{"en": 2, "de": 2, "es": 2, "fr": 2, "pt-BR": 2, "ru": 3}
+	lazy := regexp.MustCompile(`\p{L}\((s|es|e|en|n|x|ns|ões)\)|раз\(а\)`)
+	for _, l := range Langs {
+		for k, v := range raw(t, l.Code) {
+			if m := lazy.FindString(v); m != "" {
+				t.Errorf("%s: %q says %q: use {n|one|other}", l.Code, k, m)
+			}
+			for _, m := range pluralRe.FindAllStringSubmatch(v, -1) {
+				if got := len(strings.Split(m[2], "|")); got != forms[l.Code] {
+					t.Errorf("%s: %q has %d forms in %s, want %d", l.Code, k, got, m[0], forms[l.Code])
+				}
+				if !strings.Contains(v, "{"+m[1]+"}") {
+					t.Errorf("%s: %q never shows the number %q", l.Code, k, m[1])
+				}
+			}
+			if left := pluralRe.ReplaceAllString(v, ""); strings.Contains(left, "|}") || regexp.MustCompile(`\{[a-z_]+\|`).MatchString(left) {
+				t.Errorf("%s: %q has a broken marker: %q", l.Code, k, v)
+			}
+		}
+	}
+}
+
+func TestPlurals(t *testing.T) {
+	for _, c := range []struct {
+		lang, key string
+		n         any
+		want      string
+	}{
+		{"en", "dash.imported", 0, "0 notes imported."},
+		{"en", "dash.imported", 1, "1 note imported."},
+		{"en", "dash.imported", 2, "2 notes imported."},
+		{"en", "dash.imported", "1,001", "1,001 notes imported."},
+		{"fr", "dash.imported", 0, "0 note importée."},
+		{"fr", "dash.imported", 2, "2 notes importées."},
+		{"pt-BR", "dash.imported", 0, "0 nota importada."},
+		{"de", "dash.imported", int64(1), "1 Notiz importiert."},
+		{"de", "dash.imported", "1.000", "1.000 Notizen importiert."},
+		{"es", "dash.imported", 21, "21 notas importadas."},
+		{"id", "dash.imported", 1, "1 catatan diimpor."},
+		{"ja", "dash.imported", 1, "1 件のノートをインポートしました。"},
+		{"ru", "dash.imported", 1, "Импортирована 1 заметка."},
+		{"ru", "dash.imported", 3, "Импортировано 3 заметки."},
+		{"ru", "dash.imported", 11, "Импортировано 11 заметок."},
+		{"ru", "dash.imported", 21, "Импортирована 21 заметка."},
+		{"ru", "dash.imported", 112, "Импортировано 112 заметок."},
+		{"ru", "dash.imported", 0, "Импортировано 0 заметок."},
+	} {
+		if got := T(c.lang, c.key, "n", c.n); got != c.want {
+			t.Errorf("%s, %v: %q, want %q", c.lang, c.n, got, c.want)
+		}
+	}
+	if got := T("en", "util.count_result", "words", 1, "chars", 5, "lines", 1); got != "1 word · 5 characters · 1 line" {
+		t.Errorf("three numbers in one text: %q", got)
+	}
+	if got := string((Locale{Get("en")}).H("opens.n_d", "n", 1)); got != "Deleted after it has been opened 1 time." {
+		t.Errorf("H: %q", got)
+	}
+}

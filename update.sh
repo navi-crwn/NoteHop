@@ -125,7 +125,7 @@ Options:
       --url URL         Public address (default http://localhost:PORT)
       --port N          Port for the built-in server (default $PORT_DEFAULT)
       --run MODE        $RUN_MODES
-      --hub MODE        existing | new | standalone$HUB_NOTE
+      --hub MODE        existing | new$HUB_NOTE
       --hub-url URL     Address of the HOP ID hub (with --hub existing)
       --hub-secret S    Shared app secret (or set HOP_SSO_SECRET in the environment)
       --star / --no-star
@@ -149,11 +149,12 @@ main() {
 # ---------------------------------------------------------------------------
 # Update NoteHop (Go): backup, new code, rebuild.
 # ---------------------------------------------------------------------------
-FORCE=0
+FORCE=0; NOBACKUP=0
 while [ $# -gt 0 ]; do
   case "$1" in
-    -y|--yes) YES=1 ;; --dry-run) DRY=1 ;; --force) FORCE=1 ;;
-    -h|--help) say "Usage: ./update.sh [--yes] [--force] [--dry-run]"; exit 0 ;;
+    -y|--yes) YES=1 ;; --dry-run) DRY=1 ;; --force) FORCE=1 ;; --no-backup) NOBACKUP=1 ;;
+    -h|--help) say "Usage: ./update.sh [--yes] [--force] [--no-backup] [--dry-run]"
+      say "  --no-backup   go on when no copy of the database can be made (then keep your own copy)"; exit 0 ;;
     *) bad "Unknown option: $1"; exit 2 ;;
   esac; shift
 done
@@ -174,12 +175,38 @@ confirm "Update now? (a copy of the database is saved first)" y || { say "Nothin
 
 DBF="$(get_env .env NOTEHOP_DB)"; [ -n "$DBF" ] || DBF="$(get_env .env NOTEHOP_DATA)/notehop.db"
 case "$DBF" in /data/*) DBF="$(sed -n 's#.*"\(.*\):/data".*#\1#p' compose.local.yml 2>/dev/null | head -1)/${DBF#/data/}" ;; esac
-if [ -f "$DBF" ] && [ "$DRY" = 0 ]; then
+no_backup() {
+  # $1 = what went wrong. Without a copy only a person at the keyboard may say "go on".
+  warn "$1"
+  if [ "$NOBACKUP" = 1 ]; then warn "Going on without a database copy (--no-backup)."; return 0; fi
+  if [ "$YES" = 1 ] || [ "$INTERACTIVE" = 0 ]; then die "No database copy could be made, so nothing was changed. Make one yourself and run this again, or run ./update.sh --no-backup to continue without it."; fi
+  confirm "Continue without a database copy?" n || { say "Nothing was changed."; exit 0; }
+}
+backup_db() {
   # The copy holds password hashes and keys: private to this user.
-  OLD_UMASK="$(umask)"; umask 077
-  mkdir -p backups; chmod 700 backups; OUT="backups/notehop-$(date +%Y%m%d-%H%M%S).db"
-  if have sqlite3; then sqlite3 "$DBF" ".backup '$OUT'" && ok "Database copied to $OUT"; else cp "$DBF" "$OUT" && ok "Database copied to $OUT"; warn "sqlite3 is not installed, so this was a plain file copy: best done while NoteHop is stopped."; fi
-  umask "$OLD_UMASK"
+  local dbf="$1" out; out="backups/notehop-$(date +%Y%m%d-%H%M%S).db"
+  { mkdir -p backups && chmod 700 backups; } || { no_backup "The folder backups/ cannot be written."; return 0; }
+  if have sqlite3; then
+    if ! (umask 077; sqlite3 "$dbf" ".backup '$out'"); then rm -f "$out"; no_backup "Copying the database failed."; return 0; fi
+    [ "$(sqlite3 "$out" 'PRAGMA integrity_check;' 2>/dev/null)" = ok ] || { rm -f "$out"; no_backup "The copy of the database did not pass its integrity check."; return 0; }
+  else
+    warn "sqlite3 is not installed, so this is a plain file copy: best done while NoteHop is stopped."
+    # What was written last is still in the -wal file: a copy without it misses that.
+    (umask 077; cp -p "$dbf" "$out" && { [ ! -f "$dbf-wal" ] || cp -p "$dbf-wal" "$out-wal"; }) || { rm -f "$out" "$out-wal"; no_backup "Copying the database failed."; return 0; }
+  fi
+  chmod 600 "$out" "$out-wal" 2>/dev/null || true
+  ok "Database copied to $out"
+}
+if [ "$DRY" = 1 ]; then
+  say "   (dry run) database copy skipped"
+elif [ "$NOBACKUP" = 1 ]; then
+  no_backup "Database copy skipped."
+elif [ -f "$DBF" ]; then
+  backup_db "$DBF"
+elif [ -d "$(dirname "$DBF")" ] && [ -x "$(dirname "$DBF")" ]; then
+  say "   No database at $DBF yet, so there is nothing to copy."
+else
+  no_backup "The database $DBF cannot be reached from this account."
 fi
 
 git symbolic-ref -q HEAD >/dev/null || die "This checkout is not on a branch. Run:  git checkout main  and try again."

@@ -215,9 +215,14 @@ hub_join_check() {
 }
 hub_join_backup() {
   [ "${JOINING:-0}" = 1 ] && [ "$DRY" = 0 ] && [ -n "${JOIN_DB:-}" ] && [ -f "$JOIN_DB" ] || return 0
-  mkdir -p backups && chmod 700 backups
-  local out; out="backups/$HOP_SLUG-before-hub-$(date +%Y%m%d-%H%M%S).db"
-  if have sqlite3; then sqlite3 "$JOIN_DB" ".backup '$out'"; else cp "$JOIN_DB" "$out"; fi && chmod 600 "$out" && ok "Database copied to $out before joining the hub"
+  mkdir -p backups && chmod 700 backups || die "The folder backups/ cannot be made or changed, so the database cannot be copied first."
+  local out done=0; out="backups/$HOP_SLUG-before-hub-$(date +%Y%m%d-%H%M%S).db"
+  # without a copy there is no way back, so a failed one stops here (the -wal file holds what was saved last)
+  if have sqlite3; then
+    if (umask 077; sqlite3 "$JOIN_DB" ".backup '$out'") && [ "$(sqlite3 "$out" 'PRAGMA integrity_check;' 2>/dev/null)" = ok ]; then done=1; fi
+  elif (umask 077; cp "$JOIN_DB" "$out" && { [ ! -f "$JOIN_DB-wal" ] || cp "$JOIN_DB-wal" "$out-wal"; }); then done=1; fi
+  if [ "$done" = 0 ]; then rm -f "$out" "$out-wal"; die "The database could not be copied (see above), so this app did not join the hub. Free some space or check the permissions of $JOIN_DB, then run this again."; fi
+  ok "Database copied to $out before joining the hub"
 }
 # HUB=new: install the hub (or use the one that is there), without its own app checklist.
 hub_install_new() {
@@ -375,6 +380,8 @@ ask DATA "Where should the database and files live?" "$DIR/data"
 hub_questions
 hub_join_check   # an install that ran on its own: say what changes when it joins
 JOIN_DB=""; [ "$JOINING" = 1 ] && JOIN_DB="$(get_env "$DIR/.env" NOTEHOP_DB)"
+# in docker the .env has the path inside the container; the file itself is in the folder that is mounted there
+case "$JOIN_DB" in /data/*) JOIN_DB="$(sed -n 's#.*"\(.*\):/data".*#\1#p' "$DIR/compose.local.yml" 2>/dev/null | head -1)/${JOIN_DB#/data/}" ;; esac
 RUN_DEFAULT=foreground
 choose RUN "How will it run?" "$RUN_DEFAULT" foreground systemd docker none
 if [ "$RUN" = docker ] && [ "$HAVE_DOCKER" = 0 ]; then die "Docker is not available here. Choose foreground or systemd, or install Docker."; fi
@@ -402,12 +409,12 @@ if ! cd "$DIR" 2>/dev/null; then
 fi
 
 # --- 5. The hub ---------------------------------------------------------------------
+hub_join_backup   # first, so that a failed copy leaves the hub and this app as they were
 if [ "$HUB" = new ]; then
   hub_install_new
   hdr "Back to $APP"
 fi
 hub_register   # with the hub on this computer: add this app there (php artisan hop:app-add) and take its secret
-hub_join_backup
 
 # --- 6. Install --------------------------------------------------------------------
 hdr "Installing"

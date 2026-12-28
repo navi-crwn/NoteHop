@@ -91,7 +91,7 @@ func (a *App) apiUpload(w http.ResponseWriter, r *http.Request) {
 	// The body is read WITHOUT the global lock: a slow uploader must not hold everybody else up. What is bounded
 	// instead is how many bodies are read at once (uploadSlots x 20 MB of memory at most); a full house answers
 	// "try again" at once rather than queueing. The lock below covers only check-then-write.
-	release, got := a.takeUploadSlot(a.clientIP(r))
+	release, got := a.takeUploadSlot(limitAddr(a.clientIP(r)))
 	if !got {
 		w.Header().Set("Retry-After", "5")
 		apiErr(w, http.StatusServiceUnavailable, "err.files_busy")
@@ -132,7 +132,7 @@ func (a *App) apiUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// One address can't fill the disk for everyone: a daily budget per address.
-	if !a.quota.take(a.clientIP(r), int64(len(data)), int64(a.cfg.FilesPerIPMB)<<20, time.Now()) {
+	if !a.quota.take(limitAddr(a.clientIP(r)), int64(len(data)), int64(a.cfg.FilesPerIPMB)<<20, time.Now()) {
 		w.Header().Set("Retry-After", "3600")
 		apiErr(w, http.StatusTooManyRequests, "err.files_quota", "n", a.cfg.FilesPerIPMB)
 		return

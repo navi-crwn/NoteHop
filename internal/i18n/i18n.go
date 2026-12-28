@@ -1,5 +1,6 @@
 // Package i18n holds NoteHop's interface text. Each language is a flat JSON
-// catalog in web/i18n (key → text, "{name}" placeholders). English is the
+// catalog in web/i18n (key → text, "{name}" placeholders and
+// "{name|one|other}" for a word that changes with the number). English is the
 // default and the fallback for any key a translation lacks.
 package i18n
 
@@ -180,9 +181,58 @@ func T(lang, key string, kv ...any) string {
 		default:
 			v = fmt.Sprint(x)
 		}
-		s = strings.ReplaceAll(s, "{"+name+"}", v)
+		s = strings.ReplaceAll(pick(lang, s, name, v), "{"+name+"}", v)
 	}
 	return s
+}
+
+// pick settles the "{name|one|other}" markers of name: the word that goes with the number v in this language. Russian
+// has three forms, "{name|one|few|many}"; Indonesian, Japanese and Chinese need none. A language may use a marker more
+// than once, or not at all, so the catalogs keep the same keys. app.js does the same for the browser.
+func pick(lang, s, name, v string) string {
+	open := "{" + name + "|"
+	for {
+		i := strings.Index(s, open)
+		if i < 0 {
+			return s
+		}
+		n := strings.IndexByte(s[i:], '}')
+		if n < 0 {
+			return s
+		}
+		forms := strings.Split(s[i+len(open):i+n], "|")
+		s = s[:i] + forms[min(pluralForm(lang, v), len(forms)-1)] + s[i+n+1:]
+	}
+}
+
+// pluralForm is the number of the form that goes with v: 0 for one, then few and many (Russian) or other.
+// A number written for people ("1,234") counts by its digits.
+func pluralForm(lang, v string) int {
+	n := 0
+	for _, r := range v {
+		if r >= '0' && r <= '9' {
+			n = (n*10 + int(r-'0')) % 1_000_000_000
+		}
+	}
+	switch lang {
+	case "ru":
+		switch d, h := n%10, n%100; {
+		case d == 1 && h != 11:
+			return 0
+		case d >= 2 && d <= 4 && (h < 12 || h > 14):
+			return 1
+		}
+		return 2
+	case "fr", "pt-BR":
+		if n < 2 {
+			return 0
+		}
+	default:
+		if n == 1 {
+			return 0
+		}
+	}
+	return 1
 }
 
 // Locale binds a language for templates: {{.L.T "key"}}, and {{.L.H "key"}}

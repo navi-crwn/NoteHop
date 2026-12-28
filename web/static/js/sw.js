@@ -32,6 +32,9 @@ self.addEventListener('fetch', function (e) {
   var meta = url.pathname.match(/^\/api\/n\/([^/]+)$/);
   if (meta) return e.respondWith(networkFirst(req, DATA, '/__meta/' + meta[1]));
   if (url.pathname.indexOf('/api/') === 0 || url.pathname === '/sw.js') return;
+  // Sign-in and sign-out steps go straight to the server: passed on from here they would look like this site's own
+  // requests, and the server decides by where they come from.
+  if (url.pathname.indexOf('/auth/') === 0) return;
   // Versioned files never change: cache first.
   if (url.pathname.indexOf('/static/') === 0 || url.pathname.indexOf('/i18n/') === 0) {
     return e.respondWith(caches.match(req).then(function (hit) {

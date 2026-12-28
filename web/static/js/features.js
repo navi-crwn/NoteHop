@@ -75,7 +75,8 @@
     { id: 'profile', group: 'expert', ex: 'ex.profile', tech: '/@user', icon: 'globe', label: 'feat.profile', kind: 'bool', field: 'profile',
       active: function (m) { return !!m.profile; },
       blocked: function (m) { return m.password ? NH.t('rule.profile_locked') : m.encrypted || !m.owned ? NH.t('rule.profile_public') : ''; },
-      state: function (m) { return NH.t(m.profile ? 'profile.on' : 'profile.off', { name: document.body.dataset.user || '' }); },
+      // The account's "say who made what I share" at the hub is off: the page is not shown to anybody, so say that instead.
+      state: function (m) { return NH.t(m.profile && document.body.dataset.hideOwner ? 'profile.hidden' : m.profile ? 'profile.on' : 'profile.off', { name: document.body.dataset.user || '' }); },
       clear: { profile: false }, saved: 'profile.saved', cleared: 'profile.cleared' }
   ];
 

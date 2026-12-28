@@ -2,11 +2,14 @@ package app
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/navi-crwn/NoteHop/internal/db"
 )
 
 // Features that only exist for public (unencrypted) notes, because the
@@ -26,8 +29,16 @@ func (a *App) profile(w http.ResponseWriter, r *http.Request) {
 		a.notFound(w, r)
 		return
 	}
-	u, err := a.db.UserByName(strings.ToLower(name))
-	if err != nil {
+	name = strings.ToLower(name)
+	u, err := a.db.UserByName(name)
+	moved := false
+	if errors.Is(err, db.ErrNotFound) {
+		// A name the account had before: its links keep working until somebody else has the name.
+		u, err = a.db.RenamedTo(name)
+		moved = err == nil
+	}
+	// No page for a suspended account, nor for somebody who asked the hub not to say who made what they share.
+	if err != nil || u.Status == db.StatusSuspended || !u.ShowOwner {
 		a.notFound(w, r)
 		return
 	}
@@ -49,6 +60,11 @@ func (a *App) profile(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(list) == 0 {
 		a.notFound(w, r) // nothing public: don't confirm the account exists
+		return
+	}
+	if moved {
+		w.Header().Set("Cache-Control", "no-store")
+		http.Redirect(w, r, "/@"+u.Username, http.StatusFound)
 		return
 	}
 	l := a.locale(w, r)
@@ -74,7 +90,7 @@ func (a *App) mock(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	n, _, err := a.db.NoteByLink(r.PathValue("token"))
+	n, _, err := a.noteByLink(r.PathValue("token"))
 	if err != nil {
 		fail(http.StatusNotFound, "not found")
 		return

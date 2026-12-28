@@ -178,9 +178,9 @@ func TestDashboardImportKeepsLabels(t *testing.T) {
 	}
 	js := string(b)
 	for what, want := range map[string]string{
-		"imported notes get their folder and tags back": "{ action: 'label', tokens: [made.token], folder: folder, add_tags: tags }",
+		"imported notes get their folder and tags back": "{ action: 'label', tokens: [], folder: folder, add_tags: tags }).tokens.push(made.token)",
 		"a file that is not JSON is a wrong file":       "try { data = JSON.parse(txt); } catch (e) { data = null; }",
-		"rows that are not objects are skipped":         "return n && typeof n === 'object';",
+		"rows that are not objects are skipped":         "if (!n || typeof n !== 'object') { failed++; return count; }",
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("dashboard.js: %s (missing %q)", what, want)

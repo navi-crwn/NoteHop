@@ -12,6 +12,14 @@
     btn.disabled = on;
     btn.querySelector('span').textContent = NH.t(on ? 'js.deriving' : step === 1 ? 'rec.next' : 'rec.save');
   }
+  // What the code may have been made with. Signed in with HOP ID, the server says; a password account's username is it.
+  function salts() {
+    if (!sso) return [$('#username').value.trim().toLowerCase()];
+    var list = [], old = $('#old-name');
+    try { list = JSON.parse(form.dataset.salts || '[]'); } catch (e) {}
+    var typed = old ? old.value.trim().toLowerCase().replace(/^@/, '') : '';
+    return (typed ? [typed] : []).concat(list);
+  }
   function fail(msg) { err.textContent = msg; err.classList.remove('hide'); busy(false); }
 
   form.addEventListener('submit', function (e) {
@@ -21,9 +29,9 @@
     if (step === 1) {
       var username = sso ? form.dataset.user : $('#username').value.trim().toLowerCase();
       busy(true);
-      NHC.recoveryKeys($('#code').value, username).then(function (rk) {
-        return NH.api('POST', '/api/recover', { username: sso ? '' : username, proof: rk.proof }).then(function (res) {
-          return rk.open(res.wrap).then(function (v) { found = { username: res.username, ticket: res.ticket, vault: v }; });
+      Promise.all(salts().map(function (s) { return NHC.recoveryKeys($('#code').value, s); })).then(function (rks) {
+        return NH.api('POST', '/api/recover', { username: sso ? '' : username, proofs: rks.map(function (rk) { return rk.proof; }) }).then(function (res) {
+          return rks[res.match || 0].open(res.wrap).then(function (v) { found = { username: res.username, ticket: res.ticket, vault: v }; });
         });
       }).then(function () {
         step = 2;
@@ -35,7 +43,11 @@
         $('#new1').required = $('#new2').required = true;
         busy(false);
         $('#new1').focus();
-      }, function (x) { fail(x.message); });
+      }, function (x) {
+        fail(x.message);
+        var old = $('#old-name-field');
+        if (old && x.code === 'err.recover_wrong') old.classList.remove('hide');
+      });
       return;
     }
     var next = $('#new1').value;

@@ -363,9 +363,9 @@ func (a *App) settingsList() []hopSetting {
 		ro("telegram", "bool", a.cfg.TelegramToken != "", "Telegram bot (TELEGRAM_BOT_TOKEN)."),
 		ro("private_hooks", "bool", a.cfg.PrivateHooks, "Watch webhooks may reach private addresses (NOTEHOP_PRIVATE_HOOKS)."),
 		ro("ai", "string", a.cfg.aiMode(), "Writing help: on, device or off (NOTEHOP_AI)."),
-		ro("rate_create_per_min", "int", 30, "Notes one address may create per minute."),
-		ro("rate_write_per_min", "int", 120, "Changes one address may make per minute."),
-		ro("rate_upload_per_min", "int", 20, "Uploads one address may start per minute."),
+		ro("rate_create_per_min", "int", 30, "Notes a visitor without an account may create per minute; signed in, the limit for changes counts."),
+		ro("rate_write_per_min", "int", 120, "Changes one address or one account may make per minute."),
+		ro("rate_upload_per_min", "int", 20, "Uploads one address or one account may start per minute."),
 		ro("rate_report_per_hour", "int", reportsPerHour, "Reports one address may send per hour."),
 	}
 }
