@@ -29,7 +29,7 @@
   var unlockHref = '/vault?next=/dashboard'; // the vault page asks a password account for its password
   function now() { return Date.now() / 1000; }
   function reload() { setTimeout(function () { location.reload(); }, 800); }
-  function lockAgain() { NH.store.del('nh_vault'); location.reload(); }
+  function lockAgain() { NH.lockVault().then(function () { location.reload(); }); }
   function enterAgain() { NH.store.del('nh_vault'); location.href = unlockHref; }
 
   // ---------- what the page says about the vault ----------
@@ -490,10 +490,10 @@
     var n = r.n;
     NH.recent.add({ token: n.token, k: k, a: admin, t: name(r) || '', created: n.created, expires: n.expires, p: !!pw });
     // With the vault open the new keys go into it, so the account's other devices get them too (and do not
-    // take the note over again, which would cut this one off).
+    // take the note over again, which would cut this one off). Then this browser needs no copy of its own.
     var sealed = vault ? vault.seal({ t: name(r) || '', k: k, a: admin, p: pw }).then(function (blob) {
       return NH.api('POST', '/api/n/' + encodeURIComponent(n.token) + '/claim', { owner_blob: blob }, { 'X-Admin': admin });
-    }).catch(function () {}) : Promise.resolve();
+    }).then(function () { NH.recent.remove(n.token); }, function () {}) : Promise.resolve();
     return sealed.then(function () {
       // The note page asks for the password; hand it over without putting it in the address.
       if (pw) try { sessionStorage.setItem('nh_pw_' + n.token, pw); } catch (x) {}
@@ -550,6 +550,11 @@
     ul.replaceChildren.apply(ul, kids);
   }
 
+  // A note the vault opened needs no second copy of its key in this browser (lists from before kept one).
+  function opened(n, v) {
+    if (NH.recent.all().some(function (x) { return x.token === n.token && x.k === v.k; })) NH.recent.remove(n.token);
+    return { n: n, title: v.t, k: v.k, a: v.a, p: v.p };
+  }
   NH.myNotes().then(function (notes) {
     return Promise.all(notes.map(function (n) {
       if (!n.encrypted) {
@@ -558,11 +563,11 @@
         var rec = NH.recent.all().filter(function (x) { return x.token === n.token; })[0] || {};
         var plain = { n: n, k: rec.k, a: rec.a };
         if (!n.blob || !vault) return plain;
-        return vault.open(n.blob).then(function (v) { return { n: n, title: v.t, k: v.k, a: v.a, p: v.p }; }, function () { return plain; });
+        return vault.open(n.blob).then(function (v) { return opened(n, v); }, function () { return plain; });
       }
       if (!n.blob) return { n: n, locked: true, why: 'nokey' };
       if (!vault) return { n: n, locked: true, why: 'closed' };
-      return vault.open(n.blob).then(function (v) { return { n: n, title: v.t, k: v.k, a: v.a, p: v.p }; },
+      return vault.open(n.blob).then(function (v) { return opened(n, v); },
         function () { return { n: n, locked: true, why: 'mismatch' }; });
     }));
   }).then(function (r) {
@@ -697,10 +702,8 @@
   // for it; nothing reloads when nothing was added.
   function claimAll(list) {
     return Promise.all(list.map(function (n) {
-      return vault.seal({ t: n.t || '', k: n.k, a: n.a, p: '' }).then(function (blob) {
-        return NH.api('POST', '/api/n/' + encodeURIComponent(n.token) + '/claim', { owner_blob: blob }, { 'X-Admin': n.a }).then(function () { return 'added'; },
-          function (x) { if (x.status === 404) { NH.recent.remove(n.token); return 'gone'; } return 'failed'; });
-      });
+      return NH.recent.claim(n, vault).then(function () { NH.recent.remove(n.token); return 'added'; },
+        function (x) { if (x.status === 404) { NH.recent.remove(n.token); return 'gone'; } return 'failed'; });
     })).then(function (res) {
       var out = { added: 0, gone: 0, failed: 0 };
       res.forEach(function (k) { out[k]++; });

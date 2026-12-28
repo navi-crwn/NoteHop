@@ -300,7 +300,9 @@
     del: function (k) { try { localStorage.removeItem(k); } catch (e) {} }
   };
 
-  // Admin links for notes made in this browser (opt-in at creation).
+  // Owner links this browser remembers, with the key: notes made without an account, and notes of an account whose key
+  // could not go into the vault (it was closed). A note whose key is in the account is not listed: whoever uses the
+  // browser after "Lock" or "Sign out" could open it.
   NH.recent = {
     all: function () { return NH.store.get('nh_recent', []); },
     add: function (item) {
@@ -312,7 +314,53 @@
       NH.store.set('nh_recent', NH.recent.all().map(function (x) { return x.token === token ? Object.assign(x, patch) : x; }));
     },
     remove: function (token) { NH.store.set('nh_recent', NH.recent.all().filter(function (x) { return x.token !== token; })); },
-    clear: function () { NH.store.del('nh_recent'); }
+    clear: function () { NH.store.del('nh_recent'); },
+    // Takes the account's notes off this browser's list, before the vault is locked or the account signed out. With the
+    // vault open a key that is only here goes into the account first. Resolves with the entries that had to stay, because
+    // nothing shows that the account has their key: throwing that away would close the note for good.
+    settle: function (notes) {
+      var list = NH.recent.all();
+      if (!list.length) return Promise.resolve([]);
+      return Promise.all([notes || NH.myNotes(), needCrypto()]).then(function (r) {
+        var mine = {}, vault = NHC.vault();
+        r[0].forEach(function (n) { mine[n.token] = n; });
+        return Promise.all(list.map(function (x) {
+          var n = mine[x.token];
+          if (!n) return null; // a guest's note
+          // The account can always give a basic note new keys (takeover.go).
+          var safe = !n.encrypted && n.blob ? Promise.resolve(true)
+            : !vault ? Promise.resolve(false)
+            : n.blob ? vault.open(n.blob).then(function (v) { return v.k === x.k; }, function () { return false; })
+            : NH.recent.claim(x, vault).then(function () { return true; }, function (e) { return e.status === 404; });
+          return safe.then(function (ok) { if (ok) { NH.recent.remove(x.token); return null; } return x; });
+        }));
+      }).then(function (left) { return left.filter(Boolean); });
+    },
+    // Puts the key of a note into the account's vault, with the owner link this browser has.
+    claim: function (x, vault) {
+      return vault.seal({ t: x.t || '', k: x.k, a: x.a, p: '' }).then(function (blob) {
+        return NH.api('POST', '/api/n/' + encodeURIComponent(x.token) + '/claim', { owner_blob: blob }, { 'X-Admin': x.a });
+      });
+    }
+  };
+  // Pages without notes of their own (help, status) do not load crypto.js; it comes from where this file came from.
+  var ownSrc = document.currentScript && document.currentScript.src;
+  function needCrypto() {
+    if (window.NHC) return Promise.resolve();
+    return new Promise(function (done, fail) {
+      var s = document.createElement('script');
+      s.src = ownSrc.replace('/app.js', '/crypto.js');
+      s.onload = done; s.onerror = fail;
+      document.head.appendChild(s);
+    });
+  }
+  // Not longer than ten seconds: a slow server must not keep anybody from signing out.
+  function settled() {
+    return Promise.race([NH.recent.settle(), new Promise(function (done, fail) { setTimeout(fail, 10000); })])
+      .catch(function () { return NH.recent.all(); });
+  }
+  NH.lockVault = function () {
+    return settled().then(function () { NH.store.del('nh_vault'); });
   };
 
   // Notes live at /TOKEN. Owner links stay on the main site; links for
@@ -456,10 +504,18 @@
   })();
   var logout = document.getElementById('logout');
   if (logout) logout.addEventListener('click', function () {
-    NH.store.del('nh_vault');
-    NH.api('POST', '/api/logout', {}).then(function (d) { location.href = (d && d.next) || '/'; }, function () { location.href = '/'; });
+    logout.disabled = true;
+    settled().then(function (left) {
+      return !left.length || NH.confirm({ title: NH.t('out.title'), message: NH.t('out.left', { n: left.length }), ok: NH.t('out.anyway'), danger: true });
+    }).then(function (go) {
+      if (!go) { logout.disabled = false; return; }
+      NH.store.del('nh_vault');
+      // Passwords on their way from one page to the next.
+      try { Object.keys(sessionStorage).forEach(function (k) { if (k.indexOf('nh_pw_') === 0) sessionStorage.removeItem(k); }); } catch (e) {}
+      NH.api('POST', '/api/logout', {}).then(function (d) { location.href = (d && d.next) || '/'; }, function () { location.href = '/'; });
+    });
   });
-  // The vault in the account menu: the key stays in this browser until Sign out
+  // The vault in the account menu: the key and the account's notes stay in this browser until Sign out
   // or "Lock"; "Unlock" asks for it again (the vault page for a HOP ID account,
   // the sign-in page for a local one) and comes back here.
   var mv = document.getElementById('menu-vault');
@@ -469,7 +525,7 @@
     mv.querySelector('use').setAttribute('href', vaultOpen ? '#i-lock' : '#i-unlock');
     mv.classList.remove('hide');
     mv.addEventListener('click', function () {
-      if (vaultOpen) { NH.store.del('nh_vault'); location.reload(); return; }
+      if (vaultOpen) { mv.disabled = true; NH.lockVault().then(function () { location.reload(); }); return; }
       location.href = '/vault?next=' + encodeURIComponent(location.pathname);
     });
   }

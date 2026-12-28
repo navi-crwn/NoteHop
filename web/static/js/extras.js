@@ -50,7 +50,7 @@
         });
       });
     }).then(function (res) {
-      NH.recent.add({ token: res.token, k: k, a: admin, t: o.title, created: Math.floor(Date.now() / 1000), expires: res.expires || 0, p: !!pw });
+      if (!NHC.vault()) NH.recent.add({ token: res.token, k: k, a: admin, t: o.title, created: Math.floor(Date.now() / 1000), expires: res.expires || 0, p: !!pw });
       return { token: res.token, k: k, a: admin, p: pw };
     });
   }
