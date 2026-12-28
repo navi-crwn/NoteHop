@@ -122,8 +122,6 @@ How far "the server cannot read it" goes:
 - No ads, no trackers, and an installable offline app (PWA). Pages load the fonts and dialogs of the Hop family from `hel.ink` and nothing from anyone else.
 - Reports and moderation: every note has **Report this note**. Operators read the reports with `notehop reports` and delete a note with `notehop takedown`, or do both in a control center over the [HOP App Protocol](docs/REFERENCE.md#control-center-hop-app-protocol).
 
-<a id="run-your-own"></a>
-
 ## Command line
 
 The `notehop` binary is also a small client. It encrypts and decrypts on your own machine, so the server never sees the text.
@@ -139,6 +137,8 @@ NOTEHOP_KEY="https://note.example.com/TOKEN#k=…" notehop decrypt payload.txt
 The note key is a secret. Passing it as `-key` (or the link as an argument) puts it in the process list and your shell history, so prefer a file (`-key-file`, a bare key or a whole link), the `NOTEHOP_KEY` variable, or stdin.
 
 `decrypt` reads the stored payload (the sealed text, or the JSON an open request returns) from a file or stdin and opens it with the key from the link. A note with a password also needs `-password` and the salt of the note (`-salt`). Ready-made binaries for Linux (amd64, arm64), macOS (arm64, amd64) and Windows (amd64), with a `SHA256SUMS` file, are attached to each release.
+
+<a id="run-your-own"></a>
 
 ## Run your own
 
