@@ -68,12 +68,28 @@
     var r = same(o, a, b);
     return r !== null ? r : weave(o, a, b, words, byWord);
   }
-  // The same words changed by both: a text beats a deletion, a longer one its own beginning, and else both stay.
+  // Both texts, with what they share only once.
+  function union(a, b) { // a, b: lists
+    var pos = 0, out = [];
+    diff(a, b).forEach(function (h) { out = out.concat(a.slice(pos, h[0]), b.slice(h[2], h[3]), a.slice(h[0], h[1])); pos = h[1]; });
+    return out.concat(a.slice(pos)).join('');
+  }
+  function real(list) { return list.filter(function (w) { return /\S/.test(w); }).length; }
+  function spaced(s) { // words, each with the space before it
+    var out = [], space = '';
+    words(s).forEach(function (w) { if (/^\s/.test(w)) space += w; else { out.push(space + w); space = ''; } });
+    return space ? out.concat(space) : out;
+  }
+  // The same words changed by both: a text beats a deletion, a longer one its own beginning, and else both stay. When
+  // most of the shorter one is in the other too, one of them had already taken in a part of the other.
   function byWord(o, a, b) {
     var r = same(o, a, b);
     if (r !== null) return r;
     if (a.indexOf(b) !== -1) return a;
     if (b.indexOf(a) !== -1) return b;
+    var sa = spaced(a), sb = spaced(b), left = 0;
+    diff(sa, sb).forEach(function (h) { left += real(sa.slice(h[0], h[1])); });
+    if ((real(sa) - left) * 2 >= Math.max(1, Math.min(real(sa), real(sb)))) return union(sa, sb);
     var wa = words(a), wb = words(b), p = 0, q = 0;
     while (p < wa.length && p < wb.length && wa[p] === wb[p]) p++;
     while (p && /^\s+$/.test(wa[p - 1])) p--;

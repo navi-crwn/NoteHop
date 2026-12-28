@@ -14,6 +14,8 @@ eq('no common text known', M.merge(null, 'a\nM\nb', 'a\nT\nb'), 'a\nT\nM\nb');
 eq('two words of one line', M.merge('the quick fox jumps', 'the slow fox jumps', 'the quick fox sleeps'), 'the slow fox sleeps');
 eq('text without spaces', M.merge('你好世界', '你好新世界', '你好世界！'), '你好新世界！');
 eq('emoji stay whole', M.merge('a', 'a 😀', 'a 😁'), 'a 😁 😀');
+eq('one side has a part of the other already', M.merge('x', 'x Q1 Q2', 'x R1 R2 Q1 Q2'), 'x R1 R2 Q1 Q2');
+eq('and wrote on', M.merge('x', 'x Q1 Q2 Q3', 'x Q1 R1 Q2'), 'x Q1 R1 Q2 Q3');
 eq('caret', M.caret('abc def', 'X abc def', 4), 6);
 
 // Many made-up edits by two people: every word added is there once, and the steps lead from one text to the other.

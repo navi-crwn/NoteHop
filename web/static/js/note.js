@@ -250,7 +250,7 @@
         if (apart) {
           // Saved by somebody the live room does not hear (a cut connection, an app). The tab that saves takes it in; it
           // waits a moment first, because the word that the room itself saved this may still be on its way.
-          if (NHLive.leader()) setTimeout(function () { if (NHLive.leader() && data.version > S.version && !S.saving) takeIn(data.version, d.note); }, 1500);
+          if (NHLive.leader()) setTimeout(function () { if (NHLive.leader() && data.version > S.version && !S.saving) takeIn(data.version, d.note); }, poll === 'now' ? 0 : 1500);
         } else if (live || fresh || !S.dirty) {
           if (data.version !== S.version) S.folded = {};
           S.base = d.note.b || '';
@@ -610,25 +610,38 @@
   }
   // The title is one short line: the side that changed it wins, and this tab when both did.
   function mergeTitle(base, mine, theirs) { return base !== null && mine === base ? theirs : mine || theirs; }
+  // The last saved text this tab went through, up to version v: { v, t, b }, or null.
+  function known(v) {
+    var from = null;
+    S.seen.forEach(function (x) { if (x.v <= v) from = x; });
+    return from;
+  }
   // A saved version that is not part of this tab's text yet: put the two together. Nothing anybody wrote is dropped.
+  // In a live room only the tab that saves does this. If several did, the same words would be in the shared text twice.
   function takeIn(v, note) {
-    var t = note.t || '', b = note.b || '', title = mergeTitle(baseTitle(), $('#n-title-input').value, t), body = NHMerge.merge(S.base, ed.value, b);
+    var t = note.t || '', b = note.b || '', from = known(S.version), mineT = $('#n-title-input').value;
+    var title = mergeTitle(from ? from.t : null, mineT, t), body = NHMerge.merge(from ? from.b : null, ed.value, b);
     S.version = v; S.base = b; S.folded = {};
     seen(v, t, b);
-    if (body === ed.value && title === $('#n-title-input').value) return false;
+    if (body === ed.value && title === mineT) return;
     putText(title, body);
     edited();
-    return true;
   }
-  function baseTitle() { return S.seen.length ? S.seen[S.seen.length - 1].t : null; }
-  // Joining a live room whose text has saved version v in it: this tab's text and the room's, put together (live.js).
+  // Joining a live room whose text has saved version v in it: what was written here and not saved goes into it. What
+  // this tab saved by itself meanwhile is on the server, and the tab that saves takes it from there (live.js tells it).
   function joined(v, title, body) {
-    var mineT = $('#n-title-input').value, mine = ed.value, from = null;
-    if (!(v > 0)) from = { t: baseTitle(), b: S.base }; // a page from before the update does not say which version it has
-    else S.seen.forEach(function (x) { if (x.v <= v) from = x; });
-    if (v > S.version) { S.version = v; S.folded = {}; }
-    $('#banner').classList.contains('conflict') && ($('#banner').className = 'banner hide');
-    putText(mergeTitle(from ? from.t : null, mineT, title), NHMerge.merge(from ? from.b : null, mine, body));
+    var from;
+    if (!(v > 0)) from = S.seen[0]; // a page from before the update does neither say its version nor take anything in
+    else if (S.version > v) {
+      from = S.seen[S.seen.length - 1];
+      S.seen = S.seen.filter(function (x) { return x.v <= v; });
+      S.version = v;
+    } else {
+      from = known(v);
+      if (v > S.version) { S.version = v; S.folded = {}; }
+    }
+    if ($('#banner').classList.contains('conflict')) $('#banner').className = 'banner hide';
+    putText(mergeTitle(from ? from.t : null, $('#n-title-input').value, title), NHMerge.merge(from ? from.b : null, ed.value, body));
   }
 
   // Ticks that others set on the saved text go into the text being written here.
@@ -684,8 +697,16 @@
         // Live, also while its connection is down: put the two together and save that. When the other text came from the
         // shared document this changes nothing but the version number.
         return decode(d).then(function (r) {
+          S.dirty = true;
+          if (NHLive.active() && !NHLive.leader() && S.askedFor !== d.version) {
+            S.askedFor = d.version; // the tab that saves should do it; if it sleeps, this one does the next time
+            NHLive.behind(d.version);
+            clearTimeout(saveTimer);
+            saveTimer = setTimeout(save, 4000);
+            return;
+          }
           if (d.version > S.version) takeIn(d.version, r.note);
-          S.dirty = true; S.pending = true;
+          S.pending = true;
           foldTicks(d.checks);
         });
       });
@@ -833,7 +854,10 @@
       save.disabled = true;
       api('PUT', '/links/' + encodeURIComponent(l.token), { slug: name }).then(function (r) {
         NH.toast(NH.t('share.renamed'), 'ok');
-        // The page we are on has just moved: carry on at its new address, key and all.
+        // The page we are on has just moved: carry on at its new address, key and all. The list of notes on this device
+        // moves along: under the old name it would look like a deleted note, and the owner link would be dropped.
+        NH.recent.update(l.token, { token: r.token });
+        if (l.token === token && S.password) try { sessionStorage.setItem('nh_pw_' + r.token, S.password); } catch (x) {}
         if (l.token === token) { location.replace(NH.noteURL(r.token, { k: K, a: A, edit: S.mode === 'edit' && A ? '1' : '' })); return; }
         openShare();
       }, function (x) { save.disabled = false; NH.toast(x.message, 'err'); input.focus(); });
@@ -985,7 +1009,7 @@
     redraw: function () { drawBody(false); drawMeta(); },
     setText: function (title, body) { $('#n-title-input').value = title; ed.value = body; edited(); },
     // for live.js
-    edited: edited, savedBy: savedBy, joined: joined, mode: function () { return S.mode; }, keys: function () { return S.keys; },
+    edited: edited, savedBy: savedBy, joined: joined, catchUp: function () { open('now'); }, mode: function () { return S.mode; }, keys: function () { return S.keys; },
     // The live sync on joining often brings the same text: don't redraw then.
     showBody: function (title, body) {
       if (title === S.title && body === S.body) return;
