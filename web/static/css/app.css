@@ -1212,7 +1212,7 @@ body.sheet-open { overflow: hidden; }
 .code-grid li::marker { color: #5b6078; font-weight: 500; }
 .codes-box .btn-row { margin-bottom: 12px; }
 .check-row { display: flex; align-items: center; gap: 10px; font-weight: 600; margin: 4px 0 12px; cursor: pointer; }
-.check-row input { width: 18px; height: 18px; }
+.check-row input { flex: none; width: 18px; height: 18px; }
 .sec-facts { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 0; margin: 0 0 14px; }
 .sec-facts li { padding: 12px 14px; border-radius: 12px; background: var(--panel-2); font-size: .85rem; line-height: 1.5; color: var(--muted); }
 .sec-facts b { display: block; color: var(--text); margin-bottom: 2px; }

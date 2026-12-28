@@ -150,7 +150,9 @@ const closeMenus = p => p.evaluate(() => { document.querySelectorAll('.pick[open
   await p.click('#act-copy');
 
   // owner switches the type back to Document: saved and shown as Markdown
-  await p.goto(owner); await p.waitForSelector('[data-editor][data-type="code"]'); await p.keyboard.press('Escape');
+  await p.goto(owner); await p.waitForSelector('#note:not(.hide)');
+  if (await p.isVisible('#act-edit')) await p.click('#act-edit'); // the owner's note opens for reading
+  await p.waitForSelector('[data-editor][data-type="code"]'); await p.keyboard.press('Escape');
   await p.fill('.ed-src', '# Judul\n\n[merah]{.red}');
   await p.click('.ed-type-btn'); await p.click('.ed-type-list [data-type="doc"]');
   await p.waitForFunction(() => /Saved|Tersimpan/.test(document.body.innerText), null, { timeout: 8000 }).catch(() => {});
