@@ -39,6 +39,27 @@ const box = (p, sel) => p.$eval(sel, e => { const r = e.getBoundingClientRect();
     await g.close();
   });
 
+  await guard('writing only', async () => {
+    await p.goto(BASE + '/new?lang=en'); await p.waitForTimeout(500);
+    await p.click('.seg [data-view="write"]'); await p.waitForTimeout(200);
+    const s = await box(p, '.ed-src'), e = await box(p, '.ed-body');
+    ok('the text field is as wide as the editor', e.w - s.w <= 4, `${s.w} of ${e.w}`);
+    await p.click('.seg [data-view="split"]');
+  });
+
+  await guard('"More" on a note: the focus comes back', async () => {
+    await p.goto(BASE + '/new?lang=en'); await p.fill('.ed-src', 'a note for the menu'); await p.click('#create');
+    await p.waitForURL(/#k=/); await p.goto(p.url() + '&edit=1'); await p.waitForSelector('#act-history', { state: 'attached' }); await p.waitForTimeout(700);
+    const back = () => p.evaluate(() => document.activeElement === document.querySelector('#more-menu > button'));
+    for (const [name, sel] of [['history', '#act-history'], ['fixed copy', '#act-freeze'], ['report', '[data-act="report"]'], ['delete', '#act-delete']]) {
+      await p.focus('#more-menu > button'); await p.keyboard.press('Enter');
+      if (!await p.locator(sel).isVisible()) { ok(name + ' is in the menu', false); continue; }
+      await p.focus(sel); await p.keyboard.press('Enter'); await p.waitForSelector('dialog[open], .hop-dialog', { timeout: 1500 }).catch(() => {}); // without the family's dialogs the browser asks, and the test says no
+      await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+      ok(name + ': closing the dialog gives the focus back to the button', await back(), await p.evaluate(() => document.activeElement.outerHTML.slice(0, 80)));
+    }
+  });
+
   await guard('web note: divider', async () => {
     await p.goto(BASE + '/new?lang=en'); await p.evaluate(() => localStorage.removeItem('nh_web_split')); await p.reload(); await p.waitForTimeout(500);
     await p.click('.ed-type-btn'); await p.click('.ed-type-list [data-type="web"]'); await p.waitForTimeout(700);

@@ -449,6 +449,12 @@
       var list = menu.querySelector('.menu-list');
       if (open && list) { var r = list.getBoundingClientRect(); if (r.left < 8 || r.right > innerWidth - 8) menu.classList.add('flip'); }
     });
+    // A choice closes the menu. The focus goes to the button that opened it first: a dialog gives the focus back to
+    // where it was, and the menu item is hidden by then.
+    menu.addEventListener('click', function (e) {
+      if (!e.target.closest('.menu-list button, .menu-list a')) return;
+      [btn].concat(NH.$$('[data-for="' + menu.id + '"]')).some(function (b) { return b.offsetWidth && (b.focus(), true); });
+    }, true);
   });
   // Colour palette: one choice for the whole family, kept in the hop_palette cookie (theme.js reads it before paint).
   (function () {
