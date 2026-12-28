@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -139,6 +140,10 @@ func (a *App) telegramHandle(chat int64, name, text, lang string) string {
 		if err == errInboxGone {
 			a.db.UnlinkTelegram(chat)
 			return i18n.T(lang, "tg.bad_inbox")
+		}
+		var closed *hookErr
+		if errors.As(err, &closed) {
+			return i18n.T(lang, closed.key, closed.kv...)
 		}
 		return i18n.T(lang, "err.full")
 	}

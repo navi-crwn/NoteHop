@@ -230,8 +230,9 @@ func Create(base string, n Note, o Options) (Created, error) {
 }
 
 // Get opens a note link (counting a view, like a browser would) and
-// decrypts it here.
-func Get(link, password string) (Note, error) {
+// decrypts it here: the text with its ticks, and the lines added below it.
+// A note with a content warning opens only with acceptWarning.
+func Get(link, password string, acceptWarning bool) (Note, error) {
 	u, err := url.Parse(link)
 	if err != nil {
 		return Note{}, err
@@ -247,6 +248,8 @@ func Get(link, password string) (Note, error) {
 		Encrypted bool   `json:"encrypted"`
 		Password  bool   `json:"password"`
 		Salt      string `json:"salt"`
+		Warning   string `json:"content_warning"`
+		Reason    string `json:"warning_reason"`
 	}
 	if err := call("GET", api, nil, nil, &meta); err != nil {
 		return Note{}, err
@@ -268,23 +271,29 @@ func Get(link, password string) (Note, error) {
 	} else if meta.Encrypted {
 		return Note{}, errors.New("the link has no key (#k=…)")
 	}
-	var data struct {
-		Content string `json:"content"`
+	if meta.Warning != "" && meta.Warning != "none" {
+		if !acceptWarning {
+			why := meta.Warning
+			if meta.Reason != "" {
+				why += ": " + meta.Reason
+			}
+			return Note{}, fmt.Errorf("this note has a content warning (%s); add -accept-warning to open it", why)
+		}
+		hdr["Cookie"] = "hop_gate_nh_" + token + "=1" // what the page's "Continue" button sets
 	}
+	var data Opened
 	if err := call("POST", api+"/open", map[string]any{}, hdr, &data); err != nil {
 		return Note{}, err
 	}
-	plain := []byte(data.Content)
-	if meta.Encrypted {
-		if plain, err = Open(keys.AES, data.Content); err != nil {
-			return Note{}, errors.New("can't decrypt: wrong key or password")
-		}
+	key := keys.AES
+	if !meta.Encrypted {
+		key = nil
 	}
-	var n Note
-	if err := json.Unmarshal(plain, &n); err != nil {
-		return Note{}, err
+	n, err := data.Note(key)
+	if err != nil && meta.Encrypted {
+		return Note{}, errors.New("can't decrypt: wrong key or password")
 	}
-	return n, nil
+	return n, err
 }
 
 // Token takes a note link in any form (…/n/TOKEN, share.example/TOKEN, with
@@ -317,18 +326,16 @@ func KeyFrom(s string) string {
 // Decrypt opens a stored payload entirely offline: nothing here touches the
 // network. payload is the sealed text a server keeps for an encrypted note
 // (iv ‖ AES-GCM, base64url), or the JSON an open request returned, which
-// carries it as "content". key is as KeyFrom reads it. A note with a password
+// carries it as "content" next to the ticks and the added lines. key is as KeyFrom reads it. A note with a password
 // also needs that password and the note's salt (the "salt" of its metadata).
 func Decrypt(payload, key, password, salt string) (Note, error) {
 	payload = strings.TrimSpace(payload)
+	o := Opened{Content: payload}
 	if strings.HasPrefix(payload, "{") {
-		var o struct {
-			Content string `json:"content"`
-		}
+		o = Opened{}
 		if err := json.Unmarshal([]byte(payload), &o); err != nil || o.Content == "" {
 			return Note{}, errors.New("the JSON has no \"content\" field")
 		}
-		payload = o.Content
 	}
 	if password != "" && salt == "" {
 		return Note{}, errors.New("a note with a password also needs its salt")
@@ -337,12 +344,11 @@ func Decrypt(payload, key, password, salt string) (Note, error) {
 	if err != nil {
 		return Note{}, err
 	}
-	plain, err := Open(keys.AES, payload)
-	if err != nil {
+	if _, err := Open(keys.AES, o.Content); err != nil {
 		return Note{}, errors.New("can't decrypt: wrong key or password, or not a NoteHop payload")
 	}
-	var n Note
-	if err := json.Unmarshal(plain, &n); err != nil {
+	n, err := o.Note(keys.AES)
+	if err != nil {
 		return Note{}, errors.New("decrypted, but the content is not a note")
 	}
 	return n, nil

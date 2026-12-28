@@ -354,7 +354,8 @@ func (a *App) apiMyNotes(w http.ResponseWriter, r *http.Request) {
 		apiErr(w, http.StatusUnauthorized, "err.not_signed_in")
 		return
 	}
-	notes, err := a.db.NotesByOwner(u.ID)
+	before, _ := strconv.ParseInt(r.URL.Query().Get("before"), 10, 64)
+	notes, next, err := a.db.NotesByOwner(u.ID, before)
 	if err != nil {
 		log.Printf("my notes: %v", err)
 		apiErr(w, http.StatusInternalServerError, "err.load_notes_failed")
@@ -366,5 +367,9 @@ func (a *App) apiMyNotes(w http.ResponseWriter, r *http.Request) {
 		notes[i].Title = publicTitle(&db.Note{Encrypted: notes[i].Encrypted, Content: notes[i].Content})
 		notes[i].Content = ""
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"notes": notes})
+	res := map[string]any{"notes": notes}
+	if next != 0 { // more notes: the same request with ?before=<next>
+		res["next"] = strconv.FormatInt(next, 10)
+	}
+	writeJSON(w, http.StatusOK, res)
 }

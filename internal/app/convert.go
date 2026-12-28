@@ -80,8 +80,10 @@ func (a *App) apiConvert(w http.ResponseWriter, r *http.Request) {
 		To      string `json:"to"` // "basic" or "encrypted"
 		Content string `json:"content"`
 		Version int64  `json:"version"`
+		// The ticks the browser has put into content. With others stored since, the answer is 409 instead of losing them.
+		Checks map[string]bool `json:"checks"`
 	}
-	if !readJSON(w, r, &q, maxContent+16<<10) {
+	if !readJSON(w, r, &q, maxContent+128<<10) {
 		return
 	}
 	var toEnc bool
@@ -114,7 +116,23 @@ func (a *App) apiConvert(w http.ResponseWriter, r *http.Request) {
 		apiErr(w, http.StatusConflict, "err.convert_blocked", "what", strings.Join(blockers, ", "))
 		return
 	}
-	v, err := a.db.ConvertNote(x.note.ID, q.Version, toEnc, q.Content)
+	// The fixed copies of a basic note are basic too, and nobody can change a fixed copy: they would stay readable
+	// without the key. The owner deletes them first, or keeps the note as it is.
+	if toEnc {
+		copies, err := a.db.Snapshots(x.note.ID)
+		if err != nil {
+			log.Printf("convert: %v", err)
+			apiErr(w, http.StatusInternalServerError, "err.save_failed")
+			return
+		}
+		for _, c := range copies {
+			if !c.Encrypted {
+				apiErr(w, http.StatusConflict, "err.convert_copies")
+				return
+			}
+		}
+	}
+	v, err := a.db.ConvertNote(x.note.ID, q.Version, toEnc, q.Content, q.Checks)
 	switch {
 	case errors.Is(err, db.ErrConflict):
 		apiErr(w, http.StatusConflict, "err.conflict")

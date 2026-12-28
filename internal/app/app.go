@@ -291,6 +291,7 @@ func (a *App) routes() {
 	m.HandleFunc("GET /api/n/{token}/live", a.apiLive)
 	m.HandleFunc("POST /api/n/{token}/inbox", a.apiInboxOn)
 	m.HandleFunc("DELETE /api/n/{token}/inbox", a.apiInboxOff)
+	m.HandleFunc("POST /api/n/{token}/inbox/keys", a.apiInboxKey)
 	m.HandleFunc("POST /in/{inbox}", a.apiInbox)
 	m.HandleFunc("POST /api/telegram/{secret}", a.apiTelegram)
 	m.HandleFunc("POST /api/files", a.apiUpload)

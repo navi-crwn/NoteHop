@@ -61,6 +61,8 @@ type hookErr struct {
 	kv     []any
 }
 
+func (e *hookErr) Error() string { return e.key }
+
 type hookCtx struct {
 	app   *App
 	event string // for afterUpdate: updated, entry, check, suggestion, signature
@@ -252,7 +254,7 @@ func (a *App) apiConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	x.note.Config = cfg.String()
-	if err := a.db.SetConfig(x.note.ID, x.note.Config); err != nil {
+	if err := a.db.SetConfig(x.note.ID, x.note.Config); err != nil { // its fixed copies follow
 		apiErr(w, http.StatusInternalServerError, "err.config_failed")
 		return
 	}

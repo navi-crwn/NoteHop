@@ -218,7 +218,7 @@ func (a *App) hopManifest(w http.ResponseWriter, r *http.Request, _ []byte) {
 		"app": "notehop", "name": a.cfg.Site, "icon": "note", "base_url": a.cfg.BaseURL,
 		"capabilities": []string{"admin_api", "events", "metrics", "zero_knowledge"},
 		"content_types": []map[string]any{
-			{"type": "note", "label": "Notes", "actions": []string{"delete", "takedown", "freeze", "set_expiry", "release_slug", "disable_inbox", "disable_watch"}},
+			{"type": "note", "label": "Notes", "actions": noteActions},
 			{"type": "file", "label": "Attachments", "actions": []string{"delete"}},
 		},
 		"extensions":      []string{"names", "files", "realtime", "integrations"},

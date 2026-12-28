@@ -69,6 +69,7 @@ func runGet(args []string, stdin io.Reader, stdout, stderr io.Writer, terminal b
 	server := fs.String("server", env("NOTEHOP_SERVER", "http://127.0.0.1:8080"), "NoteHop address for a bare note id (or NOTEHOP_SERVER)")
 	key := fs.String("key", "", keyWarning+" (for an id without #k=…)")
 	keyFile := fs.String("key-file", "", "read the note key (or whole link) from this file; NOTEHOP_KEY works too")
+	accept := fs.Bool("accept-warning", false, "open a note with a content warning (18+ or sensitive)")
 	fs.Usage = func() {
 		fmt.Fprintln(stderr, "usage: notehop get [flags] < link.txt          (link, or \"TOKEN KEY\", from stdin)")
 		fmt.Fprintln(stderr, "       notehop get [flags] -key-file FILE TOKEN   (or NOTEHOP_KEY=… notehop get TOKEN)")
@@ -127,7 +128,7 @@ func runGet(args []string, stdin io.Reader, stdout, stderr io.Writer, terminal b
 	if pw == "" {
 		pw = os.Getenv("NOTEHOP_PASSWORD")
 	}
-	n, err := client.Get(link, pw)
+	n, err := client.Get(link, pw, *accept)
 	if err != nil {
 		fmt.Fprintln(stderr, "get:", err)
 		return 1

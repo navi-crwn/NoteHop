@@ -89,7 +89,7 @@ func TestDeleteNoteRemovesFiles(t *testing.T) {
 	if err := d.DeleteNote(a.ID); err != nil {
 		t.Fatal(err)
 	}
-	if err := d.Takedown(b.ID); err != nil {
+	if _, _, err := d.Takedown(b.ID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := d.Exec(`UPDATE notes SET expires = ? WHERE id = ?`, time.Now().Unix()-1, e.ID); err != nil {

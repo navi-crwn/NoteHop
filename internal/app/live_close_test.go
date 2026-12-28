@@ -138,7 +138,7 @@ func TestLiveJanitorClosesRoomOfNoteDeletedElsewhere(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := d.Takedown(x.ID); err != nil {
+	if _, _, err := d.Takedown(x.ID); err != nil {
 		t.Fatal(err)
 	}
 	a.dropGoneRooms()

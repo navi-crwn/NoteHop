@@ -2,6 +2,7 @@ package db
 
 import (
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"strconv"
 )
@@ -162,11 +163,13 @@ func (d *DB) Signatures(noteID int64) ([]Signature, error) {
 }
 
 // SnapshotOfVersion finds a frozen copy made from noteID at version, so many
-// signatures of the same text share one snapshot.
+// signatures of the same text share one snapshot. Only a copy with the note's
+// own limits counts: one the owner made before copies had limits stays theirs.
 func (d *DB) SnapshotOfVersion(noteID, version int64) string {
 	var tok string
-	_ = d.QueryRow(`SELECT l.token FROM notes n JOIN links l ON l.note_id = n.id
-		WHERE n.parent_id = ? AND n.frozen = 1 AND n.version = ? ORDER BY n.id DESC LIMIT 1`, noteID, version).Scan(&tok)
+	_ = d.QueryRow(`SELECT l.token FROM notes n JOIN links l ON l.note_id = n.id JOIN notes p ON p.id = n.parent_id
+		WHERE p.id = ? AND n.frozen = 1 AND n.version = ? AND n.expires = p.expires AND n.max_views = p.max_views
+		AND `+copyRules+` = n.config ORDER BY n.id DESC, l.rowid LIMIT 1`, noteID, version).Scan(&tok)
 	return tok
 }
 
@@ -311,6 +314,8 @@ func (d *DB) SetMargin(userID int64, ref, content string) error {
 // A burn block's text sits in the note, encrypted with its own key; the
 // server keeps only that key and hands it out max_views times. The block
 // text lives inside the note's ciphertext, so the server can't use the key.
+// A fixed copy holds the same block and shares its key and its count with the
+// note it was made from (burnNote), so a copy never gives a block more views.
 type BurnKey struct {
 	ID       string `json:"id"`
 	Key      string `json:"-"`
@@ -335,7 +340,7 @@ func (d *DB) RevealBurnKey(noteID int64, id string, count bool) (key string, lef
 	}
 	defer tx.Rollback()
 	var b BurnKey
-	if err := tx.QueryRow(`SELECT key, max_views, views FROM burn_keys WHERE note_id = ? AND id = ?`, noteID, id).Scan(&b.Key, &b.MaxViews, &b.Views); err != nil {
+	if err := tx.QueryRow(`SELECT note_id, key, max_views, views FROM burn_keys WHERE note_id = `+burnNote+` AND id = ?2`, noteID, id).Scan(&noteID, &b.Key, &b.MaxViews, &b.Views); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return "", 0, ErrNotFound
 		}
@@ -355,8 +360,11 @@ func (d *DB) RevealBurnKey(noteID int64, id string, count bool) (key string, lef
 	return b.Key, b.MaxViews - b.Views, tx.Commit()
 }
 
+// burnNote is the note that holds the block keys for note ?1: a fixed copy asks the note it was made from.
+const burnNote = `(SELECT CASE WHEN frozen = 1 AND parent_id IS NOT NULL THEN parent_id ELSE id END FROM notes WHERE id = ?1)`
+
 func (d *DB) BurnKeys(noteID int64) (map[string]BurnKey, error) {
-	rows, err := d.Query(`SELECT id, max_views, views FROM burn_keys WHERE note_id = ?`, noteID)
+	rows, err := d.Query(`SELECT id, max_views, views FROM burn_keys WHERE note_id = `+burnNote, noteID)
 	if err != nil {
 		return nil, err
 	}
@@ -379,9 +387,23 @@ func (d *DB) BurnKeys(noteID int64) (map[string]BurnKey, error) {
 // note it already owns but whose blob is empty (made while its vault was
 // closed): that seals the key into the vault at last, so the dashboard can
 // open the note again. A note in another account is never moved.
+// The note's fixed copies come along, also those whose note is gone: they carry
+// the same owner key, which the caller has just proved.
 func (d *DB) Claim(noteID, userID int64, blob string) error {
-	return deleted(d.Exec(`UPDATE notes SET owner_id = ?, owner_blob = ? WHERE id = ?
-		AND (owner_id IS NULL OR (owner_id = ? AND owner_blob = ''))`, userID, blob, noteID, userID))
+	tx, err := d.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	const free = ` AND (owner_id IS NULL OR (owner_id = ?1 AND owner_blob = ''))`
+	if err := deleted(tx.Exec(`UPDATE notes SET owner_id = ?1, owner_blob = ?2 WHERE id = ?3`+free, userID, blob, noteID)); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`UPDATE notes SET owner_id = ?1, owner_blob = ?2
+		WHERE frozen = 1 AND admin_hash = (SELECT admin_hash FROM notes WHERE id = ?3)`+free, userID, blob, noteID); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // NotesWithConfig lists notes whose config mentions key, for worker jobs.
@@ -464,13 +486,25 @@ func (d *DB) ConvertBlockers(noteID int64) ([]string, error) {
 // the owner's browser prepared. Links, keys and settings stay as they are; the
 // version history is dropped, because it is stored in the old form. A password
 // goes with a change to basic. baseVersion guards against a save that landed
-// in the meantime.
-func (d *DB) ConvertNote(id, baseVersion int64, encrypted bool, content string) (int64, error) {
+// in the meantime, folded (the ticks that content has taken in, nil from an
+// older page) against a tick that did.
+func (d *DB) ConvertNote(id, baseVersion int64, encrypted bool, content string, folded map[string]bool) (int64, error) {
 	tx, err := d.Begin()
 	if err != nil {
 		return 0, err
 	}
 	defer tx.Rollback()
+	var ticks string
+	if err := tx.QueryRow(`SELECT checks FROM notes WHERE id = ?`, id).Scan(&ticks); err != nil {
+		return 0, err
+	}
+	var stored map[string]bool
+	_ = json.Unmarshal([]byte(ticks), &stored)
+	for i, on := range stored {
+		if f, ok := folded[i]; !ok || f != on {
+			return 0, ErrConflict
+		}
+	}
 	var v int64
 	err = tx.QueryRow(`UPDATE notes SET encrypted = ?, content = ?, version = version + 1, checks = '{}', updated = ?,
 		password = CASE WHEN ? THEN password ELSE 0 END, salt = CASE WHEN ? THEN salt ELSE '' END
@@ -483,6 +517,11 @@ func (d *DB) ConvertNote(id, baseVersion int64, encrypted bool, content string) 
 		return 0, err
 	}
 	if _, err := tx.Exec(`DELETE FROM versions WHERE note_id = ?`, id); err != nil {
+		return 0, err
+	}
+	// The keys of an inbox that was switched off are stored in the old form too. There are no messages left for them
+	// (ConvertBlockers), and the next inbox gets a new pair.
+	if _, err := tx.Exec(`DELETE FROM inbox_keys WHERE note_id = ?`, id); err != nil {
 		return 0, err
 	}
 	return v, tx.Commit()

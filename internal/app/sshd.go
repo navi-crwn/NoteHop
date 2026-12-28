@@ -227,8 +227,7 @@ func (a *App) sshGet(ref string) string {
 	if e := runBeforeRead(n, time.Now(), ""); e != nil {
 		return "error: " + e.key + "\n"
 	}
-	var c nhclient.Note
-	json.Unmarshal([]byte(n.Content), &c)
+	c := a.basicText(n)
 	if c.Title != "" {
 		return "# " + c.Title + "\n\n" + c.Body
 	}

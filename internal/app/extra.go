@@ -77,7 +77,7 @@ func (a *App) openDecoy(w http.ResponseWriter, r *http.Request, x access, poll b
 	resp := openResp{metaResp: a.meta(r, x).asReader(), Content: d.Content, Checks: json.RawMessage("{}"), Entries: []db.Entry{}}
 	if burnable && n.Views >= n.MaxViews {
 		resp.Burned = true
-		if err := a.db.DeleteNote(n.ID); err != nil {
+		if err := a.db.BurnNote(n.ID); err != nil {
 			log.Printf("burn: %v", err)
 		}
 	}
@@ -144,11 +144,15 @@ func (a *App) apiDeleteDecoy(w http.ResponseWriter, r *http.Request) {
 // History is for those who can change the note: the admin, or edit links.
 // With a password the old texts are as private as the current one, so even the admin needs the password.
 func (a *App) canHistory(w http.ResponseWriter, x access) bool {
-	if (x.admin && (!x.note.Password || x.write)) || (x.link.Mode == modeEdit && x.write) {
-		return true
+	if !(x.admin && (!x.note.Password || x.write)) && !(x.link.Mode == modeEdit && x.write) {
+		apiErr(w, http.StatusForbidden, "err.not_allowed")
+		return false
 	}
-	apiErr(w, http.StatusForbidden, "err.not_allowed")
-	return false
+	if e := x.mayRead(); e != nil {
+		apiErr(w, e.status, e.key, e.kv...)
+		return false
+	}
+	return true
 }
 
 func (a *App) apiVersions(w http.ResponseWriter, r *http.Request) {
@@ -246,7 +250,9 @@ func (a *App) apiDeleteSuggestion(w http.ResponseWriter, r *http.Request) {
 // ---------- sign-off ----------
 
 // apiSign records a reader's signature on the current version. Each signed
-// version gets a frozen snapshot, so what was signed can't change later.
+// version gets a frozen snapshot, so what was signed can't change later. The
+// snapshot has the limits of the note (db.Freeze): a reader cannot sign a note
+// to keep it longer or open it more often than its owner allowed.
 func (a *App) apiSign(w http.ResponseWriter, r *http.Request) {
 	x, ok := a.access(w, r)
 	if !ok {
@@ -429,11 +435,9 @@ func (a *App) apiRevealBurn(w http.ResponseWriter, r *http.Request) {
 		apiErr(w, http.StatusForbidden, "err.bad_key")
 		return
 	}
-	if !x.admin {
-		if e := runBeforeRead(x.note, time.Now(), x.ip); e != nil {
-			apiErr(w, e.status, e.key, e.kv...)
-			return
-		}
+	if e := x.mayRead(); e != nil {
+		apiErr(w, e.status, e.key, e.kv...)
+		return
 	}
 	key, left, err := a.db.RevealBurnKey(x.note.ID, r.PathValue("id"), !x.admin)
 	if err != nil {

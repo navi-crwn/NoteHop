@@ -44,13 +44,13 @@ func TestCreateGet(t *testing.T) {
 	if strings.Contains(stored, "rahasia") {
 		t.Fatal("plaintext reached the server")
 	}
-	if _, err := Get(c.Share, ""); err == nil {
+	if _, err := Get(c.Share, "", false); err == nil {
 		t.Fatal("password note opened without password")
 	}
-	if _, err := Get(c.Share, "wrong"); err == nil {
+	if _, err := Get(c.Share, "wrong", false); err == nil {
 		t.Fatal("wrong password accepted")
 	}
-	n, err := Get(c.Share, "pw")
+	n, err := Get(c.Share, "pw", false)
 	if err != nil || n.Title != "Rapat" || n.Body != "agenda rahasia\n" {
 		t.Fatalf("get: %+v %v", n, err)
 	}
@@ -59,7 +59,7 @@ func TestCreateGet(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n, err := Get(srv.URL+"/n/halo-dunia", ""); err != nil || n.Body != "halo" || p.Token != "halo-dunia" {
+	if n, err := Get(srv.URL+"/n/halo-dunia", "", false); err != nil || n.Body != "halo" || p.Token != "halo-dunia" {
 		t.Fatalf("public: %+v %v %s", n, err, p.Token)
 	}
 }

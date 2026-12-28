@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	nhclient "github.com/navi-crwn/NoteHop/internal/client"
 	"github.com/navi-crwn/NoteHop/internal/db"
 	"github.com/navi-crwn/NoteHop/internal/i18n"
 )
@@ -155,6 +156,16 @@ func (a *App) writable(w http.ResponseWriter, x access, modes ...string) bool {
 		return true
 	}
 	return false
+}
+
+// mayRead answers whether this link may see the note's text now: before the opening time and from outside the listed
+// networks it may not. Every way to the text asks here (open, version history, self-destructing blocks); a fixed copy
+// carries the same rules as its note. The owner link always may.
+func (x access) mayRead() *hookErr {
+	if x.admin {
+		return nil
+	}
+	return runBeforeRead(x.note, time.Now(), x.ip)
 }
 
 func (a *App) requireAdmin(w http.ResponseWriter, x access) bool {
@@ -387,6 +398,7 @@ type metaResp struct {
 	WatchKey    string     `json:"watch_key,omitempty"`
 	Profile     bool       `json:"profile,omitempty"`
 	InboxKey    string     `json:"inbox_key,omitempty"` // sealed private key: any key holder can read inbox entries
+	InboxOld    []string   `json:"inbox_old,omitempty"` // keys of pairs the inbox had before: older entries need them
 	Inbox       string     `json:"inbox,omitempty"`     // admin: the address that accepts posts
 }
 
@@ -411,11 +423,12 @@ func (a *App) meta(r *http.Request, x access) metaResp {
 	fillMeta(n, &m, time.Now())
 	cfg := parseConfig(n.Config)
 	m.SignOff, m.Watermark, m.DMSDays, m.Profile = cfg.SignOff, cfg.Watermark, cfg.DMSDays, cfg.Profile
-	if in, err := a.db.InboxOf(n.ID); err == nil {
-		m.InboxKey = in.Priv
-		if x.admin {
-			m.Inbox = a.origin(r) + "/in/" + in.Token
-		}
+	// The keys come along also while the inbox is off: the messages it took in are still there.
+	if keys, err := a.db.InboxKeys(n.ID); err == nil && len(keys) > 0 && (x.write || !n.Password) {
+		m.InboxKey, m.InboxOld = keys[0], keys[1:]
+	}
+	if in, err := a.db.InboxOf(n.ID); err == nil && x.admin {
+		m.Inbox = a.origin(r) + "/in/" + in.Token
 	}
 	if x.admin {
 		m.IPAllow, m.LastOpen = cfg.IPAllow, n.LastOpen
@@ -486,11 +499,9 @@ func (a *App) apiOpen(w http.ResponseWriter, r *http.Request) {
 	if x.admin {
 		a.checkIn(x)
 	}
-	if !x.admin {
-		if e := runBeforeRead(n, time.Now(), x.ip); e != nil {
-			apiErr(w, e.status, e.key, e.kv...)
-			return
-		}
+	if e := x.mayRead(); e != nil {
+		apiErr(w, e.status, e.key, e.kv...)
+		return
 	}
 	burnable := n.MaxViews > 0 && !x.admin
 	if q.Poll && burnable {
@@ -565,65 +576,27 @@ func (a *App) raw(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte("not found\n"))
 		return
 	}
-	var body struct{ T, B string }
-	_ = json.Unmarshal([]byte(n.Content), &body)
-	var checks map[string]bool
-	_ = json.Unmarshal([]byte(n.Checks), &checks)
-	var sb strings.Builder
-	sb.WriteString(applyChecks(body.B, checks))
-	if !strings.HasSuffix(body.B, "\n") {
-		sb.WriteByte('\n')
-	}
-	if entries, _ := a.db.Entries(n.ID); len(entries) > 0 {
-		sb.WriteString("\n")
-		for _, e := range entries {
-			var en struct{ N, B string }
-			_ = json.Unmarshal([]byte(e.Content), &en)
-			sb.WriteString(strings.TrimRight(en.B, "\n"))
-			sb.WriteByte('\n')
-		}
+	body := a.basicText(n).Body
+	if !strings.HasSuffix(body, "\n") {
+		body += "\n"
 	}
 	if n.MaxViews > 0 && views >= n.MaxViews {
-		_ = a.db.DeleteNote(n.ID)
+		_ = a.db.BurnNote(n.ID)
 	}
-	w.Write([]byte(sb.String()))
+	w.Write([]byte(body))
 }
 
-var taskRe = regexp.MustCompile(`^(\s*(?:[-*+]|\d+[.)])\s+)\[([ xX])\]`)
-
-// applyChecks writes checkbox overrides back into markdown. Tasks are counted
-// in document order outside fenced code, the same way the browser numbers them.
-func applyChecks(md string, checks map[string]bool) string {
-	if len(checks) == 0 {
-		return md
+// basicText is a basic note as plain text: the body with its ticks, and the lines added below it.
+func (a *App) basicText(n *db.Note) nhclient.Note {
+	o := nhclient.Opened{Content: n.Content}
+	_ = json.Unmarshal([]byte(n.Checks), &o.Checks)
+	entries, _ := a.db.Entries(n.ID)
+	for _, e := range entries {
+		o.Entries = append(o.Entries, nhclient.Entry{Content: e.Content})
 	}
-	lines := strings.Split(md, "\n")
-	fence, i := "", 0
-	for k, line := range lines {
-		t := strings.TrimSpace(line)
-		if strings.HasPrefix(t, "```") || strings.HasPrefix(t, "~~~") {
-			if fence == "" {
-				fence = t[:3]
-			} else if strings.HasPrefix(t, fence) {
-				fence = ""
-			}
-			continue
-		}
-		if fence != "" {
-			continue
-		}
-		if m := taskRe.FindStringSubmatchIndex(line); m != nil {
-			if c, ok := checks[strconv.Itoa(i)]; ok {
-				mark := " "
-				if c {
-					mark = "x"
-				}
-				lines[k] = line[:m[4]] + mark + line[m[5]:]
-			}
-			i++
-		}
-	}
-	return strings.Join(lines, "\n")
+	o.InboxOld, _ = a.db.InboxKeys(n.ID)
+	t, _ := o.Note(nil)
+	return t
 }
 
 // ---------- write ----------

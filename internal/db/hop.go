@@ -216,9 +216,21 @@ func (d *DB) SetFrozen(noteID int64) error {
 	return deleted(d.Exec(`UPDATE notes SET frozen = 1, updated = ? WHERE id = ?`, now(), noteID))
 }
 
-// SetExpires changes when a note disappears (0: never).
+// SetExpires changes when a note disappears (0: never), and its fixed copies that had the same date with it.
 func (d *DB) SetExpires(noteID, expires int64) error {
-	return deleted(d.Exec(`UPDATE notes SET expires = ? WHERE id = ?`, expires, noteID))
+	tx, err := d.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`UPDATE notes SET expires = ?1 WHERE parent_id = ?2 AND frozen = 1
+		AND expires = (SELECT expires FROM notes WHERE id = ?2)`, expires, noteID); err != nil {
+		return err
+	}
+	if err := deleted(tx.Exec(`UPDATE notes SET expires = ? WHERE id = ?`, expires, noteID)); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // FirstToken is a note's oldest link, the one shown as its address.

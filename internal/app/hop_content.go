@@ -16,6 +16,10 @@ import (
 // metadata; the title and a preview exist only for public notes, because an
 // encrypted note is ciphertext to this server.
 
+// noteActions is what the control center offers for a note: the manifest and a note's own page list the same.
+// noteAction also knows release_slug, but that needs a name to release, so it is offered on the names page only.
+var noteActions = []string{"delete", "takedown", "freeze", "set_expiry", "disable_inbox", "disable_watch", "mark_nsfw", "unmark_nsfw", "mark_sensitive"}
+
 // hopNoteRow is one note as the control center lists it.
 func (a *App) hopNoteRow(n *db.Note) map[string]any {
 	links, _ := a.db.Links(n.ID)
@@ -184,7 +188,7 @@ func (a *App) hopNote(w http.ResponseWriter, r *http.Request, _ []byte) {
 	row["inbox"], row["watch"] = inboxErr == nil, cfg.Watch != ""
 	row["snapshots"], _ = a.db.Snapshots(n.ID)
 	row["parent"] = a.db.ParentToken(n)
-	row["actions"] = []string{"delete", "takedown", "freeze", "set_expiry", "release_slug", "disable_inbox", "disable_watch", "mark_nsfw", "unmark_nsfw", "mark_sensitive"}
+	row["actions"] = noteActions
 	hopOK(w, row)
 }
 
@@ -217,14 +221,25 @@ func (a *App) hopNoteAction(w http.ResponseWriter, r *http.Request, body []byte)
 	hopOK(w, res)
 }
 
+// takedown removes a note with its fixed copies. "copies" is how many went with it; "original" is the address of the
+// note a copy was made from, when that one has another text by now and is still online: somebody has to look at it.
+func (a *App) takedown(n *db.Note) (map[string]any, error) {
+	gone, original, err := a.db.Takedown(n.ID)
+	res := map[string]any{"id": strconv.FormatInt(n.ID, 10), "deleted": true, "hold_days": 365, "copies": max(gone-1, 0)}
+	if original != "" {
+		res["original"] = a.noteURL(original)
+	}
+	return res, err
+}
+
 func (a *App) noteAction(n *db.Note, q actionReq) (map[string]any, error) {
 	id := strconv.FormatInt(n.ID, 10)
 	switch q.Action {
 	case "delete":
 		return map[string]any{"id": id, "deleted": true}, a.db.DeleteNote(n.ID)
 	case "takedown":
-		// Like the CLI: the note goes, its link names are held for a year.
-		return map[string]any{"id": id, "deleted": true, "hold_days": 365}, a.db.Takedown(n.ID)
+		// Like the CLI: the note goes with its fixed copies, their link names are held for a year.
+		return a.takedown(n)
 	case "freeze":
 		return map[string]any{"id": id, "frozen": true}, a.db.SetFrozen(n.ID)
 	case "set_expiry":
@@ -353,12 +368,17 @@ func (a *App) hopReportAction(w http.ResponseWriter, r *http.Request, body []byt
 	case "takedown":
 		status = "resolved"
 		if n, err := a.db.NoteByID(x.NoteID); err == nil {
-			if err := a.db.Takedown(n.ID); err != nil {
+			gone, err := a.takedown(n)
+			if err != nil {
 				hopServerErr(w, "report takedown", err)
 				return
 			}
 			a.dropGoneRooms()
-			res["deleted"], res["hold_days"] = true, 365
+			for k, v := range gone {
+				if k != "id" { // id is the report here
+					res[k] = v
+				}
+			}
 		} else {
 			res["deleted"] = false // already gone
 		}

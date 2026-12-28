@@ -2,6 +2,7 @@
 package main
 
 import (
+	"compress/gzip"
 	"context"
 	"errors"
 	"flag"
@@ -191,6 +192,9 @@ func main() {
 		case "takedown":
 			takedown(os.Args[2:])
 			return
+		case "rescue-inbox":
+			rescueInbox(os.Args[2:])
+			return
 		}
 	}
 	showVersion := flag.Bool("version", false, "print version and exit")
@@ -198,7 +202,7 @@ func main() {
 	dbPath := flag.String("db", env("NOTEHOP_DB", "notehop.db"), "SQLite database file")
 	flag.Parse()
 	if flag.NArg() > 0 { // a mistyped subcommand must not start the server
-		fmt.Fprintf(os.Stderr, "notehop: unknown command %q (commands: backup, new, get, decrypt, takedown; or flags -addr, -db, -version)\n", flag.Arg(0))
+		fmt.Fprintf(os.Stderr, "notehop: unknown command %q (commands: backup, new, get, decrypt, takedown, rescue-inbox; or flags -addr, -db, -version)\n", flag.Arg(0))
 		os.Exit(2)
 	}
 	if *showVersion {
@@ -405,8 +409,80 @@ func takedown(args []string) {
 	if err != nil {
 		log.Fatalf("takedown: no note for %q", token)
 	}
-	if err := d.Takedown(n.ID); err != nil {
+	gone, original, err := d.Takedown(n.ID)
+	if err != nil {
 		log.Fatalf("takedown: %v", err)
 	}
 	fmt.Printf("note deleted (all its links); its link names are held for a year\n")
+	if gone > 1 {
+		fmt.Printf("fixed copies deleted with it: %d\n", gone-1)
+	}
+	if original != "" {
+		fmt.Printf("this was a fixed copy; the note it was made from has another text now and is still online: %s\n", original)
+	}
+}
+
+// rescueInbox brings back inbox keys from a backup (db.RescueInboxKeys). The server may keep running.
+func rescueInbox(args []string) {
+	fs := flag.NewFlagSet("rescue-inbox", flag.ExitOnError)
+	dbPath := fs.String("db", env("NOTEHOP_DB", "notehop.db"), "SQLite database file")
+	fs.Usage = func() {
+		fmt.Fprintln(os.Stderr, "usage: notehop rescue-inbox [-db notehop.db] BACKUP.db[.gz] …")
+		fmt.Fprintln(os.Stderr, "Up to version 1.7.0, switching a note's inbox off or on again deleted the key to the messages it had.")
+		fmt.Fprintln(os.Stderr, "This takes the missing keys from backups made before that. They are locked with each note's own key:")
+		fmt.Fprintln(os.Stderr, "the messages open again for people with the note's link, and this command reads nothing.")
+		fs.PrintDefaults()
+	}
+	fs.Parse(args)
+	if fs.NArg() == 0 {
+		fs.Usage()
+		os.Exit(2)
+	}
+	d, err := db.Open(*dbPath)
+	if err != nil {
+		log.Fatalf("database: %v", err)
+	}
+	defer d.Close()
+	total := 0
+	for _, path := range fs.Args() {
+		n, err := rescueFrom(d, path)
+		if err != nil {
+			log.Fatalf("rescue-inbox: %s: %v", path, err)
+		}
+		fmt.Printf("%s: %d keys brought back\n", path, n)
+		total += n
+	}
+	fmt.Printf("done: %d\n", total)
+}
+
+func rescueFrom(d *db.DB, path string) (int, error) {
+	if !strings.HasSuffix(path, ".gz") {
+		if _, err := os.Stat(path); err != nil {
+			return 0, err
+		}
+		return d.RescueInboxKeys(path)
+	}
+	in, err := os.Open(path)
+	if err != nil {
+		return 0, err
+	}
+	defer in.Close()
+	z, err := gzip.NewReader(in)
+	if err != nil {
+		return 0, err
+	}
+	dir, err := os.MkdirTemp("", "notehop-rescue") // readable by this user only
+	if err != nil {
+		return 0, err
+	}
+	defer os.RemoveAll(dir)
+	out, err := os.Create(filepath.Join(dir, "backup.db"))
+	if err != nil {
+		return 0, err
+	}
+	defer out.Close()
+	if _, err := io.Copy(out, z); err != nil {
+		return 0, err
+	}
+	return d.RescueInboxKeys(out.Name())
 }
