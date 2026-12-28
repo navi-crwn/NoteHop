@@ -41,6 +41,8 @@ SETUP="$inside" run ok;                         check "docker, no compose.local.
 SETUP="$inside" run ok --no-backup;             check "  and --no-backup goes on"                            '[ $code = 0 ] && [ -f "$t/app/pulled" ]'
 SETUP="$inside; mkdir \$t/app/d; echo main >\$t/app/d/notehop.db; : >\$t/app/.env; printf '      - \"./d:/data\"\n' >\$t/app/compose.local.yml" run ok; check "docker, no path in .env and a folder within this one: copied" '[ $code = 0 ] && ls "$t"/app/backups/*.db >/dev/null'
 SETUP='rm "$t"/app/data/*' run ok;              check "no database yet: says so and goes on"                 '[ $code = 0 ] && [ -f "$t/app/pulled" ] && grep -q "nothing to copy" "$t/out"'
+SETUP="${prog/'%s'/0}; rm \$t/app/data/*" run ok; check "it has run here, and the database is gone (a disk that is not connected): stopped" "$stopped && grep -q 'not connected' \$t/out"
+SETUP='rm "$t"/app/data/*; mkdir "$t/app/backups"; touch "$t/app/backups/notehop-1.db"' run ok; check "  the same when only its copies show that" "$stopped"
 SETUP='rm -r "$t/app/data"' run ok;             check "the folder of the database is missing: stopped"       "$stopped"
 SETUP='mv "$t"/app/data/* "$t/app/"; : >"$t/app/.env"' run ok; check "no path in .env: the default file is copied" '[ $code = 0 ] && ls "$t"/app/backups/*.db >/dev/null'
 

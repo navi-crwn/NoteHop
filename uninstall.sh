@@ -95,8 +95,13 @@ set_env() {
   mv -f "$_ENV_TMP" "$f" || { cleanup_env_tmp; return 1; }
   _ENV_TMP=''
 }
-# get_env FILE KEY: the reverse of set_env.
-get_env() { sed -n "s/^$2=//p" "$1" 2>/dev/null | head -1 | sed -e "s/^'\(.*\)'\$/\1/" -e '/^"/!b' -e 's/^"//; s/"$//; s/\\\(["$\\`]\)/\1/g'; }
+# get_env FILE KEY: the reverse of set_env. Empty when there is no such file or key; a file that cannot be read stops
+# with a message (under set -e and pipefail the failed sed would end the script without a word).
+get_env() {
+  [ -f "$1" ] || return 0
+  [ -r "$1" ] || die "$1 cannot be read by the user $(id -un). Run this as the user it belongs to."
+  sed -n "s/^$2=//p" "$1" 2>/dev/null | head -1 | sed -e "s/^'\(.*\)'\$/\1/" -e '/^"/!b' -e 's/^"//; s/"$//; s/\\\(["$\\`]\)/\1/g'
+}
 
 port_free() {
   if have lsof; then ! lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1
@@ -166,7 +171,7 @@ hop_leave_hub() {
 # it stands: it may be a real folder here, but when no database is in it, nobody can say that there is none.
 find_db() {
   local mnt; DB_UNSURE=0
-  FOUND_DB="$(get_env "$1/.env" NOTEHOP_DB)" || FOUND_DB=""
+  FOUND_DB="$(get_env "$1/.env" NOTEHOP_DB)"
   if [ -z "$FOUND_DB" ]; then if [ -f "$1/compose.local.yml" ]; then FOUND_DB=/data/notehop.db; else FOUND_DB=notehop.db; fi; fi   # the server's own defaults
   case "$FOUND_DB" in /data/*)
     mnt="$(sed -n 's#.*"\(.*\):/data".*#\1#p' "$1/compose.local.yml" 2>/dev/null | head -1)" || mnt=""
