@@ -1,6 +1,6 @@
 <p align="center">🌐 <a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.de.md">Deutsch</a> · <a href="README.id.md">Bahasa Indonesia</a> · <a href="README.ja.md">日本語</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.es.md">Español</a> · <a href="README.fr.md">Français</a> · <b>Русский</b></p>
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/hero-ru-dark.webp"><img src="docs/readme/hero-ru-light.webp" alt="Главная страница NoteHop: заголовок «Заметки, которые прочитают только те, кого ты выберешь» рядом с 3D-логотипом" width="100%"></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/hero-ru-dark.webp"><img src="docs/readme/hero-ru-light.webp" alt="Главная страница NoteHop: заголовок «Заметки, которые прочитают только те, кого вы выберете» рядом с 3D-логотипом" width="100%"></picture></p>
 
 <p align="center"><b>Напишите заметку, отправьте ссылку, и всё.</b><br>По умолчанию заметка шифруется в вашем браузере до сохранения, поэтому сервер хранит текст, который не может прочитать.</p>
 
