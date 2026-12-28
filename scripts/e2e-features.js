@@ -98,6 +98,14 @@ async function pickMode(p, m) { await p.evaluate(() => { ['opt-who', 'more-modes
   await p.waitForTimeout(300);
   ok('clipper prefill', (await p.inputValue('#title')) === 'Artikel' && (await p.inputValue('.ed-src')).includes('> kutipan penting'));
   const href = await (await b.newPage()).goto(BASE + '/about').then(r => r.text()); ok('about has bookmarklet', /href="javascript:/.test(href));
+  // Labels with a line break or a hard space: the picture must have a size, not only be there.
+  { const q = await ctx.newPage(); await q.goto(BASE + '/new'); await q.waitForSelector('.ed-src');
+    await q.fill('.ed-src', ['one<br>two', 'one<br/>two', 'a&nbsp;b &amp; c', '<b>bold</b>', '日本語'].map(x => '```mermaid\nflowchart LR\n  A["' + x + '"] --> B\n```\n').join('\n'));
+    await q.click('#create'); await q.waitForURL(/#k=/); const u = q.url().replace(/&(a|edit)=[^&]*/g, '');
+    await q.goto('about:blank'); await q.goto(u);
+    const wide = () => q.$$eval('#n-view .mermaid-box img', xs => xs.filter(x => x.naturalWidth > 0).length);
+    for (let i = 0; i < 40 && await wide() < 5; i++) await q.waitForTimeout(500);
+    ok('diagrams: line breaks and hard spaces in labels', await wide() === 5, await wide()); await q.close(); }
   // A chart that Mermaid never finishes must not keep the ones after it waiting. In a browser of its own: it keeps one busy.
   { const own = await chromium.launch(process.env.NOTEHOP_BROWSER ? { channel: process.env.NOTEHOP_BROWSER } : {}), q = await own.newPage();
     await q.addInitScript(() => { try { localStorage.setItem('nh_tour', '1'); localStorage.setItem('nh_view', '"write"'); } catch (e) {} });
