@@ -8,6 +8,8 @@ What changed in NoteHop, newest first, written for the people who use it.
 
 - **Security: a notice when recovery codes may belong to an old username.** If your username changed after you made your codes and NoteHop cannot tell which name they belong to, the Security page says so and asks you to make new ones. The recovery page then has a field for the username you had when you made them.
 - **My notes: import shows how far it is.** Importing an export file shows how many notes are done, takes files with more than 500 notes, and offers to show which ones could not be imported.
+- **Fixed copies: a mark for copies that are not encrypted.** If you encrypted a note after making copies of it, the Share window shows which copies still open without the key.
+- **Installing on your own server: rescue-inbox.** This command takes lost inbox keys from a backup, so messages open again. See the self-hosting guide.
 - **Installing on your own server: --no-backup.** update.sh has this option for people who keep their own copy of the database.
 
 ### Changed
@@ -18,12 +20,25 @@ What changed in NoteHop, newest first, written for the people who use it.
 - **Limits on requests.** They now count per account as well as per connection, and a home connection with IPv6 counts as one. When something is refused, the page knows how long to wait, and large imports slow down instead of failing.
 - **Attachments: visitors share half of the space.** People without an account can no longer fill all of it and keep everyone else from attaching files.
 - **Home page: the GitHub numbers stay.** The last numbers are kept when GitHub cannot be reached or the site restarts, and there are no empty boxes when there are none.
+- **Fixed copies follow the limits of the note.** A copy now has the same end date, view limit, opening time and networks as its note, and one count of views for both. Copies made by a signature before this update get the limits too. Copies you made yourself stay as they are.
+- **Encrypting a basic note.** Fixed copies that open without a key have to be deleted first. Before, they stayed readable and nothing told you.
+- **Duplicate keeps what protects the note.** The copy has the same password, content warning, view limit and lifetime.
+- **"Open it if I'm away" and an end date.** When the note would be deleted before it opens, its owner now sees a warning.
 - **Inbox: switched off means off.** When the people who run the site switch off the inbox of a note, its owner can no longer switch it on again.
 
 ### Fixed
 
 - **Editing together: "Saved together" is now only shown when it is true.** With the same note open in another tab that only showed it, your changes could stay unsaved while the page said they were saved, and were lost when you closed it. Only a tab with the editor open saves for the others now. The others say "Not saved" until it is done and save by themselves after a few seconds if needed.
 - **Editing: a save that failed is tried again by itself.** Before, nothing happened until you typed the next letter. On a phone the note is also saved when you switch to another app.
+- **Inbox: messages stay readable when you switch it off.** Switching the inbox off, or off and on again, made every message it had received unreadable for good. The key now stays with the note. If you were hit by this, open the note with your owner link on a device where you had opened it before: when that device still has the key, the messages come back everywhere. Otherwise ask the people who run the site to look in their backups.
+- **Signatures no longer get around the limits of a note.** Signing kept a copy that never ended, also for a note with an end date, a view limit or a list of networks. The version history was open to people who could not open the note itself.
+- **Reports: a removed note takes its fixed copies with it.** They stayed online before.
+- **Deleted accounts: copies of notes made before you signed in are deleted too.**
+- **My notes: more than 500 notes.** The list stopped at 500. It now shows all of them, and moving, tagging, exporting and deleting work on any number.
+- **My notes: exports have the ticks and the replies.** Importing puts the replies below the text, with name and date. A web page from the file stays a web page.
+- **Changing the type of a note keeps the ticks.**
+- **notehop get, ssh and /raw print ticks and replies.** The notehop command can open a note with a content warning when you add -accept-warning.
+- **Inbox: "Stop changes" counts for messages too.** They were still added after that date.
 - **Checklists: ticks from others stay.** Ticks that people set while the owner was writing were lost at the next save.
 - **Recovery codes work after a new username.** Changing your HOP ID username, or linking a HOP ID, could make all your recovery codes useless without a word. New codes no longer depend on the name, and codes you already have work again wherever the old name is known.
 - **Your public page never shows your e-mail address in its name.** For some accounts the username was made from the part before the @. Those get their HOP ID name at the next sign-in, or a neutral one.

@@ -86,8 +86,10 @@ notehop get < link.txt                                              # the link (
 notehop decrypt -key-file key.txt payload.txt                        # offline: decrypt a stored payload, never connects (key from a file or NOTEHOP_KEY; -key also works but shows in ps and history)
 ssh -p 2222 note.example.com < note.md                              # a basic note, readable by the server (when NOTEHOP_SSH_ADDR is set)
 notehop new -server https://… -public -slug monday-meeting note.md  # a basic note with a link name
-notehop takedown -db notehop.db https://note.example.com/xxxx       # moderation: delete + hold the link name for 365 days
+notehop get -accept-warning 'https://…'                              # a note with a content warning opens only with this
+notehop takedown -db notehop.db https://note.example.com/xxxx       # moderation: delete with its fixed copies + hold the link names for 365 days
 notehop takedown -db notehop.db -file FILE_ID                       # moderation: delete one attachment
+notehop rescue-inbox -db notehop.db backup.db.gz …                  # bring back inbox keys that version 1.7.0 and older deleted (see SELF-HOSTING.md)
 ```
 
 Link names and usernames (at least 7 characters, reserved names, a word filter in 9 languages, a 90-day hold after a note is deleted) are handled in `internal/app/names.go`.
@@ -131,33 +133,34 @@ Everything is JSON. Headers: `X-Admin` (owner token), `X-Write` (proof of the ke
 | `POST /api/n/{token}/entries` | edit/append/owner + X-Write | Add a reply |
 | `DELETE /api/n/{token}/entries/{id}` | owner | Delete a reply |
 | `POST /api/n/{token}/checks` | edit/check/owner + X-Write | `{index, checked}` |
-| `POST /api/n/{token}/freeze` | owner | Make a frozen copy |
+| `POST /api/n/{token}/freeze` | owner | Make a frozen copy. It has the note's expiry, view limit (one count for the note and its copies), `open_at` and `ip_allow`, and follows them when they change |
 | `POST /api/n/{token}/config` | owner | Optional features, partial body (unix time, 0/empty = off): `lock_at`, `open_at` (425 before), `sign_off`, `ip_allow` (IP/CIDR), `reset` (`daily`/`weekly`/`monthly`), `dms_days`, `watermark`, `check_in` |
-| `GET /api/n/{token}/versions` · `…/versions/{v}` | owner / edit mode + X-Write | Version history (old ciphertext, at most 100, at least 5 minutes apart) |
+| `GET /api/n/{token}/versions` · `…/versions/{v}` | owner / edit mode + X-Write | Version history (old ciphertext, at most 100, at least 5 minutes apart). For everyone but the owner closed before `open_at` and outside `ip_allow`, like the note |
 | `POST /api/n/{token}/suggestions` · `GET` · `DELETE …/{id}` | suggest mode + X-Write / owner | Encrypted suggested edits; the owner reviews them |
-| `POST /api/n/{token}/signatures` | X-Write, notes with `sign_off` | Sign `{name}`; the first signature makes a frozen copy |
+| `POST /api/n/{token}/signatures` | X-Write, notes with `sign_off` | Sign `{name}`; the first signature on a version makes a frozen copy, with the limits of the note |
 | `POST /api/n/{token}/votes` | X-Write | `{poll, option, voter}` for `:::poll` blocks; `voter` is a random browser ID, one vote per voter (can be changed), at most 20 new voters per network |
 | `POST /api/n/{token}/burns` · `…/burns/{id}/reveal` | owner / X-Write | `:::burn` blocks: the block's key is stored apart, opened once, then deleted |
 | `PUT` · `DELETE /api/n/{token}/decoy` | owner | Decoy password: a second ciphertext (encrypted notes only); its openings are logged for the owner |
-| `POST /api/n/{token}/claim` | account owner + X-Admin | Move a guest note into the account, or seal the key of a note already in this account whose `owner_blob` is empty (made while the vault was closed); 409 for a note in another account |
+| `POST /api/n/{token}/claim` | account owner + X-Admin | Move a guest note and its frozen copies into the account, or seal the key of a note already in this account whose `owner_blob` is empty (made while the vault was closed); 409 for a note in another account |
 | `POST /api/n/{token}/links` · `DELETE …/links/{t}` | owner | Add / turn off a link |
 | `PUT /api/n/{token}/links/{link}` | owner, basic notes | Rename a link `{slug}`; the old name is held for the owner for 90 days |
-| `POST /api/n/{token}/convert` | owner + X-Admin | Change a note between basic and encrypted `{to: "basic"\|"encrypted", content, version}`; the browser prepares `content`. Refused when the note has entries, suggestions, a decoy, burn blocks, an inbox or sign-offs, or is a frozen copy |
+| `POST /api/n/{token}/convert` | owner + X-Admin | Change a note between basic and encrypted `{to: "basic"\|"encrypted", content, version, checks}`; the browser prepares `content`. 409 when the version is stale, when there is a tick that `checks` does not have, or (to encrypted) while the note has frozen copies that open without a key. Refused when the note has entries, suggestions, a decoy, burn blocks, an inbox or sign-offs, or is a frozen copy |
 | `DELETE /api/n/{token}` | owner or account owner | Delete the note |
 | `GET` · `PUT /api/margins/{ref}` | account | Private margin notes (vault-encrypted) next to anyone's note |
 | `GET /api/n/{token}/live` (WebSocket) | key holders | Live collaboration. First message `{t:"auth", write, admin, ed}` (`ed`: the editor is open in this tab; only such a tab is offered to the others as the one that saves), then `{t, to, d}` with `d` encrypted. Types: `y` (Yjs update, writers only), `saved` (version and mark of what was just stored, writers only), `need`/`sync`/`nosync` (initial state), `aw` (presence/cursors), `chat`, `follow`. Not for frozen or delete-after-reading notes |
 | `GET /api/nearby` (WebSocket) | anyone, per public IP + 6-digit `?code=` | WebRTC signaling for `/nearby` (`hi`, `sig`); pads and files go browser to browser |
 | `POST /api/files` | anyone (20/min/IP) | Upload an attachment: the body is raw ciphertext (`application/octet-stream`). Answers `{id, expires}`; the key is only in the note's text (`nh-file:ID#KEY`) |
 | `GET /api/files/{id}` | anyone who knows the ID | The attachment's ciphertext (404 after `NOTEHOP_FILE_TTL_HOURS`, 24 by default) |
-| `POST /api/n/{token}/inbox` · `DELETE` | owner | Turn on an inbox `{pub, priv}` (P-256 public key + the private key sealed by the browser) / turn it off |
-| `POST /in/{token}` | anyone who knows the address (60/min/IP) | Raw text or JSON `{text, from}` → an encrypted reply |
+| `POST /api/n/{token}/inbox` · `DELETE` | owner | Turn on an inbox `{pub, priv, fresh}` (P-256 public key + the private key sealed by the browser) / turn it off. The note keeps its key pair while the inbox is off and uses it again; `fresh: true` starts a new pair and keeps the old one for the messages it has. `open` returns the pair in use as `inbox_key` and older ones as `inbox_old` |
+| `POST /api/n/{token}/inbox/keys` | owner | `{pub, priv}`: give back a pair the inbox had before, for old messages only |
+| `POST /in/{token}` | anyone who knows the address (60/min/IP) | Raw text or JSON `{text, from}` → an encrypted reply. 403 after `lock_at` |
 | `POST /api/telegram/{secret}` | Telegram | Bot webhook (checked with `X-Telegram-Bot-Api-Secret-Token`) |
 | `GET /mock/{token}/{path…}` | anyone | JSON from a basic note without a view limit, CORS `*` |
 | `GET /raw/{token}` | anyone | Plain text (basic notes only) |
 | `GET /@{username}` | anyone | Public profile (the basic notes its owner picked). A name the account had before leads to the present one; it stays reserved for that account for 90 days. 404 for a suspended account and when its owner does not want to be named |
 | `GET /api/repo` | anyone | GitHub numbers for the home page (cached for an hour): `{repo, url, stars, forks, issues, license, pushed, langs, weeks}`. 404 when `NOTEHOP_GITHUB=-`, 503 with `Retry-After` while GitHub has never answered |
 | `POST /api/register` · `/api/login` · `/api/logout`, `GET /api/me` | | Accounts |
-| `GET /api/me/notes` | account | Dashboard rows: `token` (the note's first read-only link, else its first link), `mode`, `blob` (the owner's vault-sealed title and keys, opaque to the server), `encrypted`, `title` (basic notes only: the plain-text title the server can read anyway, so a note with an empty blob still has a name; always `""` for an encrypted note), counters and times |
+| `GET /api/me/notes?before` | account | Dashboard rows, newest first, 500 at a time (`next` in the answer goes into `before` for the following ones): `token` (the note's first read-only link, else its first link), `mode`, `blob` (the owner's vault-sealed title and keys, opaque to the server), `encrypted`, `title` (basic notes only: the plain-text title the server can read anyway, so a note with an empty blob still has a name; always `""` for an encrypted note), counters and times |
 | `GET /auth/sso` · `GET /auth/sso/callback` | | Single sign-on (HMAC ticket, `aud`, `state` + `nh_sso` cookie, one-time `jti`) |
 | `GET /auth/sso/logout` | | The hub's sign-out for all apps, as a page visit. An image, a frame or a script on another site gets nothing; a plain link from another site only makes this session ask the hub again |
 | `POST /api/vault` | SSO account | `{check}`: store the vault phrase check the first time (201), or verify it (200 / 401). The answer includes `vault_wrap` |
@@ -185,7 +188,7 @@ With single sign-on configured, NoteHop also speaks the HOP App Protocol v1 unde
 | `POST /hop/profile` | Profile push from the account server: email, name, avatar, `username` (the hub's name, dots and dashes included, when free; else `username_kept: true`), `roles` (promotes **and** demotes), `show_owner` (off: `/@name` answers 404). A `status` in a profile is ignored |
 | `POST /hop/events` | `{id, type, at, data}`, idempotent by `id` (stored once the change is made; a database error answers 5xx). Per account, a `profile.updated` or `account.status` with an older `at` than the last one applied, or than the last sign-in, changes nothing. An unknown type answers 200: `profile.updated`, `account.status` (`suspended` signs out and blocks sign-in), `account.deleted` (purge), `session.revoked` |
 | `GET /hop/content?type=note\|file&q&owner&status&cursor&limit` · `GET /hop/content/note/{id}` · `GET /hop/content/file/{id}` | Notes by link-name prefix or public title; `status` = encrypted, public, expiring, frozen, burn. Attachments: id, size, created, expires |
-| `POST /hop/content/note/{id}/actions` · `…/file/{id}/actions` | Notes: `delete`, `takedown` (name held 365 days, like the CLI), `freeze` (read-only for everyone), `set_expiry` (`params.expires` ISO or null), `release_slug`, `disable_inbox` (the owner cannot switch it on again), `allow_inbox`, `disable_watch`. Files: `delete` |
+| `POST /hop/content/note/{id}/actions` · `…/file/{id}/actions` | Notes: `delete`, `takedown` (with its frozen copies, names held 365 days, like the CLI; answers `copies`, and `original` when the note was a copy of one that has another text now and is still online), `freeze` (read-only for everyone), `set_expiry` (`params.expires` ISO or null), `disable_inbox` (the owner cannot switch it on again; its messages stay readable), `allow_inbox`, `disable_watch`, `mark_nsfw`, `unmark_nsfw`, `mark_sensitive` (copies too). Files: `delete` |
 | `GET /hop/reports?status&cursor` · `POST /hop/reports/{id}/actions` | Reader reports; `dismiss`, `resolve`, `takedown` |
 | `GET /hop/settings` · `PUT /hop/settings` | Environment values, read-only, plus `registration`, the one setting the control center may change (stored in the `settings` table, overriding `NOTEHOP_REGISTRATION`) |
 | `GET /hop/search?q` · `GET /hop/audit?cursor` | Exact link name, public titles, usernames and emails; the audit log |

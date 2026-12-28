@@ -68,7 +68,7 @@ Every new note starts with one choice.
 | `/raw`, the mock API, SSH, your public `/@name` page | No | Yes, unless the note has a password |
 | Search engines | Never indexed | Never indexed |
 
-The owner can change a note from one type to the other in the Share dialog. The browser encrypts or decrypts the text and the server swaps it in. Links and settings stay. Version history is cleared, and a note that has added lines, suggestions, a decoy, self-destructing blocks, an inbox or sign-offs cannot change type yet.
+The owner can change a note from one type to the other in the Share dialog. The browser encrypts or decrypts the text and the server swaps it in. Links and settings stay. Version history is cleared, and a note that has added lines, suggestions, a decoy, self-destructing blocks, an inbox or sign-offs cannot change type yet. Fixed copies of a basic note open without a key, so delete them before you encrypt it.
 
 Attachments and live editing work in both types. In a basic note the server can read those as well, because an attachment's key is stored in the note text and live edits are not encrypted.
 
@@ -209,7 +209,7 @@ Every note has **Report this note** in its menu. The report (a reason and a shor
 
 | Folder | What is in it |
 |---|---|
-| `cmd/notehop/` | The program: the server, its settings, and the `backup`, `new`, `get` and `takedown` commands |
+| `cmd/notehop/` | The program: the server, its settings, and the `backup`, `new`, `get`, `takedown` and `rescue-inbox` commands |
 | `internal/app/` | HTTP handlers, note features, the live collaboration relay, SSH, Telegram, single sign-on, the HOP App Protocol |
 | `internal/db/` | The SQLite schema and automatic migrations |
 | `internal/client/` | The CLI's encryption, the same as the browser's |
