@@ -590,7 +590,7 @@
       $('#vault-mismatch').classList.remove('hide');
     }
     draw();
-    if (!basicView) { offerClaim(); offerReseal(); }
+    offerClaim(); offerReseal(); // also in My notes: that is where people land after signing up
   }, function (x) {
     ul.replaceChildren(h('li.muted', x.message));
   });
