@@ -209,11 +209,14 @@ main { flex: 1; padding: 28px 0 64px; }
 .nav-links .nav-help { display: none; }
 /* Between a phone and a wide window the links come closer together, so that they stay on one line. */
 .nav-links a { white-space: nowrap; }
-@media (min-width: 761px) and (max-width: 1060px) {
+@media (min-width: 761px) and (max-width: 1100px) {
   .nav .wrap { gap: 10px; }
   .nav-links { gap: 0; margin-inline-start: 0; }
   .nav-links a { padding-inline: 6px; font-size: .84rem; }
 }
+/* the two narrowest stretches: the links stay on the page with a wide font too (the family's own font may not have loaded) */
+@media (min-width: 761px) and (max-width: 800px), (min-width: 961px) and (max-width: 1000px) { .nav-links a { padding-inline: 3px; } }
+@media (min-width: 761px) and (max-width: 775px) { .nav .wrap { gap: 6px; } .nav-links a { font-size: .78rem; } }
 @media (max-width: 760px) {
   .nav-links { display: none; position: absolute; top: 60px; left: 0; right: 0; flex-direction: column; background: var(--panel);
     border-bottom: 1px solid var(--line); padding: 10px 16px 14px; margin: 0; }
@@ -1699,3 +1702,5 @@ h1, h2, .note-title h1 { overflow-wrap: anywhere; }
 .pal-row span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .foot-list { list-style: none; margin: 0; padding: 0; }
 .foot-list a { display: block; line-height: 28px; font-size: .78rem; }
+/* A button with a long text (German) takes a second line on a narrow phone instead of pushing the page sideways. */
+@media (max-width: 480px) { .sec-card .btn { max-width: 100%; height: auto; min-height: var(--hop-ctl-h); padding-block: 8px; white-space: normal; } }

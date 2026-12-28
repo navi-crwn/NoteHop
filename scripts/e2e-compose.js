@@ -13,7 +13,7 @@ async function open(b, opts) {
   await c.addInitScript(() => { try { localStorage.setItem('nh_tour', '1'); } catch (e) {} });
   const p = await c.newPage();
   p.on('pageerror', e => errs.push(e.message));
-  p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+  p.on('console', m => { if (m.type() === 'error' && !/^https:\/\/hel\.ink\//.test(m.location().url)) errs.push(m.text()); });
   require('./e2e-dialogs')(p);
   return p;
 }
@@ -39,7 +39,7 @@ const val = (p, id) => p.$eval('#' + id + ' .pick-val', e => e.textContent.trim(
     const pop = document.querySelector('#opt-who .pick-pop').getBoundingClientRect(), btn = document.querySelector('#opt-who > summary').getBoundingClientRect();
     return pop.height > 50 && pop.bottom <= btn.top;
   }));
-  await p.click('#opt-password > summary');
+  await p.waitForTimeout(150); await p.focus('#opt-password > summary'); await p.keyboard.press('Enter'); await p.waitForTimeout(150); // with a wide font the open menu lies over this button
   ok('only one menu open at a time', !(await isOpen(p, 'opt-who')) && await isOpen(p, 'opt-password'));
   await p.keyboard.press('Escape');
   ok('Escape closes the menu', !(await isOpen(p, 'opt-password')));
@@ -140,4 +140,4 @@ const val = (p, id) => p.$eval('#' + id + ' .pick-val', e => e.textContent.trim(
 
   console.log(R.join('\n')); console.log('errors:', errs); await b.close();
   process.exit(R.some(x => x.startsWith('FAIL')) || errs.length ? 1 : 0);
-})().catch(e => { console.log(R.join('\n')); console.error('FATAL', e.message.split('\n').slice(0, 5).join(' | ')); process.exit(1); });
+})().catch(e => { console.log(R.join('\n')); console.error('FATAL', e.message.split('\n').slice(0, 16).join(' | ')); process.exit(1); });

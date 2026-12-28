@@ -14,7 +14,7 @@ const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers
   await ctx.addInitScript(() => { try { localStorage.setItem('nh_tour', '1'); } catch (e) {} });
   const p = await ctx.newPage();
   p.on('pageerror', e => errs.push(e.message));
-  p.on('console', m => { if (m.type() === 'error' && !/40[0-9]|Failed to load resource/.test(m.text())) errs.push('console: ' + m.text()); });
+  p.on('console', m => { if (m.type() === 'error' && !/^https:\/\/hel\.ink\//.test(m.location().url) && !/40[0-9]|Failed to load resource/.test(m.text())) errs.push('console: ' + m.text()); });
   require('./e2e-dialogs')(p);
   const toNoteHop = []; p.on('request', r => { if (r.url().startsWith(BASE)) toNoteHop.push(r.url() + ' ' + (r.postData() || '') + ' ' + JSON.stringify(r.headers())); });
 

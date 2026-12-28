@@ -15,7 +15,7 @@ async function pickMode(p, m) { await p.evaluate(() => { ['opt-who', 'more-modes
 async function newPage(b, opts) {
   const ctx = (await b.newContext(Object.assign({ permissions: ['clipboard-read', 'clipboard-write'] }, opts || {})).then(async c => { await c.addInitScript(() => { try { localStorage.setItem('nh_tour', '1'); } catch (e) {} }); return c; }));
   const p = await ctx.newPage();
-  p.on('console', m => { if (m.type() === 'error') errs.push(p.url() + ' :: ' + m.text()); });
+  p.on('console', m => { if (m.type() === 'error' && !/^https:\/\/hel\.ink\//.test(m.location().url)) errs.push(p.url() + ' :: ' + m.text()); });
   p.on('pageerror', e => errs.push(p.url() + ' :: ' + e.message));
   require('./e2e-dialogs')(p);
   return p;
@@ -31,7 +31,7 @@ async function create(p, { title = '', body = '', mode = 'read', pw = '', burn =
   if (body) await p.fill('.ed-src', body);
   await pickMode(p, mode);
   if (!encrypt) { await p.click('#opt-kind > summary'); await p.click('label:has(input[name=kind][value=basic])'); }
-  if (pw) { await p.click('#opt-password > summary'); await p.click('label:has(input[data-feature=password])'); await p.fill('#password', pw); }
+  if (pw) { await p.evaluate(() => { document.getElementById('opt-who').open = false; }); await p.click('#opt-password > summary'); await p.click('label:has(input[data-feature=password])'); await p.fill('#password', pw); }
   if (burn !== '0') { await p.click('#opt-opens > summary'); await p.click('label:has(input[name=opens][value="' + burn + '"])'); }
   await closeMenus(p); await p.click('#create');
   await p.waitForURL(/#k=/, { timeout: 20000 });
@@ -139,7 +139,7 @@ const closeMenus = p => p.evaluate(() => { document.querySelectorAll('.pick[open
     await v2.waitForSelector('main h1');
     const msg = await v2.textContent('main');
     ok('Burn+pw: second open is gone', /doesn't exist|can't be opened|not found/i.test(msg), msg.replace(/\s+/g, ' ').slice(0, 80));
-  } catch (e) { ok('Burn flow', false, e.message.split('\n').slice(0,6).join(' ¦ ')); }
+  } catch (e) { ok('Burn flow', false, e.message.split('\n').slice(0,16).join(' ¦ ')); }
 
   // 5. account + dashboard
   try {

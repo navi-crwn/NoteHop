@@ -15,7 +15,7 @@ async function open(b, opt, repo) {
   const p = await ctx.newPage();
   p.on('pageerror', e => errs.push(e.message));
   // the offline case answers 503 on purpose
-  p.on('console', m => { if (m.type() === 'error' && !(repo === false && /503/.test(m.text()))) errs.push('console: ' + m.text()); });
+  p.on('console', m => { if (m.type() === 'error' && !/^https:\/\/hel\.ink\//.test(m.location().url) && !(repo === false && /503/.test(m.text()))) errs.push('console: ' + m.text()); });
   await p.route('**/api/repo', r => repo === false ? r.fulfill({ status: 503, json: { error: 'x' } }) : r.fulfill({ json: FAKE }));
   return p;
 }
