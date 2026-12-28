@@ -23,7 +23,7 @@ echo "$NOTEHOP_SITE|$NOTEHOP_ADDR|$NOTEHOP_DB" >"'"$tmp"'/started"
 [ -f "$NOTEHOP_DB" ] || echo new >"$NOTEHOP_DB"; sleep 2
 APP
 chmod +x bin/notehop'
-  stub docker 'case "$*" in *" backup "*) for f; do last="$f"; done; cp "'"$app"'/data/notehop.db" "'"$app"'$last";; esac; exit 0'
+  stub docker 'case "$*" in *" backup "*) for f; do last="$f"; done; d="$(sed -n "s#.*\"\(.*\):/data\".*#\1#p" compose.local.yml)"; cp "$d/notehop.db" "$d${last#/data}";; esac; exit 0'
   stub php 'echo "$*" >>"'"$tmp"'/php"; case "$*" in *"list --raw"*) echo "hop:app-add x";; *hop:app-add*) echo '"$newsecret"';; esac'
   cp "${INSTALL_SH:-$root/install.sh}" "$app/install.sh"; cp "$root/go.mod" "$app/"
   printf 'APP_URL=http://localhost:18930\n' >"$hub/.env"; : >"$hub/artisan"; rm -f "$tmp/damaged" "$tmp/started"
@@ -62,6 +62,15 @@ for run in foreground systemd docker; do
   inst; check "$run: the database cannot be copied: stops" "$([ "$rc" = 1 ] && cmp -s "$tmp/before" "$app/.env" && is grep -q 'could not be copied' "$tmp/log" || echo 0)"
 done
 
+for run in foreground docker; do   # the disk with the notes: its folder is gone, or only the empty place it is connected to is there
+  fresh; rm -rf "$tmp/disk" "$tmp/away"; mkdir -p "$tmp/disk/nh"; inst $join --run $run --port 18931 --data "$tmp/disk/nh"; echo notes >"$tmp/disk/nh/notehop.db"
+  cp "$app/.env" "$tmp/before"; mv "$tmp/disk" "$tmp/away"; inst
+  check "$run: the disk with the notes is not connected: stops, no empty database" "$([ "$rc" = 1 ] && [ ! -e "$tmp/disk" ] && cmp -s "$tmp/before" "$app/.env" && is grep -q 'is not connected' "$tmp/log" || echo 0)"
+  mkdir -p "$tmp/disk/nh"; inst
+  check "$run:   the same with its empty folder" "$([ "$rc" = 1 ] && [ ! -e "$tmp/disk/nh/notehop.db" ] && is grep -q 'is not connected' "$tmp/log" || echo 0)"
+  rm -r "$tmp/disk"; mv "$tmp/away" "$tmp/disk"; inst; check "$run:   connected again: goes on" "$(same)"
+done
+
 fresh; inst $join --run docker --port 18931; echo notes >"$app/data/notehop.db"; inst --run foreground
 check "from Docker to the foreground: the same database, and update.sh does not go on with Docker" "$([ "$(all "NOTEHOP_DB=\"$app/data/notehop.db\"" NOTEHOP_ADDR=127.0.0.1:18931)" = 1 ] && [ ! -e "$app/compose.local.yml" ] && echo 1 || echo 0)"
 
@@ -85,5 +94,20 @@ check "a hub on another computer, and settings made by hand: kept" "$([ "$rc" = 
 
 fresh; printf 'NOTEHOP_DB=/data/notehop.db\nNOTEHOP_SSO_URL=https://hub.example.test\nNOTEHOP_SSO_SECRET=%s\n' $secret >"$app/.env"; printf 'services:\n  notehop:\n    volumes:\n      - notes:/data\nvolumes:\n  notes:\n' >"$app/compose.local.yml"; inst
 check "Docker with a volume instead of a folder: stops instead of starting empty" "$([ "$rc" = 1 ] && is grep -q 'does not say which folder' "$tmp/log" || echo 0)"
+# The first time, from a script that was only downloaded, into a folder that is empty or not there yet
+for d in empty new; do
+  fresh; rm -rf "$tmp/dl" "$tmp/$d"; mkdir "$tmp/dl"; cp "$app/install.sh" "$tmp/dl/"; [ $d = new ] || mkdir "$tmp/$d"
+  stub git 'case "$*" in *clone*) for to; do :; done; mkdir -p "$to/deploy"; cp "'"$app"'/go.mod" "$to/"; exit;; esac; echo v1'
+  rc=0; (cd "$tmp/dl" && env -i HOME="$tmp" PATH="$tmp/bin:$tmp/sys" PHP_BIN=php bash ./install.sh --yes --no-star $join --run foreground --port 18931 --dir "$tmp/$d" </dev/null) >"$tmp/log" 2>&1 || rc=$?
+  check "a first install, into a folder that is $d" "$([ "$rc" = 0 ] && grep -qxF "NOTEHOP_SSO_SECRET=$newsecret" "$tmp/$d/.env" && is grep -qxF "NOTEHOP_DB=$tmp/$d/data/notehop.db" "$tmp/$d/.env" || echo 0)"
+done
+for f in install.sh update.sh uninstall.sh; do
+  { echo 'set -eu; set -o pipefail; die() { echo "$*" >&2; exit 1; }'; sed -n '/^get_env() {/,/}$/p' "$root/$f"; echo 'v="$(get_env "$1" KEY)"; echo "[$v]"'; } >"$tmp/get.sh"
+  check "$f: a settings file that is not there gives nothing, and the script goes on" "$([ "$(bash "$tmp/get.sh" "$tmp/no/.env" 2>&1)" = '[]' ] && echo 1 || echo 0)"
+done
+if [ "$(id -u)" != 0 ]; then
+  fresh; chmod 000 "$hub/.env"; inst $join --run foreground --port 18931; chmod 600 "$hub/.env"
+  check "the hub's .env belongs to another user: says so and stops" "$([ "$rc" != 0 ] && is grep -q 'hub/.env cannot be read' "$tmp/log" || echo 0)"
+fi
 for o in --port --hub-url --data --name; do fresh; inst $o; check "$o without a value: says so and stops" "$([ "$rc" = 2 ] && is grep -q -- "$o needs a value" "$tmp/log" || echo 0)"; done
 exit $bad
