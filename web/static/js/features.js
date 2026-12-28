@@ -37,7 +37,7 @@
     { id: 'dms', group: 'time', ex: 'ex.dms', tech: 'dead man\'s switch', icon: 'clock', label: 'feat.dms', kind: 'number', field: 'dms_days', def: 30, min: 1, max: 365, unit: 'dms.days',
       active: function (m) { return m.dms_days > 0; },
       blocked: function (m) { return m.open_at && !m.dms_days ? NH.t('rule.dms_capsule') : ''; },
-      state: function (m) { return m.dms_days ? NH.t('dms.on', { n: m.dms_days, time: m.open_at }) : NH.t('dms.off'); },
+      state: function (m) { return NH.awayTooLate(m) || (m.dms_days ? NH.t('dms.on', { n: m.dms_days, time: m.open_at }) : NH.t('dms.off')); },
       clear: { dms_days: 0 }, saved: 'dms.saved', cleared: 'dms.cleared' },
     { id: 'reset', group: 'time', ex: 'ex.reset', tech: 'cron reset', icon: 'history', label: 'feat.reset', kind: 'select', field: 'reset', options: ['daily', 'weekly', 'monthly'],
       active: function (m) { return !!m.reset; },

@@ -132,6 +132,16 @@ sudo systemctl start notehop
 
 Encrypted notes stay encrypted in the backup; their keys exist only in the links people hold. Basic notes are stored as plain text, so a backup shows them to anyone who can read the file. The backup files are readable by the `notehop` user only; keep any off-server copies just as private.
 
+### Inbox messages that no longer open
+
+Up to version 1.7.0, switching the inbox of a note off, or off and on, deleted the key to the messages it already had. The note then shows that they can't be opened. A backup made before that still has the key, and this brings it back (the service can keep running):
+
+```bash
+sudo -u notehop sh -c 'cd /var/lib/notehop && notehop rescue-inbox -db notehop.db $(ls backups/*.db.gz backups/*.db 2>/dev/null)'
+```
+
+Run it soon after updating: daily backups are deleted after 14 days. The keys in the backup are locked with the key in each note's link, so the command reads no messages. It changes nothing else, and running it twice does no harm.
+
 ## 7. Optional: single sign-on with your own account server
 
 NoteHop uses its own accounts while `NOTEHOP_SSO_URL` is empty. If you run an account server that can issue NoteHop tickets:

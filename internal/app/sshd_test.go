@@ -59,6 +59,12 @@ func TestSSH(t *testing.T) {
 	if got := run("get "+link, ""); got != "# Belanja\n\n- susu\n" {
 		t.Fatalf("get: %q", got)
 	}
+	// Ticks set through a checklist link and lines added below come along.
+	d.Exec(`UPDATE notes SET content = '{"t":"","b":"- [ ] susu"}', checks = '{"0":true}'`)
+	d.Exec(`INSERT INTO entries (note_id, content, created) SELECT id, '{"n":"Ani","b":"balasan"}', 1 FROM notes`)
+	if got := run("get "+link, ""); got != "- [x] susu\n\nbalasan\n" {
+		t.Fatalf("get with ticks and lines: %q", got)
+	}
 	if got := run("new", ""); !strings.HasPrefix(got, "error:") {
 		t.Fatalf("empty: %q", got)
 	}

@@ -123,6 +123,11 @@
     });
   };
 
+  // "Open it if I'm away" on a note that ends first: it would be deleted without ever opening. What to tell its owner.
+  NH.awayTooLate = function (m) {
+    return m.dms_days > 0 && m.expires > 0 && m.open_at >= m.expires ? NH.t('dms.late', { expires: NH.date(m.expires), time: m.open_at }) : '';
+  };
+
   // Replies as text below a note, for a file or a copy.
   NH.repliesText = function (list) {
     return !list.length ? '' : '\n\n---\n\n' + list.map(function (e) {

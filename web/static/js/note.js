@@ -354,6 +354,7 @@
     if (burned) banner('flame', NH.t('note.burned'), 'warn');
     else if (m.frozen) banner('snow', NH.t('note.frozen_banner', { time: m.created }), 'info',
       m.admin && m.parent ? h('a', { href: NH.noteURL(m.parent, { k: K, a: A }) }, NH.t('note.open_original')) : null);
+    else if (m.admin && NH.awayTooLate(m)) banner('clock', NH.awayTooLate(m), 'warn');
     else if (m.open_at && m.admin) banner('clock', NH.t('note.capsule_admin', { time: m.open_at }), 'info');
     else if (m.locked && !m.admin && m.mode !== 'read') banner('lock', NH.t('err.locked', { time: m.lock_at }), 'info');
     else if (!S.keys && m.mode !== 'read') banner('key', NH.t('note.no_key_banner'), 'info');
@@ -859,11 +860,12 @@
         var url = shareURL(s.token);
         var copy = h('button.btn.sm', { type: 'button' }, NH.icon('copy'), NH.t('share.copy'));
         copy.addEventListener('click', function () { NH.copy(url, NH.t('share.snapshot_copied')); });
-        return h('li.link-row', h('span.link-mode', NH.icon('snow'), NH.date(s.created)),
-          // Made while the note was basic: its text is still readable without the key.
-          m.encrypted && !s.encrypted ? h('span.badge.warn', { title: NH.t('share.snapshot_basic_hint') }, NH.t('share.snapshot_basic')) : null,
+        // Made while the note was basic: its text is still readable without the key.
+        var plain = m.encrypted && !s.encrypted;
+        return h('li.link-row', h('span.link-mode', NH.icon('snow'), NH.date(s.created), plain ? h('span.pill.warn', NH.t('share.snapshot_basic')) : null),
           h('a.link-url', { href: NH.noteURL(s.token, { k: K, a: A }) }, '/' + s.token), h('span.btn-row', copy));
       }));
+      if (snaps.some(function (s) { return m.encrypted && !s.encrypted; })) sl.append(h('li.hint', NH.t('share.snapshot_basic_hint')));
       NH.$$('#new-mode option').forEach(function (o) { o.disabled = S.meta.frozen && o.value !== 'read'; });
       S.meta.encrypted = m.encrypted;
       drawKind();

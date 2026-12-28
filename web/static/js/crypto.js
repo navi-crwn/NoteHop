@@ -45,9 +45,11 @@
       return b64u(concat(iv, new Uint8Array(ct)));
     });
   }
+  // Text that was never sealed (a note that changed type under an open page) fails like a wrong key: a rejected promise.
   function unseal(key, data) {
-    var raw = unb64u(data);
-    return subtle.decrypt({ name: 'AES-GCM', iv: raw.subarray(0, 12) }, key, raw.subarray(12)).then(function (pt) {
+    return Promise.resolve(data).then(unb64u).then(function (raw) {
+      return subtle.decrypt({ name: 'AES-GCM', iv: raw.subarray(0, 12) }, key, raw.subarray(12));
+    }).then(function (pt) {
       return dec.decode(pt);
     });
   }
