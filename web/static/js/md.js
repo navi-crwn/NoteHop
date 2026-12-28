@@ -392,12 +392,13 @@
     var j = job;
     clearTimeout(j.timer);
     job = null;
-    var failed = function () { j.box.replaceChildren(NH.h('p.calc-err', NH.t('md.diagram_error')), NH.h('pre', NH.h('code', j.src))); };
+    var failed = function () { j.box.replaceChildren(NH.h('p.calc-err', NH.t('md.diagram_error')), NH.h('pre', NH.h('code', j.src))); j.box.classList.remove('drawn'); };
     if (svg) {
       var img = NH.h('img', { alt: NH.t('md.diagram') });
       img.onerror = failed;   // a picture the browser cannot read would be an empty space
       img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
       j.box.replaceChildren(img);
+      j.box.classList.add('drawn');
     } else failed();
     nextDiagram();
   }
@@ -413,13 +414,12 @@
         frame = frameReady = null;
         drawn('');
       }, DRAW_MS);
-      frame.contentWindow.postMessage({ type: 'nh-mermaid', id: j.id, src: j.src, dark: j.dark }, '*');
+      frame.contentWindow.postMessage({ type: 'nh-mermaid', id: j.id, src: j.src }, '*');
     });
   }
   function mermaidBlock(code) {
     var box = NH.h('div.mermaid-box', NH.h('p.faint', NH.t('common.loading')));
-    var dark = (document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')) === 'dark';
-    queue.push({ id: ++jobN, src: code.textContent, box: box, dark: dark });
+    queue.push({ id: ++jobN, src: code.textContent, box: box });
     code.parentNode.replaceWith(box);
     nextDiagram();
   }

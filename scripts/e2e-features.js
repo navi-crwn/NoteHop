@@ -105,7 +105,13 @@ async function pickMode(p, m) { await p.evaluate(() => { ['opt-who', 'more-modes
     await q.goto('about:blank'); await q.goto(u);
     const wide = () => q.$$eval('#n-view .mermaid-box img', xs => xs.filter(x => x.naturalWidth > 0).length);
     for (let i = 0; i < 40 && await wide() < 5; i++) await q.waitForTimeout(500);
-    ok('diagrams: line breaks and hard spaces in labels', await wide() === 5, await wide()); await q.close(); }
+    ok('diagrams: line breaks and hard spaces in labels', await wide() === 5, await wide());
+    // Two small boxes stay small, and the card is white in the dark look too: the words on it are dark.
+    const card = await q.$eval('#n-view .mermaid-box:last-of-type', x => { const i = x.querySelector('img'), b = x.getBoundingClientRect(), r = i.getBoundingClientRect();
+      return { fits: r.width < b.width / 2, middle: Math.abs((r.left + r.right) - (b.left + b.right)) < 6 }; });
+    await q.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+    const bg = await q.$eval('#n-view .mermaid-box', x => getComputedStyle(x).backgroundColor), src = await q.$eval('#n-view .mermaid-box img', x => decodeURIComponent(x.src));
+    ok('diagrams: own size, in the middle, dark ink on white', card.fits && card.middle && bg === 'rgb(255, 255, 255)' && src.includes('fill:#333'), JSON.stringify(card) + bg); await q.close(); }
   // A chart that Mermaid never finishes must not keep the ones after it waiting. In a browser of its own: it keeps one busy.
   { const own = await chromium.launch(process.env.NOTEHOP_BROWSER ? { channel: process.env.NOTEHOP_BROWSER } : {}), q = await own.newPage();
     await q.addInitScript(() => { try { localStorage.setItem('nh_tour', '1'); localStorage.setItem('nh_view', '"write"'); } catch (e) {} });
