@@ -67,7 +67,7 @@ const closeMenus = p => p.evaluate(() => { document.querySelectorAll('.pick[open
     await v.waitForFunction(() => document.querySelector('#n-view').textContent.includes('kode brankas 4321'), null, { timeout: 15000 });
     ok('PIN: right PIN opens block', true);
     await v.screenshot({ path: OUT + '/pin.png', fullPage: true });
-  } catch (e) { ok('PIN flow', false, e.message.split('\n')[0]); }
+  } catch (e) { ok('PIN flow', false, e.message.split('\n').slice(0,16).join(' ¦ ')); }
 
   // 2. checklist via check link
   try {

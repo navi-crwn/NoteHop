@@ -79,6 +79,7 @@ What changed in NoteHop, newest first, written for the people who use it.
 - **Note page: the title field has the whole width while you edit.** It ended after about half the page. The field for a reply does too, and the bar with the buttons shows no loose line on a tablet.
 - **Long notes open and save much faster.** A note of 700 KB with many headings and tasks took ten seconds to open and more to create. It opens in about two now, and pasting a long text no longer stops the page.
 - **My notes: quick with thousands of notes.** With 5,000 notes the page stood still for almost a second at some letters in the search.
+- **Commands with a slash.** The list no longer closes by itself while you type, for example when the text moves up for a new line. Enter then added a line instead of running the command.
 - **Top bar and Security page.** The links fit at every window width and long buttons fit a phone, also when the site's own font has not loaded.
 - **My notes on a tablet.** The details of a note are no longer cut off.
 - **Every page: warnings and small labels are easier to read.** The word "Basic", red messages and the labels in the pictures on the home page were too pale on a light background.
