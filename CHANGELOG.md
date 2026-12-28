@@ -73,6 +73,7 @@ What changed in NoteHop, newest first, written for the people who use it.
 - **Installing on your own server: signing out only leads to your own domain.** With a hub on a domain like example.co.uk, a prepared link could send people to any other .co.uk site afterwards.
 - **Second password: it no longer gives itself away.** The page with the fake text had no live bar, and kept trying to connect. What a link allows is now shown only after the real password, because the fake text always opens as view only.
 - **FAQ: what the server knows about a second password.** It said that the server cannot tell the real text from the fake one. The server can read neither, but it does know that a note has a second password and how often it was used.
+- **Every page: you can see where the keyboard is.** The line around a button, field or tab was too pale, and some boxes cut it off. It is a solid line now, in all three colour sets, light and dark.
 - **My notes: notes you wrote before signing up are offered.** The question whether to add them to your account was only on the Vault page.
 - **Diagrams: one that cannot be drawn no longer blocks the others.** A Gantt chart that excluded every day of the week kept all diagrams after it on "Loading…" and could slow down other tabs.
 - **Installing on your own server: no empty database when a disk is not connected.** When the .env names a database that is not there, install.sh and update.sh say so and ask first. With --yes they stop.
