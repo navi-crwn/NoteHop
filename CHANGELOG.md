@@ -4,6 +4,8 @@ What changed in NoteHop, newest first, written for the people who use it.
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-29 - Safer sharing, readable diagrams, and quick long notes
+
 ### Added
 
 - **Security: a notice when recovery codes may belong to an old username.** If your username changed after you made your codes and NoteHop cannot tell which name they belong to, the Security page says so and asks you to make new ones. The recovery page then has a field for the username you had when you made them.
