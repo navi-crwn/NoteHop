@@ -1108,6 +1108,14 @@ func (d *DB) NotesByOwner(userID, before int64) (list []OwnedNote, next int64, e
 // copy holds password hashes and webhook keys, so it is created readable by
 // its owner only, whatever the caller's umask.
 func (d *DB) Backup(path string) error {
+	// A copy of a damaged database is written without an error, with parts of the notes missing.
+	var state string
+	if err := d.QueryRow(`PRAGMA quick_check(1)`).Scan(&state); err != nil {
+		return err
+	}
+	if state != "ok" {
+		return fmt.Errorf("the database is damaged: %s", state)
+	}
 	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		return err

@@ -83,19 +83,28 @@ confirm() {
 proceed() { [ "$YES" = 1 ] && return 0; confirm "$1" n; }
 rand_hex() { if have openssl; then openssl rand -hex "$1"; else LC_ALL=C tr -dc 'a-f0-9' </dev/urandom | head -c $(( $1 * 2 )); fi; }
 
-# set_env FILE KEY VALUE: replace "KEY=" or "#KEY=" in place, or append.
+# set_env FILE KEY VALUE: replace "KEY=" or "#KEY=", or append. start.sh lets the shell read the file, so every value
+# with a character that means something there is quoted. The new content is built in a temporary file next to FILE (same
+# owner, group and mode) and moved over it: if anything fails, the old file is still there untouched.
+_ENV_TMP=''
+cleanup_env_tmp() { [ -n "$_ENV_TMP" ] && rm -f "$_ENV_TMP"; _ENV_TMP=''; return 0; }
 set_env() {
-  local f="$1" k="$2" v="$3" tmp
-  case "$v" in *[[:space:]\#\"\$\\]*|'') v="\"$(printf '%s' "$v" | sed 's/[\\"$]/\\&/g')\"" ;; esac
-  tmp="$(mktemp)"
+  local f="$1" k="$2" v="$3"
+  case "$v" in *[!A-Za-z0-9_./:@%+,=-]*|'') v="\"$(printf '%s' "$v" | sed 's/[\\"$`]/\\&/g')\"" ;; esac
+  _ENV_TMP="$(umask 077; mktemp "$f.XXXXXX")" || return 1
+  # cp -p carries over mode and group (and the owner when allowed); its content is replaced next
+  if [ -f "$f" ]; then cp -p "$f" "$_ENV_TMP" 2>/dev/null || chmod 600 "$_ENV_TMP"; fi
   if grep -qE "^#?[[:space:]]*${k}=" "$f" 2>/dev/null; then
-    awk -v k="$k" -v v="$v" 'BEGIN{d=0} { if (!d && $0 ~ "^#?[ \t]*" k "=") { print k "=" v; d=1 } else print }' "$f" >"$tmp"
+    # through the environment: awk -v would take the backslashes out of the value
+    V="$v" awk -v k="$k" 'BEGIN{d=0} { if (!d && $0 ~ "^#?[ \t]*" k "=") { print k "=" ENVIRON["V"]; d=1 } else print }' "$f" >"$_ENV_TMP" || { cleanup_env_tmp; return 1; }
   else
-    cat "$f" >"$tmp" 2>/dev/null || true; printf '%s=%s\n' "$k" "$v" >>"$tmp"
+    { cat "$f" 2>/dev/null || true; printf '%s=%s\n' "$k" "$v"; } >"$_ENV_TMP" || { cleanup_env_tmp; return 1; }
   fi
-  cat "$tmp" >"$f"; rm -f "$tmp"
+  mv -f "$_ENV_TMP" "$f" || { cleanup_env_tmp; return 1; }
+  _ENV_TMP=''
 }
-get_env() { sed -n "s/^$2=//p" "$1" 2>/dev/null | head -1 | sed 's/^"//; s/"$//'; }
+# get_env FILE KEY: the reverse of set_env.
+get_env() { sed -n "s/^$2=//p" "$1" 2>/dev/null | head -1 | sed -e "s/^'\(.*\)'\$/\1/" -e '/^"/!b' -e 's/^"//; s/"$//; s/\\\(["$\\`]\)/\1/g'; }
 
 port_free() {
   if have lsof; then ! lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1
@@ -221,12 +230,9 @@ hub_join_backup() {
     die "The database $JOIN_DB cannot be found or reached from this account, so it cannot be copied first and $APP did not join the hub."
   fi
   mkdir -p backups && chmod 700 backups || die "The folder backups/ cannot be made or changed, so the database cannot be copied first."
-  local out done=0; out="backups/$HOP_SLUG-before-hub-$(date +%Y%m%d-%H%M%S).db"
-  # without a copy there is no way back, so a failed one stops here (the -wal file holds what was saved last)
-  if have sqlite3; then
-    if (umask 077; sqlite3 "$JOIN_DB" ".backup '$out'") && [ "$(sqlite3 "$out" 'PRAGMA integrity_check;' 2>/dev/null)" = ok ]; then done=1; fi
-  elif (umask 077; cp "$JOIN_DB" "$out" && { [ ! -f "$JOIN_DB-wal" ] || cp "$JOIN_DB-wal" "$out-wal"; }); then done=1; fi
-  if [ "$done" = 0 ]; then rm -f "$out" "$out-wal"; die "The database could not be copied (see above), so this app did not join the hub. Free some space or check the permissions of $JOIN_DB, then run this again."; fi
+  local out; out="backups/$HOP_SLUG-before-hub-$(date +%Y%m%d-%H%M%S).db"
+  # without a copy there is no way back, so a failed one stops here
+  copy_db "$JOIN_DB" "$out" || die "The database could not be copied, or it is damaged (see above), so this app did not join the hub. Free some space or check the permissions of $JOIN_DB, then run this again."
   ok "Database copied to $out before joining the hub"
 }
 # HUB=new: install the hub (or use the one that is there), without its own app checklist.
@@ -323,6 +329,42 @@ hub_offer_family() {
   fi
 }
 
+# Where the database of the install in folder $1 is on this computer. In docker the .env has the path inside the
+# container, and the file is in the folder that compose.local.yml mounts there. Without that file /data/... is kept as
+# it stands: it may be a real folder here, but when no database is in it, nobody can say that there is none.
+find_db() {
+  local mnt; DB_UNSURE=0
+  FOUND_DB="$(get_env "$1/.env" NOTEHOP_DB)" || FOUND_DB=""
+  if [ -z "$FOUND_DB" ]; then if [ -f "$1/compose.local.yml" ]; then FOUND_DB=/data/notehop.db; else FOUND_DB=notehop.db; fi; fi   # the server's own defaults
+  case "$FOUND_DB" in /data/*)
+    mnt="$(sed -n 's#.*"\(.*\):/data".*#\1#p' "$1/compose.local.yml" 2>/dev/null | head -1)" || mnt=""
+    if [ -n "$mnt" ]; then FOUND_DB="$mnt/${FOUND_DB#/data/}"; else DB_UNSURE=1; fi ;;
+  esac
+  case "$FOUND_DB" in /*) ;; *) FOUND_DB="$1/${FOUND_DB#./}" ;; esac
+}
+# Only a folder that can be looked into, and that is surely the right one, can show that there is no database yet.
+no_db_yet() { [ "$DB_UNSURE" = 0 ] && [ -d "$(dirname "$1")" ] && [ -x "$(dirname "$1")" ]; }
+# copy_db DB OUT: a whole copy of the database, also while NoteHop runs, that passed a check. False when that cannot be done.
+# Without the sqlite3 tool the program makes the copy itself, in Docker inside the container.
+copy_db() {
+  local db="$1" out="$2" in
+  if have sqlite3; then
+    (umask 077; sqlite3 "$db" ".backup '$out'") && [ "$(sqlite3 "$out" 'PRAGMA integrity_check;' 2>/dev/null)" = ok ] && return 0
+  elif [ -x bin/notehop ]; then
+    bin/notehop backup -db "$db" "$out" && return 0
+  elif [ -f compose.local.yml ] && have docker; then
+    in=".copy-$$.db"
+    if docker compose -f compose.local.yml run --rm -T --no-deps notehop backup -db "/data/$(basename "$db")" "/data/$in" \
+      && (umask 077; cp "$(dirname "$db")/$in" "$out"); then rm -f "$(dirname "$db")/$in"; return 0; fi
+    rm -f "$(dirname "$db")/$in"
+  else
+    # No program here, so nothing writes to the database. What was written last is still in the -wal file.
+    warn "Neither the sqlite3 tool nor bin/notehop is here, so this is a plain file copy that nothing has checked."
+    (umask 077; cp "$db" "$out" && { [ ! -f "$db-wal" ] || cp "$db-wal" "$out-wal"; }) && return 0
+  fi
+  rm -f "$out" "$out-wal"; return 1
+}
+
 main() {
 # ---------------------------------------------------------------------------
 # Install NoteHop (a single Go program + one SQLite file). Safe to run again: it
@@ -337,6 +379,10 @@ HUB_NOTE=''
 
 usage() { say "Usage: ./install.sh [options]"; say ""; common_usage; say "      --data DIR          Where the database and files live (default <folder>/data)"; }
 while [ $# -gt 0 ]; do
+  case "$1" in
+    --dir|--name|--url|--port|--run|--hub|--hub-*|--data|--apps)
+      case "${2:-}" in ''|--*) bad "$1 needs a value"; usage; exit 2 ;; esac ;;
+  esac
   case "$1" in
     -y|--yes) YES=1 ;; --dry-run) DRY=1 ;; --star) STAR=yes ;; --no-star) STAR=no ;;
     --dir) DIR="$2"; shift ;; --name) NAME="$2"; shift ;; --url) URL="$2"; shift ;; --port) PORT="$2"; shift ;;
@@ -373,33 +419,61 @@ hdr "A few questions (press Enter for the suggestion)"
 if [ -f "$SELF_DIR/go.mod" ] && [ -z "$DIR" ]; then DIR="$SELF_DIR"; fi
 ask DIR "Install into which folder?" "$HOME/notehop"
 case "$DIR" in "~"*) DIR="$HOME${DIR#\~}" ;; esac
+if [ -d "$DIR" ]; then DIR="$(cd "$DIR" && pwd)"; else case "$DIR" in /*) ;; *) DIR="$(pwd)/${DIR#./}" ;; esac; fi
+# Run again over an install: what is there stays (hub, name, address, port, data, the way it runs) unless a flag says
+# otherwise. A new hub or an empty database next to the old one would leave everybody without their account and notes.
+OLD_URL=''; OLD_PORT=''; OLD_RUN=''; OLD_ADDR=''; OLD_BIND='127.0.0.1:'
+if [ -f "$DIR/.env" ]; then
+  old() { get_env "$DIR/.env" "$1"; }
+  OLD_URL="$(old NOTEHOP_BASE_URL)"; OLD_URL="${OLD_URL%/}"; NAME="${NAME:-$(old NOTEHOP_SITE)}"
+  if [ -f "$DIR/compose.local.yml" ]; then
+    OLD_RUN=docker; OLD_BIND="$(sed -n 's/^ *- *"*\([0-9.:]*\):8080"*.*/\1/p' "$DIR/compose.local.yml" | head -1)"
+    OLD_PORT="${OLD_BIND##*:}"; OLD_BIND="${OLD_BIND%"$OLD_PORT"}"
+  else
+    OLD_RUN=foreground; [ -f "$DIR/deploy/generated/notehop.service" ] && OLD_RUN=systemd
+    OLD_ADDR="$(old NOTEHOP_ADDR)"; OLD_ADDR="${OLD_ADDR:-:8080}"; OLD_PORT="${OLD_ADDR##*:}"
+  fi
+  PORT="${PORT:-$OLD_PORT}"; RUN="${RUN:-$OLD_RUN}"
+  OLD_HUB="$(old NOTEHOP_SSO_URL)"; OLD_SECRET="$(old NOTEHOP_SSO_SECRET)"
+  if [ -n "$OLD_HUB" ] && [ "${#OLD_SECRET}" -ge 32 ] && [ -z "$HUB_DIR$HUB_URL" ] && { [ -z "$HUB" ] || [ "$HUB" = existing ]; }; then
+    HUB=existing; HUB_DIR="$(old HOP_HUB_DIR)"
+    if [ -z "$HUB_DIR" ] || [ ! -f "$HUB_DIR/artisan" ] || [ ! -f "$HUB_DIR/.env" ]; then HUB_DIR=''; HUB_URL="$OLD_HUB"; HUB_SECRET="${HUB_SECRET:-$OLD_SECRET}"; fi
+    say "  ${D}Keeping the hub from the existing .env: $OLD_HUB (--hub changes it)${Z}"
+  fi
+elif [ -e /etc/notehop/notehop.env ]; then
+  warn "NoteHop is on this computer already: the service from deploy/install.sh (/etc/notehop, database in /var/lib/notehop)."
+  warn "This would be a second one with an empty database. To update the one that is there:  sudo ./deploy/install.sh"
+  confirm "Install a second one?" n || { say "Nothing was changed."; exit 1; }
+fi
+find_db "$DIR"; OLD_DB="$FOUND_DB"
+if [ "$DB_UNSURE" = 1 ] && [ ! -f "$OLD_DB" ] && [ -z "$DATA" ]; then
+  die "The database is $OLD_DB inside a container, and compose.local.yml does not say which folder that is on this computer. Run this again with --data and that folder."
+fi
 ask NAME "What do you want to call your site?" "NoteHop"
 PORT_SUGGEST="$(free_port 8085)"   # 8090 is Imperium's default
 ask PORT "Port?" "$PORT_SUGGEST"
 case "$PORT" in ''|*[!0-9]*) die "Port must be a number" ;; esac
-port_free "$PORT" || warn "Port $PORT is in use right now; pick another with --port if the self-test fails."
-if [ -z "$URL" ] && [ -f "$DIR/.env" ]; then URL="$(get_env "$DIR/.env" NOTEHOP_BASE_URL)"; [ -n "$URL" ] && say "  ${D}Keeping the address from the existing .env: $URL${Z}"; fi
+[ "$PORT" = "$OLD_PORT" ] || port_free "$PORT" || warn "Port $PORT is in use right now; pick another with --port if the self-test fails."
+if [ -z "$URL" ] && [ -n "$OLD_URL" ]; then
+  URL="$OLD_URL"
+  case "$URL" in "http://localhost:$OLD_PORT"|"http://127.0.0.1:$OLD_PORT") URL="${URL%:*}:$PORT" ;; esac   # it names the port
+  say "  ${D}Keeping the address from the existing .env: $URL${Z}"
+fi
 ask URL "Public address of NoteHop (https://... if it will be on the internet)?" "http://localhost:$PORT"
 URL="${URL%/}"
-ask DATA "Where should the database and files live?" "$DIR/data"
+DB_FILE=notehop.db; DATA_DEFAULT="$DIR/data"
+if [ -f "$OLD_DB" ] || { [ -f "$DIR/.env" ] && [ "$DB_UNSURE" = 0 ]; }; then DB_FILE="$(basename "$OLD_DB")"; DATA_DEFAULT="$(dirname "$OLD_DB")"; fi
+ask DATA "Where should the database and files live?" "$DATA_DEFAULT"
+case "$DATA" in "~"*) DATA="$HOME${DATA#\~}" ;; /*) ;; *) DATA="$DIR/${DATA#./}" ;; esac
+DATA="${DATA%/}"
+if [ -f "$OLD_DB" ] && [ ! -f "$DATA/$DB_FILE" ]; then
+  warn "The notes and accounts are in $OLD_DB, and there is no database in $DATA: NoteHop would start empty."
+  say "     To move them: stop NoteHop, move $DB_FILE (and $DB_FILE-wal, if it is there) to $DATA, then run this again." >&2
+  confirm "Start with an empty database?" n || { say "Nothing was changed."; exit 1; }
+fi
 hub_questions
 hub_join_check   # an install that ran on its own: say what changes when it joins
-# Where the database of the install in folder $1 is on this computer. In docker the .env has the path inside the
-# container, and the file is in the folder that compose.local.yml mounts there. Without that file /data/... is kept as
-# it stands: it may be a real folder here, but when no database is in it, nobody can say that there is none.
-find_db() {
-  local mnt; DB_UNSURE=0
-  FOUND_DB="$(get_env "$1/.env" NOTEHOP_DB)"
-  if [ -z "$FOUND_DB" ]; then if [ -f "$1/compose.local.yml" ]; then FOUND_DB=/data/notehop.db; else FOUND_DB=notehop.db; fi; fi   # the server's own defaults
-  case "$FOUND_DB" in /data/*)
-    mnt="$(sed -n 's#.*"\(.*\):/data".*#\1#p' "$1/compose.local.yml" 2>/dev/null | head -1)" || mnt=""
-    if [ -n "$mnt" ]; then FOUND_DB="$mnt/${FOUND_DB#/data/}"; else DB_UNSURE=1; fi ;;
-  esac
-  case "$FOUND_DB" in /*) ;; *) FOUND_DB="$1/${FOUND_DB#./}" ;; esac
-}
-# Only a folder that can be looked into, and that is surely the right one, can show that there is no database yet.
-no_db_yet() { [ "$DB_UNSURE" = 0 ] && [ -d "$(dirname "$1")" ] && [ -x "$(dirname "$1")" ]; }
-JOIN_DB=""; if [ "$JOINING" = 1 ]; then find_db "$DIR"; JOIN_DB="$FOUND_DB"; fi
+JOIN_DB=""; if [ "$JOINING" = 1 ]; then JOIN_DB="$OLD_DB"; fi
 RUN_DEFAULT=foreground
 choose RUN "How will it run?" "$RUN_DEFAULT" foreground systemd docker none
 if [ "$RUN" = docker ] && [ "$HAVE_DOCKER" = 0 ]; then die "Docker is not available here. Choose foreground or systemd, or install Docker."; fi
@@ -432,6 +506,12 @@ if [ "$HUB" = new ]; then
   hub_install_new
   hdr "Back to $APP"
 fi
+if [ "$JOINING" = 0 ] && [ -f "$OLD_DB" ] && [ "$DRY" = 0 ]; then   # the new program may change the database when it starts
+  mkdir -p backups && chmod 700 backups || die "The folder backups/ cannot be made or changed, so the database cannot be copied first."
+  OUT="backups/notehop-$(date +%Y%m%d-%H%M%S).db"
+  copy_db "$OLD_DB" "$OUT" || die "The database could not be copied, or it is damaged (see above), so nothing was changed. Free some space or check the permissions of $OLD_DB, then run this again."
+  ok "Database copied to $OUT"
+fi
 hub_register   # with the hub on this computer: add this app there (php artisan hop:app-add) and take its secret
 
 # --- 6. Install --------------------------------------------------------------------
@@ -446,27 +526,36 @@ fi
 if [ -f .env ] && [ "$DRY" = 0 ]; then
   if confirm ".env already exists. Keep it?" y; then KEEP_ENV=1; else cp .env ".env.backup-$(date +%Y%m%d%H%M%S)"; KEEP_ENV=0; ok "Old .env saved next to it"; fi
 else KEEP_ENV=0; fi
-if [ "$KEEP_ENV" = 0 ] && [ "$DRY" = 0 ]; then
-  : >.env
-  if [ "$RUN" = docker ]; then ADDRV=":8080"; DATAV="/data"; else ADDRV="127.0.0.1:$PORT"; DATAV="$DATA"; fi
-  set_env .env NOTEHOP_ADDR "$ADDRV"
-  set_env .env NOTEHOP_DB "$DATAV/notehop.db"
-  set_env .env NOTEHOP_BASE_URL "$URL"
-  set_env .env NOTEHOP_SITE "$NAME"
-  case "$URL" in https://*) set_env .env NOTEHOP_TRUST_PROXY 1 ;; *) set_env .env NOTEHOP_TRUST_PROXY 0 ;; esac
-  set_env .env NOTEHOP_REGISTRATION 1
-
+# put KEY VALUE: a line that is right already stays as it is written, unless start.sh cannot read it (older installers
+# wrote a name like Bob's without quotes).
+put() {
+  case "$(sed -n "s/^$1=//p" .env | head -1)" in
+    [\"\']*|'') ;;
+    *[!A-Za-z0-9_./:@%+,=-]*) set_env .env "$1" "$2"; return ;;
+  esac
+  [ "$(get_env .env "$1")" = "$2" ] || set_env .env "$1" "$2"
+}
+if [ "$DRY" = 0 ]; then   # the answers above, in a new .env and in one that is kept
+  if [ "$KEEP_ENV" = 0 ]; then (umask 077; : >.env); chmod 600 .env; OLD_URL=''; set_env .env NOTEHOP_REGISTRATION 1; fi
+  if [ "$RUN" = docker ]; then ADDRV=":8080"; DATAV="/data"
+  else
+    DATAV="$DATA"; ADDRV="${OLD_ADDR:-127.0.0.1:}"; ADDRV="${ADDRV%:*}:$PORT"
+  fi
+  put NOTEHOP_ADDR "$ADDRV"
+  # a path that names the same file already stays as it is
+  if [ "$KEEP_ENV" = 0 ] || [ "$OLD_DB" != "$DATA/$DB_FILE" ] || [ "$RUN" != "$OLD_RUN" ]; then put NOTEHOP_DB "$DATAV/$DB_FILE"; fi
+  put NOTEHOP_SITE "$NAME"
+  if [ "$URL" != "$OLD_URL" ]; then
+    put NOTEHOP_BASE_URL "$URL"
+    case "$URL" in https://*) put NOTEHOP_TRUST_PROXY 1 ;; *) put NOTEHOP_TRUST_PROXY 0 ;; esac
+  fi
+  put NOTEHOP_SSO_URL "$HUB_URL"; put NOTEHOP_SSO_SECRET "$HUB_SECRET"
+  [ -n "$(get_env .env NOTEHOP_SSO_NAME)" ] || set_env .env NOTEHOP_SSO_NAME "HOP ID"
+  [ -n "$(get_env .env NOTEHOP_SSO_CLIENT)" ] || set_env .env NOTEHOP_SSO_CLIENT notehop
+  put HOP_HUB_DIR "$HUB_DIR"   # for update.sh and uninstall.sh; empty for a hub on another computer
   chmod 600 .env
-  ok "Wrote .env (private to you; never committed)"
+  ok "Wrote .env (private to you; never committed), connected to the hub $HUB_URL"
 fi
-if [ "$DRY" = 0 ]; then
-    set_env .env NOTEHOP_SSO_URL "$HUB_URL"; set_env .env NOTEHOP_SSO_SECRET "$HUB_SECRET"
-    set_env .env NOTEHOP_SSO_NAME "HOP ID"; set_env .env NOTEHOP_SSO_CLIENT notehop
-    if [ -n "$HUB_DIR" ]; then set_env .env HOP_HUB_DIR "$HUB_DIR"; fi   # for update.sh and uninstall.sh
-  chmod 600 .env
-  ok "Connected .env to the hub $HUB_URL"
-fi
-
 
 # --- 7. Run scripts ---------------------------------------------------------------------
 if [ "$DRY" = 0 ]; then
@@ -478,10 +567,20 @@ set -a; . ./.env; set +a
 exec ./bin/notehop
 START
   chmod +x start.sh
+  # Another way to run than before: the file of the old way goes aside, or update.sh would go on with it.
+  if [ "$RUN" != docker ] && [ -f compose.local.yml ]; then
+    mv compose.local.yml compose.local.yml.old
+    warn "NoteHop ran in Docker until now. Stop that one:  cd $DIR && docker compose -f compose.local.yml.old down"
+  fi
+  if [ "$RUN" != systemd ] && [ -f deploy/generated/notehop.service ]; then
+    mv deploy/generated/notehop.service deploy/generated/notehop.service.old
+    warn "NoteHop was set up as a service until now. If it is installed, stop that one:  sudo systemctl disable --now notehop"
+  fi
   if [ "$RUN" = docker ]; then
+    [ "$OLD_RUN" = docker ] && cp compose.local.yml compose.local.yml.old   # in case somebody changed it
     # The image runs as a user of its own, who may not write into the data folder made here, and then the server stops
     # at once. So it runs as the owner of the database, or of the folder when there is none yet.
-    OWN="$DATA"; [ -f "$DATA/notehop.db" ] && OWN="$DATA/notehop.db"
+    OWN="$DATA"; [ -f "$DATA/$DB_FILE" ] && OWN="$DATA/$DB_FILE"
     RUN_AS="$(stat -c '%u:%g' "$OWN" 2>/dev/null || stat -f '%u:%g' "$OWN")"
     cat >compose.local.yml <<COMPOSE
 # Written by install.sh. Start: docker compose -f compose.local.yml up -d --build
@@ -494,7 +593,7 @@ services:
     restart: unless-stopped
     user: "$RUN_AS"
     ports:
-      - "127.0.0.1:$PORT:8080"
+      - "$OLD_BIND$PORT:8080"
     env_file: .env
     volumes:
       - "$DATA:/data"
@@ -527,9 +626,12 @@ UNIT
 fi
 
 # --- 8. Self-test: start it, ask it, stop it ---------------------------------------------
-if [ "$DRY" = 0 ] && [ "$RUN" != docker ] && have curl; then
+if [ "$DRY" = 0 ] && [ "$RUN" != docker ] && ! port_free "$PORT"; then
+  warn "Something runs on port $PORT, so the new program was not tried out. If that is NoteHop, restart it (see below)."
+elif [ "$DRY" = 0 ] && [ "$RUN" != docker ] && have curl; then
   hdr "Self-test"
-  ( set -a; . ./.env; set +a; exec ./bin/notehop ) >/tmp/notehop-selftest.log 2>&1 &
+  LOG="$(mktemp)"
+  ( set -a; . ./.env; set +a; exec ./bin/notehop ) >"$LOG" 2>&1 &
   TESTPID=$!
   UP=0; for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
     if curl -fsS "http://127.0.0.1:$PORT/healthz" >/dev/null 2>&1; then UP=1; break; fi
@@ -537,7 +639,8 @@ if [ "$DRY" = 0 ] && [ "$RUN" != docker ] && have curl; then
     sleep 1
   done
   kill "$TESTPID" 2>/dev/null || true; wait "$TESTPID" 2>/dev/null || true
-  if [ "$UP" = 1 ]; then ok "NoteHop started and answered on port $PORT"; else bad "It did not answer. Log: /tmp/notehop-selftest.log"; tail -5 /tmp/notehop-selftest.log >&2; exit 1; fi
+  if [ "$UP" = 1 ]; then ok "NoteHop started and answered on port $PORT"; else bad "It did not answer. Log: $LOG"; tail -5 "$LOG" >&2; exit 1; fi
+  rm -f "$LOG"
 fi
 
 hdr "Done"
@@ -545,7 +648,7 @@ if [ "$DRY" = 1 ]; then ok "Dry run finished: nothing was installed"; else ok "N
 say ""
 case "$RUN" in
   foreground) say "  ${B}Start it:${Z}   cd $DIR && ./start.sh" ;;
-  systemd)    say "  ${B}Run it as a service:${Z}"; say "    sudo cp $DIR/deploy/generated/notehop.service /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now notehop" ;;
+  systemd)    say "  ${B}Run it as a service:${Z}"; say "    sudo cp $DIR/deploy/generated/notehop.service /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable notehop && sudo systemctl restart notehop" ;;
   docker)     say "  ${B}Start it:${Z}   cd $DIR && docker compose -f compose.local.yml up -d --build" ;;
   none)       say "  ${B}Start it:${Z}   cd $DIR && ./start.sh   ${D}(or run bin/notehop with the variables in .env)${Z}" ;;
 esac
