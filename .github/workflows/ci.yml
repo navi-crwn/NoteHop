@@ -17,6 +17,8 @@ jobs:
       - run: make build
       - name: Installing and updating stop without a good copy of the database
         run: bash scripts/check-update-backup.sh
+      - name: A fresh install with Docker comes up
+        run: bash scripts/check-docker-install.sh
       - name: Changelog is plain and current
         run: python3 scripts/build-changelog.py --repo NoteHop --check && python3 -m unittest scripts/test_build_changelog.py
   e2e-web:
@@ -32,8 +34,8 @@ jobs:
       - run: go build -o "$RUNNER_TEMP/notehop" ./cmd/notehop
       - run: npm i --no-save playwright@1
       - run: npx playwright install --with-deps chromium
-      # Browser checks for web notes against a fresh server on an empty database.
-      - name: node scripts/e2e-web.js
+      # Browser checks for web notes, and for editing together with a cut connection, against a fresh server.
+      - name: node scripts/e2e-web.js and e2e-offline.js
         run: |
           "$RUNNER_TEMP/notehop" -addr 127.0.0.1:8090 -db "$RUNNER_TEMP/e2e.db" &
           SERVER=$!
@@ -41,3 +43,4 @@ jobs:
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:8090/ -o /dev/null && break; sleep 1; done
           curl -sf http://127.0.0.1:8090/ -o /dev/null || { echo "server did not start" >&2; exit 1; }
           NOTEHOP_URL=http://127.0.0.1:8090 node scripts/e2e-web.js
+          NOTEHOP_URL=http://127.0.0.1:8090 node scripts/e2e-offline.js

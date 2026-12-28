@@ -58,7 +58,7 @@
         {
           "type": "changed",
           "where": "My notes is one list",
-          "text": "Encrypted notes are now listed together with basic notes, each with a small lock. If your vault is locked in this browser, the page says how many private notes are waiting and offers Unlock, instead of \"No basic notes yet. Write the first one\". A new Private filter shows only the encrypted ones, and the Code, Snapshots and On this device filters are here too. The Vault page still lists only the encrypted notes."
+          "text": "Encrypted notes are now listed together with basic notes, each with a small lock. If your vault is locked in this browser, the page says how many private notes are waiting and offers Unlock, instead of \"No basic notes yet. Write the first one\". A new note started from here is private unless you choose otherwise, as everywhere else. A new Private filter shows only the encrypted ones, and the Code, Snapshots and On this device filters are here too. The Vault page still lists only the encrypted notes."
         },
         {
           "type": "changed",

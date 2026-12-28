@@ -24,7 +24,7 @@ curl -fsSL https://raw.githubusercontent.com/navi-crwn/NoteHop/main/install.sh |
 
 Options include `--yes` (accept every default), `--dry-run`, `--dir`, `--url`, `--port`, `--run foreground|systemd|docker|none` and `--hub existing|new` (join a HOP hub you already run, or install one together with NoteHop; `--hub standalone` is no longer offered). `./install.sh --help` lists them all.
 
-`./update.sh` copies the database into `backups/`, pulls the new code with `git pull --ff-only` and rebuilds. When the copy fails or is damaged it stops and changes nothing; `--no-backup` goes on without one. `./uninstall.sh` removes the program and keeps `.env`, the data folder and `backups/`; `--purge` deletes those as well after you type the site name.
+`./update.sh` copies the database into `backups/`, pulls the new code with `git pull --ff-only` and rebuilds. When the copy fails or is damaged, or when it cannot tell where the database is (a Docker volume that `compose.local.yml` does not name as a folder), it stops and changes nothing; `--no-backup` goes on without one. `./uninstall.sh` removes the program and keeps `.env`, the data folder and `backups/`; `--purge` deletes those as well after you type the site name.
 
 The rest of this guide covers the other route: a Linux VPS with systemd and a reverse proxy, using `deploy/install.sh`.
 
