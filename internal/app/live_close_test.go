@@ -98,6 +98,42 @@ func TestLiveRevokedLinkClosesOnlyThatLink(t *testing.T) {
 	writer.c.Close(websocket.StatusNormalClosure, "done")
 }
 
+// Whoever opens a note with its second password gets a live room like everybody else, but never the one with the real
+// text in it, and cannot write there. Without a room the page had no live bar and tried again for ever, which gave it away.
+func TestLiveDecoyHasItsOwnRoom(t *testing.T) {
+	a, _, c := newAppDB(t)
+	decoy := key()
+	n := c.create(map[string]any{"mode": "edit", "password": true, "salt": key()[:22],
+		"decoy": map[string]any{"content": fakeCipher("harmless"), "write": decoy}})
+	_, hello := dialLive(t, c, n.token, n.write, n.admin)
+	if hello == nil {
+		t.Fatal("the owner did not join")
+	}
+	fake, hello := dialLive(t, c, n.token, decoy, n.admin)
+	if hello == nil || hello["w"] != false || len(hello["peers"].([]any)) != 0 {
+		t.Fatalf("second password: %v", hello)
+	}
+	if got := a.live.count(); got != 2 {
+		t.Fatalf("rooms: %d, want 2", got)
+	}
+	if rooms := a.live.snapshot(); len(rooms) != 1 || rooms[0].note < 1 || rooms[0].peers != 2 {
+		t.Fatalf("the control center sees %+v, want one note with two people", rooms)
+	}
+	// What the link allows is told to the real password only: the fake text opens as view only.
+	if _, m, _ := c.do("GET", "/api/n/"+n.token, nil, nil); m["mode"] != "read" {
+		t.Fatalf("before the password the link says it is %v", m["mode"])
+	}
+	if _, m, _ := c.do("GET", "/api/n/"+n.token, nil, map[string]string{"X-Write": n.write}); m["mode"] != "edit" {
+		t.Fatalf("with the password the link says it is %v", m["mode"])
+	}
+	if code, _, raw := c.do("DELETE", "/api/n/"+n.token+"/decoy", nil, map[string]string{"X-Admin": n.admin}); code != http.StatusOK {
+		t.Fatalf("remove: %d %s", code, raw)
+	}
+	if !fake.serverClosed() {
+		t.Fatal("still connected after the second password was removed")
+	}
+}
+
 // Expiry has no request to hook into: the janitor's first pass must do it, and
 // leave rooms of notes that are still valid alone.
 func TestLiveJanitorClosesExpiredRoomOnly(t *testing.T) {

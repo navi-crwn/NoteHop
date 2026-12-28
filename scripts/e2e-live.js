@@ -124,6 +124,25 @@ const wait = (p, fn, arg, t) => p.waitForFunction(fn, arg, { timeout: t || 10000
     const view = await rd.textContent('#n-view');
     ok('reader: opened PIN block stays open after live redraw', view.includes('kode 4321'));
     ok('reader: revealed burn block stays visible after live redraw', view.includes('sandi 5150'));
+
+    // A second password: nothing on the page may differ from what the first one shows on a "view only" link.
+    const o = await page(b);
+    await o.goto(BASE + '/new'); await o.fill('#title', 'Surat'); await o.fill('.ed-src', 'teks asli'); await pickMode(o, 'edit');
+    await o.evaluate(() => { for (const f of ['password', 'decoy']) { const x = document.querySelector(`[data-feature=${f}]`); if (!x.checked) x.click(); } });
+    const put = (sel, v) => o.evaluate(([s, t]) => { const x = document.querySelector(s); x.value = t; x.dispatchEvent(new Event('input', { bubbles: true })); }, [sel, v]);
+    await put('#password', 'kunci asli 1'); await put('#decoy-password', 'kunci palsu 2'); await put('#decoy-text', 'teks biasa');
+    await o.click('#create'); await o.waitForURL(/#k=/, { timeout: 20000 }); await o.waitForSelector('#note:not(.hide), .pw-form');
+    const forced = async pw => {
+      const q = await page(b); await q.goto(o.url().replace(/&a=[^&]*/, '').replace(/&edit=1/, '')); await q.waitForSelector('.pw-form');
+      const before = await q.evaluate(() => document.body.outerHTML.match(/<body[^>]*>/)[0]);
+      await q.fill('.pw-form input', pw); await q.click('.pw-form button'); await q.waitForSelector('#note:not(.hide)', { timeout: 20000 }); await q.waitForTimeout(3500);
+      return { q, before, text: await q.textContent('#n-view').catch(() => ''), bar: await q.evaluate(() => { const l = document.querySelector('#live-bar'); return l.classList.contains('hide') ? '' : l.innerText; }), page: await q.evaluate(() => document.querySelector('#note').innerText) };
+    };
+    const fake = await forced('kunci palsu 2');
+    ok('second password: the fake text, with a live bar as any note has', fake.text.includes('teks biasa') && /^Live/.test(fake.bar.trim()), fake.bar.replace(/\s+/g, ' '));
+    ok('second password: the page does not say beforehand what the link allows', !/data-mode/.test(fake.before), fake.before.slice(0, 120));
+    const real = await forced('kunci asli 1');
+    ok('first password: the editable text', /teks asli/.test(real.text + await real.q.evaluate(() => (document.querySelector('.ed-src') || {}).value || '')), real.bar.replace(/\s+/g, ' '));
   } catch (e) {
     ok('FATAL', false, e.message.split('\n').slice(0, 3).join(' | '));
   } finally {

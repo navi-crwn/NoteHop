@@ -368,7 +368,6 @@ type pageData struct {
 	Canonical     string         // an indexable page's own address (pages.go); empty on every other page
 	WebApp        map[string]any // home page: structured data for search engines
 	Token         string
-	Mode          string
 	SSO           bool // show "Continue with <SSOName>"
 	SSOName       string
 	Hub           string   // the account server, when SSO is on: the family sidebar opens other apps through its launcher
@@ -564,7 +563,7 @@ func (a *App) profileOrNote(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) notePage(w http.ResponseWriter, r *http.Request, tok string) {
-	n, l, err := a.noteByLink(tok)
+	n, _, err := a.noteByLink(tok)
 	if err != nil {
 		a.notFound(w, r)
 		return
@@ -578,7 +577,7 @@ func (a *App) notePage(w http.ResponseWriter, r *http.Request, tok string) {
 	// The page is only a shell: content is fetched (and, for burn notes,
 	// counted) by script after the reader confirms, so link previews from
 	// chat apps never use up a view.
-	a.render(w, r, http.StatusOK, "note", pageData{Title: title, Desc: desc, Token: tok, Mode: l.Mode, NoIndex: true,
+	a.render(w, r, http.StatusOK, "note", pageData{Title: title, Desc: desc, Token: tok, NoIndex: true,
 		Warning: n.ContentWarning, WarningReason: n.WarningReason, GatePassed: !n.HasWarning() || a.hasGatePassed(r, tok), Encrypted: n.Encrypted})
 }
 

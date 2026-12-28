@@ -48,6 +48,13 @@ type liveRoom struct {
 	peers map[int]*livePeer
 }
 
+// decoyRoom is the room of the people who opened a note with its second password. They see each other, as in any note,
+// and never the people who have the real text: without a room the page had no live bar and kept trying to connect.
+func decoyRoom(note int64) int64 { return -note }
+
+// noteOf is the note a room belongs to.
+func noteOf(room int64) int64 { return max(room, -room) }
+
 type liveHub struct {
 	mu    sync.Mutex
 	seq   int
@@ -119,7 +126,9 @@ func (h *liveHub) closePeers(note int64, match func(*livePeer) bool) {
 
 // closeLink drops the connections that came in through a revoked access link.
 func (h *liveHub) closeLink(note int64, token string) {
-	h.closePeers(note, func(p *livePeer) bool { return p.token == token })
+	for _, room := range []int64{note, decoyRoom(note)} {
+		h.closePeers(room, func(p *livePeer) bool { return p.token == token })
+	}
 }
 
 // dropGone closes every room whose note gone reports as deleted or expired.
@@ -127,6 +136,7 @@ func (h *liveHub) dropGone(gone func(note int64) bool) {
 	for _, ri := range h.snapshot() {
 		if gone(ri.note) {
 			h.closePeers(ri.note, nil)
+			h.closePeers(decoyRoom(ri.note), nil)
 		}
 	}
 }
@@ -152,11 +162,15 @@ func (h *liveHub) snapshot() []liveRoomInfo {
 		rooms[k] = v
 	}
 	h.mu.Unlock()
-	out := make([]liveRoomInfo, 0, len(rooms))
-	for note, r := range rooms {
+	people := make(map[int64]int, len(rooms))
+	for room, r := range rooms {
 		r.mu.Lock()
-		out = append(out, liveRoomInfo{note: note, peers: len(r.peers)})
+		people[noteOf(room)] += len(r.peers)
 		r.mu.Unlock()
+	}
+	out := make([]liveRoomInfo, 0, len(people))
+	for note, n := range people {
+		out = append(out, liveRoomInfo{note: note, peers: n})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].note < out[j].note })
 	return out
@@ -266,21 +280,26 @@ func (a *App) apiLive(w http.ResponseWriter, r *http.Request) {
 		c.Close(websocket.StatusPolicyViolation, "denied")
 		return
 	}
+	// The second password: a room of its own, read only, also on the owner's link.
+	roomID, decoy := n.ID, !x.write && n.Password && a.decoyProof(n, auth.Write)
+	if decoy {
+		roomID, x.admin = decoyRoom(n.ID), false
+	}
 	if !a.meta(r, x).GatePassed {
 		c.Close(websocket.StatusPolicyViolation, "content warning")
 		return
 	}
-	if !x.write || (!x.admin && runBeforeRead(n, time.Now(), x.ip) != nil) {
+	if !(x.write || decoy) || (!x.admin && runBeforeRead(n, time.Now(), x.ip) != nil) {
 		c.Close(websocket.StatusPolicyViolation, "denied")
 		return
 	}
 	canWrite := func() bool {
-		return x.can(modeEdit) && (x.admin || runBeforeWrite(x.note, time.Now(), x.ip) == nil)
+		return !decoy && x.can(modeEdit) && (x.admin || runBeforeWrite(x.note, time.Now(), x.ip) == nil)
 	}
 
 	write := canWrite() && (auth.Ed == nil || *auth.Ed)
 	p := &livePeer{token: x.link.Token, write: write, saves: write && auth.Ed != nil, admin: x.admin, send: make(chan []byte, 256), cancel: cancel}
-	room, others, ok := a.live.join(n.ID, p)
+	room, others, ok := a.live.join(roomID, p)
 	if !ok {
 		c.Close(websocket.StatusTryAgainLater, "full")
 		return
@@ -288,12 +307,12 @@ func (a *App) apiLive(w http.ResponseWriter, r *http.Request) {
 	// The note or this link can be deleted between the checks above and the
 	// join, after any close already ran. Look once more now that we are in.
 	if _, _, err := a.noteByLink(x.link.Token); err != nil {
-		a.live.leave(n.ID, room, p)
+		a.live.leave(roomID, room, p)
 		c.Close(websocket.StatusPolicyViolation, "gone")
 		return
 	}
 	defer func() {
-		a.live.leave(n.ID, room, p)
+		a.live.leave(roomID, room, p)
 		room.broadcast(p.id, mustJSON(map[string]any{"t": "leave", "id": p.id}))
 	}()
 	p.send <- mustJSON(map[string]any{"t": "hello", "id": p.id, "w": p.write, "peers": info(others)})
