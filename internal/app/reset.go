@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"log"
 	"time"
 
@@ -21,24 +22,42 @@ var recurringReset = feature{
 			return err
 		}
 		for _, n := range notes {
-			cfg := parseConfig(n.Config)
-			if cfg.Reset == "" || cfg.ResetAt == 0 || cfg.ResetAt > now.Unix() || n.Frozen {
+			if n.Frozen {
 				continue
 			}
-			if err := d.ResetChecks(n.ID); err != nil {
+			if err := resetTicks(d, n.ID, now); err != nil {
 				return err
 			}
-			cfg.ResetAt = nextReset(cfg.Reset, time.Unix(cfg.ResetAt, 0))
-			for cfg.ResetAt <= now.Unix() { // the server was down for a while
-				cfg.ResetAt = nextReset(cfg.Reset, time.Unix(cfg.ResetAt, 0))
-			}
-			if err := d.SetConfig(n.ID, cfg.String()); err != nil {
-				return err
-			}
-			log.Printf("reset checklist of note %d", n.ID)
 		}
 		return nil
 	},
+}
+
+func resetTicks(d *db.DB, id int64, now time.Time) error {
+	current, unlock, err := d.LockConfig(id)
+	defer unlock()
+	if errors.Is(err, db.ErrNotFound) { // deleted a moment ago
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	cfg := parseConfig(current)
+	if cfg.Reset == "" || cfg.ResetAt == 0 || cfg.ResetAt > now.Unix() {
+		return nil
+	}
+	if err := d.ResetChecks(id); err != nil {
+		return err
+	}
+	cfg.ResetAt = nextReset(cfg.Reset, time.Unix(cfg.ResetAt, 0))
+	for cfg.ResetAt <= now.Unix() { // the server was down for a while
+		cfg.ResetAt = nextReset(cfg.Reset, time.Unix(cfg.ResetAt, 0))
+	}
+	if err := d.SetConfig(id, cfg.String()); err != nil {
+		return err
+	}
+	log.Printf("reset checklist of note %d", id)
+	return nil
 }
 
 func nextReset(every string, from time.Time) int64 {

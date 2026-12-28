@@ -11,6 +11,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -23,7 +24,10 @@ var (
 	ErrLastLink = errors.New("a note needs at least one link")
 )
 
-type DB struct{ *sql.DB }
+type DB struct {
+	*sql.DB
+	cfgMu sync.Mutex // see LockConfig
+}
 
 const schema = `
 CREATE TABLE IF NOT EXISTS users (
@@ -93,7 +97,7 @@ func Open(path string) (*DB, error) {
 		sdb.Close()
 		return nil, err
 	}
-	d := &DB{sdb}
+	d := &DB{DB: sdb}
 	if err := d.migrate(); err != nil {
 		sdb.Close()
 		return nil, err
@@ -1116,7 +1120,19 @@ func (d *DB) Backup(path string) error {
 	return nil
 }
 
-// SetConfig replaces a note's feature settings (JSON). Its fixed copies follow
+// LockConfig returns a note's feature settings for a caller that changes some of them and writes all of them
+// back with SetConfig. Until unlock is called nobody else can do the same, so no change gets lost in between.
+// unlock is never nil.
+func (d *DB) LockConfig(id int64) (config string, unlock func(), err error) {
+	d.cfgMu.Lock()
+	err = d.QueryRow(`SELECT config FROM notes WHERE id = ?`, id).Scan(&config)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = ErrNotFound
+	}
+	return config, d.cfgMu.Unlock, err
+}
+
+// SetConfig replaces a note's feature settings (JSON). Use it between LockConfig and unlock. Its fixed copies follow
 // what it says about who may read it and when.
 func (d *DB) SetConfig(id int64, config string) error {
 	tx, err := d.Begin()

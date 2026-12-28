@@ -260,7 +260,12 @@ func (a *App) noteAction(n *db.Note, q actionReq) (map[string]any, error) {
 	case "allow_inbox":
 		return map[string]any{"id": id, "inbox_allowed": true}, a.db.BlockInbox(n.ID, false)
 	case "disable_watch":
-		cfg := parseConfig(n.Config)
+		current, unlock, err := a.db.LockConfig(n.ID)
+		defer unlock()
+		if err != nil {
+			return nil, err
+		}
+		cfg := parseConfig(current)
 		cfg.Watch, cfg.WatchKey = "", ""
 		return map[string]any{"id": id, "watch": false}, a.db.SetConfig(n.ID, cfg.String())
 	case "mark_nsfw":
