@@ -1116,7 +1116,7 @@
   "privacy.s2_h": "O que guardamos",
   "privacy.s3": "Seu endereço IP é usado para limitar abusos (limites de uso e limites de rede que você define) e aparece em logs do servidor guardados por pouco tempo. Não vendemos dados e não usamos anúncios nem rastreadores de terceiros. Quando o site está conectado a um hub do HOP ID, o servidor (e não o seu navegador) pede a esse hub os anúncios públicos mais ou menos a cada cinco minutos; esse pedido não leva nada sobre você nem sobre seus visitantes. Seu navegador carrega fontes e diálogos de hel.ink; esse site vê seu endereço IP, mas não qual nota você abre.",
   "privacy.s3_h": "Endereços IP",
-  "privacy.s4": "Um cookie mantém você conectado. Outros lembram seu idioma, seu tema e suas cores, que você aceitou um aviso de conteúdo e, por alguns minutos, um login em andamento. Seu navegador também guarda no seu dispositivo seus links de dono, rascunhos de configurações e cópias offline; você pode apagá-los quando quiser.",
+  "privacy.s4": "Um cookie mantém você conectado. Outros lembram seu idioma, seu tema e suas cores, que você aceitou um aviso de conteúdo por alguns minutos, um login em andamento e, depois que você sai em outro app HOP, que este navegador ainda precisa esquecer a chave do seu cofre. Seu navegador também guarda no seu dispositivo seus links de dono, rascunhos de configurações e cópias offline; você pode apagá-los quando quiser.",
   "privacy.s4_h": "Cookies e seu dispositivo",
   "privacy.s5": "Notas básicas, SSH, a API simulada, a caixa de entrada e o bot do Telegram significam que o servidor vê esse texto. Eles são marcados no app e explicados nas <a href=\"/faq\">perguntas frequentes</a>.",
   "privacy.s5_h": "Recursos em que o servidor vê o texto",

@@ -302,6 +302,10 @@ func TestSSOChainedLogout(t *testing.T) {
 			t.Fatal(err)
 		}
 		res.Body.Close()
+		// The browser learns once that it has to forget the account's keys; somebody without a session gets no cookie.
+		if told := strings.Contains(strings.Join(res.Header.Values("Set-Cookie"), "\n"), outCookie+"=1"); told != (tc.next == "https://bio.accounts.test/x") {
+			t.Fatalf("next=%q: sign-out cookie %v", tc.next, told)
+		}
 		if res.StatusCode != http.StatusSeeOther || res.Header.Get("Location") != tc.want {
 			t.Fatalf("next=%q: %d %q, want %q", tc.next, res.StatusCode, res.Header.Get("Location"), tc.want)
 		}

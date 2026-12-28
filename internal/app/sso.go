@@ -25,7 +25,10 @@ import (
 // server's user id. Since NoteHop never sees that password, the vault key
 // for the dashboard comes from a separate phrase (see apiVault).
 
-const ssoCookie = "nh_sso"
+const (
+	ssoCookie = "nh_sso"
+	outCookie = "nh_out" // signed out by the hub, see ssoLogout
+)
 
 type ssoTicket struct {
 	Sub      string   `json:"sub"`
@@ -512,6 +515,10 @@ func (a *App) ssoLogout(w http.ResponseWriter, r *http.Request) {
 	}
 	switch r.Header.Get("Sec-Fetch-Site") {
 	case "", "same-site":
+		if _, err := r.Cookie(sessionCookie); err == nil {
+			// No page of ours opens here: this tells the next one to forget the account's keys (app.js reads and clears it).
+			http.SetCookie(w, &http.Cookie{Name: outCookie, Value: "1", Path: "/", MaxAge: 30 * 86400, Secure: a.cfg.SecureCookies, SameSite: http.SameSiteLaxMode})
+		}
 		a.endSession(w, r)
 	default:
 		if c, err := r.Cookie(sessionCookie); err == nil {

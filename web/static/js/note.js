@@ -8,6 +8,7 @@
   var token = document.body.dataset.token;
   var frag = new URLSearchParams(location.hash.slice(1));
   var K = frag.get('k'), A = frag.get('a'), isNew = frag.get('new') === '1', wantsEdit = frag.get('edit') === '1';
+  if (NH.closedToYou()) { location.replace('/login'); return; }
   if (isNew || wantsEdit) { // said once by the page that led here; never part of the address people copy
     frag.delete('new');
     frag.delete('edit');
@@ -380,6 +381,7 @@
     NH.$$('[data-admin]').forEach(function (b) { b.classList.toggle('hide', !m.admin); });
     if (m.frozen) $('#act-freeze').classList.add('hide');
     $('#act-delete').classList.toggle('hide', !(m.admin || m.owned));
+    if (m.owned) NH.markOwn();
     if (!m.encrypted) { var raw = $('#act-raw'); raw.href = '/raw/' + encodeURIComponent(token); raw.classList.remove('hide'); }
     if (burned) NH.$$('#n-actions .btn').forEach(function (b) { if (b.id !== 'act-copy') b.classList.add('hide'); });
 
@@ -757,6 +759,19 @@
       });
     });
   }
+
+  // Before the page goes because the account signed out: what is written is saved first, and stays here if it cannot be.
+  NH.finishWork = function () {
+    return new Promise(function (done, stay) {
+      var until = Date.now() + 8000;
+      (function check() {
+        if (!S.dirty && !S.saving) return done();
+        if (Date.now() > until) return stay();
+        if (S.dirty && !S.saving && ed) saveNow();
+        setTimeout(check, 200);
+      })();
+    });
+  };
 
   function poll() {
     if (document.hidden || S.saving) return;
