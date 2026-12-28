@@ -217,7 +217,10 @@ hub_join_backup() {
   [ "${JOINING:-0}" = 1 ] && [ "$DRY" = 0 ] && [ -n "${JOIN_DB:-}" ] && [ -f "$JOIN_DB" ] || return 0
   mkdir -p backups && chmod 700 backups
   local out; out="backups/$HOP_SLUG-before-hub-$(date +%Y%m%d-%H%M%S).db"
-  if have sqlite3; then sqlite3 "$JOIN_DB" ".backup '$out'"; else cp "$JOIN_DB" "$out"; fi && chmod 600 "$out" && ok "Database copied to $out before joining the hub"
+  if have sqlite3; then sqlite3 "$JOIN_DB" ".backup '$out'"; else cp -p "$JOIN_DB" "$out" && { [ ! -f "$JOIN_DB-wal" ] || cp -p "$JOIN_DB-wal" "$out-wal"; }; fi \
+    || { rm -f "$out" "$out-wal"; die "The database could not be copied to backups/, so this stopped before joining the hub. Free some space or check the permissions, then run this again."; }
+  chmod 600 "$out"; [ ! -f "$out-wal" ] || chmod 600 "$out-wal"
+  ok "Database copied to $out before joining the hub"
 }
 # HUB=new: install the hub (or use the one that is there), without its own app checklist.
 hub_install_new() {
