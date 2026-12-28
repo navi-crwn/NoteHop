@@ -85,6 +85,7 @@ What changed in NoteHop, newest first, written for the people who use it.
 - **SSH: a note that opens later says when.** The answer was an internal name.
 - **Installing on your own server: the nginx example sends pages compressed.** The page for a new note is about 220 KB instead of 716.
 - **Installing on your own server: no empty database when a disk is not connected.** When the .env names a database that is not there, install.sh and update.sh say so and ask first. With --yes they stop.
+- **Installing on your own server: a changed setting reaches the right line.** With a comment above it that begins with the same name, install.sh wrote over the comment and the old value stayed in use.
 - **Installing on your own server: a hub whose .env you may not read.** install.sh ended without a word. It says now which file it cannot read.
 - **Installing on your own server: running install.sh again keeps everything.** It started to install a second hub, and it did not read some values in .env back the way it wrote them. Now the hub, name, address, port, data and the way NoteHop runs stay as they are. It never starts with an empty database next to an existing one without asking.
 - **Installing on your own server: a site name may have any character.** With an apostrophe or an ampersand in the name the server did not start.
