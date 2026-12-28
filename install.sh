@@ -8,6 +8,8 @@ JOIN_NOTE='People then sign in with HOP ID. Accounts made with a NoteHop passwor
 but they are not linked to a HOP ID: someone who signs in with HOP ID gets a new, empty NoteHop account.'
 # ---------------------------------------------------------------------------
 # Shared helpers (the same in every HOP installer). Plain bash 3.2+, no extras.
+# With pipefail a reader that stops early (grep -q, head) can make a good pipe fail: the writer is cut off. So the
+# readers here read to the end.
 # ---------------------------------------------------------------------------
 set -eu
 set -o pipefail
@@ -83,7 +85,7 @@ confirm() {
 }
 # proceed "Question": like confirm (default no), but --yes means yes. For steps the person asked for by name.
 proceed() { [ "$YES" = 1 ] && return 0; confirm "$1" n; }
-rand_hex() { if have openssl; then openssl rand -hex "$1"; else LC_ALL=C tr -dc 'a-f0-9' </dev/urandom | head -c $(( $1 * 2 )); fi; }
+rand_hex() { if have openssl; then openssl rand -hex "$1"; else od -An -N"$1" -tx1 /dev/urandom | tr -d ' \n'; fi; }
 
 # set_env FILE KEY VALUE: replace "KEY=", else "#KEY=", else append. A line in use comes before one behind a #: that one
 # can be a sentence about the setting. (A real tab in the pattern: older versions of mawk do not know [[:space:]].)
@@ -112,13 +114,13 @@ set_env() {
 get_env() {
   [ -f "$1" ] || return 0
   [ -r "$1" ] || die "$1 cannot be read by the user $(id -un). Run this as the user it belongs to."
-  sed -n "s/^$2=//p" "$1" 2>/dev/null | head -1 | sed -e "s/^'\(.*\)'\$/\1/" -e '/^"/!b' -e 's/^"//; s/"$//; s/\\\(["$\\`]\)/\1/g'
+  sed -n "/^$2=/{s///p;q;}" "$1" 2>/dev/null | sed -e "s/^'\(.*\)'\$/\1/" -e '/^"/!b' -e 's/^"//; s/"$//; s/\\\(["$\\`]\)/\1/g'
 }
 
 port_free() {
   (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null && return 1   # somebody answers; lsof does not show what other users run
   if have lsof; then ! lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1
-  elif have ss; then ! ss -ltn "sport = :$1" 2>/dev/null | grep -q LISTEN
+  elif have ss; then ! ss -ltn "sport = :$1" 2>/dev/null | grep LISTEN >/dev/null
   else ! (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; fi
 }
 free_port() { local p="$1"; while ! port_free "$p"; do p=$((p + 1)); done; echo "$p"; }
@@ -266,7 +268,7 @@ hub_register() {
   local here; here="$(pwd)"
   if [ "$DRY" = 1 ]; then say "   (dry run) cd $(q "$HUB_DIR") && $PHP_BIN artisan hop:app-add $HOP_SLUG --url $URL --dir $(q "$here") --port $PORT --print-secret"; return 0; fi
   have "$PHP_BIN" || die "PHP ($PHP_BIN) is needed to add $APP to the hub in $HUB_DIR."
-  (cd "$HUB_DIR" && "$PHP_BIN" artisan list --raw 2>/dev/null | grep -q '^hop:app-add ') \
+  (cd "$HUB_DIR" && "$PHP_BIN" artisan list --raw 2>/dev/null | grep '^hop:app-add ' >/dev/null) \
     || die "The hub in $HUB_DIR is too old to add apps by itself. Update it first:  cd $(q "$HUB_DIR") && ./update.sh   (then run this again)"
   local s
   s="$(cd "$HUB_DIR" && "$PHP_BIN" artisan hop:app-add "$HOP_SLUG" --url "$URL" --dir "$here" --port "$PORT" --print-secret)" \
@@ -347,7 +349,7 @@ find_db() {
   FOUND_DB="$(get_env "$1/.env" NOTEHOP_DB)"
   if [ -z "$FOUND_DB" ]; then if [ -f "$1/compose.local.yml" ]; then FOUND_DB=/data/notehop.db; else FOUND_DB=notehop.db; fi; fi   # the server's own defaults
   case "$FOUND_DB" in /data/*)
-    mnt="$(sed -n 's#.*"\(.*\):/data".*#\1#p' "$1/compose.local.yml" 2>/dev/null | head -1)" || mnt=""
+    mnt="$(sed -n '/".*:\/data"/{s#.*"\(.*\):/data".*#\1#p;q;}' "$1/compose.local.yml" 2>/dev/null)" || mnt=""
     if [ -n "$mnt" ]; then FOUND_DB="$mnt/${FOUND_DB#/data/}"; else DB_UNSURE=1; fi ;;
   esac
   case "$FOUND_DB" in /*) ;; *) FOUND_DB="$1/${FOUND_DB#./}" ;; esac
@@ -411,7 +413,7 @@ say "${D}Free and open source. Nothing is sent anywhere; this script only runs o
 hdr "Checking this computer"
 PROBLEMS=0
 need() { bad "$1"; say "     ${D}$2${Z}"; PROBLEMS=$((PROBLEMS + 1)); }
-GOWANT="$(sed -n 's/^go \([0-9.]*\).*/\1/p' "$SELF_DIR/go.mod" 2>/dev/null | head -1 || true)"; GOWANT="${GOWANT:-1.27}"
+GOWANT="$(sed -n 's/^go \([0-9.]*\).*/\1/p' "$SELF_DIR/go.mod" 2>/dev/null | sed -n 1p || true)"; GOWANT="${GOWANT:-1.27}"
 HAVE_GO=0; HAVE_DOCKER=0
 if have go; then
   GOV="$(go env GOVERSION 2>/dev/null | sed 's/^go//')"
@@ -437,7 +439,7 @@ if [ -f "$DIR/.env" ]; then
   old() { get_env "$DIR/.env" "$1"; }
   OLD_URL="$(old NOTEHOP_BASE_URL)"; OLD_URL="${OLD_URL%/}"; NAME="${NAME:-$(old NOTEHOP_SITE)}"
   if [ -f "$DIR/compose.local.yml" ]; then
-    OLD_RUN=docker; OLD_BIND="$(sed -n 's/^ *- *"*\([0-9.:]*\):8080"*.*/\1/p' "$DIR/compose.local.yml" | head -1)"
+    OLD_RUN=docker; OLD_BIND="$(sed -n 's/^ *- *"*\([0-9.:]*\):8080"*.*/\1/p' "$DIR/compose.local.yml" | sed -n 1p)"
     OLD_PORT="${OLD_BIND##*:}"; OLD_BIND="${OLD_BIND%"$OLD_PORT"}"
   else
     OLD_RUN=foreground; [ -f "$DIR/deploy/generated/notehop.service" ] && OLD_RUN=systemd
@@ -545,7 +547,7 @@ else KEEP_ENV=0; fi
 # put KEY VALUE: a line that is right already stays as it is written, unless start.sh cannot read it (older installers
 # wrote a name like Bob's without quotes).
 put() {
-  case "$(sed -n "s/^$1=//p" .env | head -1)" in
+  case "$(sed -n "s/^$1=//p" .env | sed -n 1p)" in
     [\"\']*|'') ;;
     *[!A-Za-z0-9_./:@%+,=-]*) set_env .env "$1" "$2"; return ;;
   esac
