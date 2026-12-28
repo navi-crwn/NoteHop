@@ -134,13 +134,20 @@ Encrypted notes stay encrypted in the backup; their keys exist only in the links
 
 ### Inbox messages that no longer open
 
-Up to version 1.7.0, switching the inbox of a note off, or off and on, deleted the key to the messages it already had. The note then shows that they can't be opened. A backup made before that still has the key, and this brings it back (the service can keep running):
+Up to version 1.7.0, switching the inbox of a note off, or off and on, deleted the key to the messages it already had. The note then says in their place that they can't be opened. A backup made before that still has the key, and `notehop rescue-inbox` copies it back. Update and start NoteHop first, then look at what can be saved:
 
 ```bash
-sudo -u notehop sh -c 'cd /var/lib/notehop && notehop rescue-inbox -db notehop.db $(ls backups/*.db.gz backups/*.db 2>/dev/null)'
+sudo -u notehop sh -c 'cd /var/lib/notehop && notehop rescue-inbox -db notehop.db -dry-run $(ls backups/*.db.gz backups/*.db 2>/dev/null)'
 ```
 
-Run it soon after updating: daily backups are deleted after 14 days. The keys in the backup are locked with the key in each note's link, so the command reads no messages. It changes nothing else, and running it twice does no harm.
+Run the same line without `-dry-run` to do it. The service can keep running.
+
+- It reads the inbox keys in each backup, and the number, date and owner-key hash of the notes they belong to. The keys are locked with the key in each note's link, so the command cannot read a message.
+- It adds the missing keys to notes that still exist and to their fixed copies. It changes nothing else: no texts, links or settings, and the backups stay as they are. A second run finds nothing more to do.
+- A backup that cannot be read is named and skipped, and the command then ends with status 1.
+- At the end it says how many messages are known to have no key. Give it older backups if you have them. A message whose key is in no backup stays unreadable; the owner of the note can delete it there.
+
+Do this soon after updating and keep every backup until then: daily backups are deleted after 14 days, and they can be the only place that still has a key.
 
 ## 7. Optional: single sign-on with your own account server
 

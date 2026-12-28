@@ -1,9 +1,11 @@
 package main
 
 import (
+	"bytes"
 	"compress/gzip"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/navi-crwn/NoteHop/internal/db"
@@ -45,13 +47,28 @@ func TestRescueFromCompressedBackup(t *testing.T) {
 	// What the older version did when the inbox was switched off.
 	d.Exec(`DELETE FROM inboxes`)
 	d.Exec(`DELETE FROM inbox_keys`)
-	if k, err := rescueFrom(d, copyDB+".gz"); err != nil || k != 1 {
-		t.Fatalf("rescued %d %v", k, err)
+	junk := filepath.Join(dir, "junk.db")
+	os.WriteFile(junk, []byte("this is not a database, but it is long enough to be looked at"), 0o600)
+	var out bytes.Buffer
+	run := func(dry bool, paths ...string) (string, bool) {
+		out.Reset()
+		ok := rescueAll(&out, d, paths, dry)
+		return out.String(), ok
+	}
+	if s, ok := run(true, copyDB+".gz"); !ok || !strings.Contains(s, "keys that can be brought back: 1") || !strings.Contains(s, "nothing was changed") {
+		t.Fatalf("dry run: %v %s", ok, s)
+	}
+	if keys, _ := d.InboxKeys(n.ID); len(keys) != 0 {
+		t.Fatal("the dry run changed something")
+	}
+	// A file that cannot be read does not stop the ones after it, and is reported.
+	if s, ok := run(false, junk, filepath.Join(dir, "missing.db"), copyDB+".gz"); ok || strings.Count(s, "skipped") != 2 || !strings.Contains(s, "keys brought back: 1") {
+		t.Fatalf("with bad files: %v %s", ok, s)
 	}
 	if keys, _ := d.InboxKeys(n.ID); len(keys) != 1 || keys[0] != "sealed" {
 		t.Fatalf("keys: %v", keys)
 	}
-	if _, err := rescueFrom(d, filepath.Join(dir, "missing.db")); err == nil {
-		t.Fatal("a file that is not there was accepted")
+	if s, ok := run(false, copyDB+".gz"); !ok || !strings.Contains(s, "keys brought back: 0") {
+		t.Fatalf("second run: %v %s", ok, s)
 	}
 }

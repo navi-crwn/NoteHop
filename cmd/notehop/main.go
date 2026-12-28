@@ -422,15 +422,16 @@ func takedown(args []string) {
 	}
 }
 
-// rescueInbox brings back inbox keys from a backup (db.RescueInboxKeys). The server may keep running.
+// rescueInbox brings back inbox keys from backups (internal/db/rescue.go). The service may keep running.
 func rescueInbox(args []string) {
 	fs := flag.NewFlagSet("rescue-inbox", flag.ExitOnError)
 	dbPath := fs.String("db", env("NOTEHOP_DB", "notehop.db"), "SQLite database file")
+	dry := fs.Bool("dry-run", false, "only say what would be brought back; change nothing")
 	fs.Usage = func() {
-		fmt.Fprintln(os.Stderr, "usage: notehop rescue-inbox [-db notehop.db] BACKUP.db[.gz] …")
+		fmt.Fprintln(os.Stderr, "usage: notehop rescue-inbox [-db notehop.db] [-dry-run] BACKUP.db[.gz] …")
 		fmt.Fprintln(os.Stderr, "Up to version 1.7.0, switching a note's inbox off or on again deleted the key to the messages it had.")
-		fmt.Fprintln(os.Stderr, "This takes the missing keys from backups made before that. They are locked with each note's own key:")
-		fmt.Fprintln(os.Stderr, "the messages open again for people with the note's link, and this command reads nothing.")
+		fmt.Fprintln(os.Stderr, "This copies the missing keys from backups made before that. They are locked with the key in each note's")
+		fmt.Fprintln(os.Stderr, "link, so no message is read here. Nothing else changes, and a second run finds nothing more to do.")
 		fs.PrintDefaults()
 	}
 	fs.Parse(args)
@@ -438,29 +439,55 @@ func rescueInbox(args []string) {
 		fs.Usage()
 		os.Exit(2)
 	}
-	d, err := db.Open(*dbPath)
+	d, err := db.OpenForRescue(*dbPath, !*dry)
 	if err != nil {
-		log.Fatalf("database: %v", err)
+		log.Fatalf("rescue-inbox: %s: %v", *dbPath, err)
 	}
-	defer d.Close()
-	total := 0
-	for _, path := range fs.Args() {
-		n, err := rescueFrom(d, path)
-		if err != nil {
-			log.Fatalf("rescue-inbox: %s: %v", path, err)
-		}
-		fmt.Printf("%s: %d keys brought back\n", path, n)
-		total += n
+	ok := rescueAll(os.Stdout, d, fs.Args(), *dry)
+	d.Close()
+	if !ok {
+		os.Exit(1)
 	}
-	fmt.Printf("done: %d\n", total)
 }
 
-func rescueFrom(d *db.DB, path string) (int, error) {
-	if !strings.HasSuffix(path, ".gz") {
-		if _, err := os.Stat(path); err != nil {
-			return 0, err
+// rescueAll goes through the backups. One that cannot be read is named and skipped, and the result is false.
+func rescueAll(w io.Writer, d *db.DB, paths []string, dry bool) bool {
+	ok, what := true, "keys brought back"
+	if dry {
+		what = "keys that can be brought back"
+	}
+	for _, path := range paths {
+		n, err := rescueFrom(d, path, dry)
+		if err != nil {
+			fmt.Fprintf(w, "%s: skipped, cannot be read: %v\n", path, err)
+			ok = false
+			continue
 		}
-		return d.RescueInboxKeys(path)
+		fmt.Fprintf(w, "%s: %s: %d\n", path, what, n)
+	}
+	if dry {
+		fmt.Fprintln(w, "Dry run: nothing was changed. A key that is in several backups is counted for each of them.")
+	}
+	notes, messages, err := d.InboxMessagesWithoutKey()
+	switch {
+	case err != nil:
+		fmt.Fprintf(w, "counting what is left: %v\n", err)
+		return false
+	case messages == 0:
+		fmt.Fprintln(w, "No message is known to be without its key.")
+	default:
+		now := "still"
+		if dry {
+			now = "now"
+		}
+		fmt.Fprintf(w, "Messages %s without a key: at least %d (in how many notes: %d). An older backup may have the key. Without one they stay unreadable: the note says so in their place, and its owner can delete them there.\n", now, messages, notes)
+	}
+	return ok
+}
+
+func rescueFrom(d *db.DB, path string, dry bool) (int, error) {
+	if !strings.HasSuffix(path, ".gz") {
+		return d.RescueInboxKeys(path, dry)
 	}
 	in, err := os.Open(path)
 	if err != nil {
@@ -484,5 +511,5 @@ func rescueFrom(d *db.DB, path string) (int, error) {
 	if _, err := io.Copy(out, z); err != nil {
 		return 0, err
 	}
-	return d.RescueInboxKeys(out.Name())
+	return d.RescueInboxKeys(out.Name(), dry)
 }

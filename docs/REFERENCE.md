@@ -89,7 +89,7 @@ notehop new -server https://… -public -slug monday-meeting note.md  # a basic 
 notehop get -accept-warning 'https://…'                              # a note with a content warning opens only with this
 notehop takedown -db notehop.db https://note.example.com/xxxx       # moderation: delete with its fixed copies + hold the link names for 365 days
 notehop takedown -db notehop.db -file FILE_ID                       # moderation: delete one attachment
-notehop rescue-inbox -db notehop.db backup.db.gz …                  # bring back inbox keys that version 1.7.0 and older deleted (see SELF-HOSTING.md)
+notehop rescue-inbox -db notehop.db -dry-run backup.db.gz …         # bring back inbox keys that version 1.7.0 and older deleted; -dry-run only counts (see SELF-HOSTING.md)
 ```
 
 Link names and usernames (at least 7 characters, reserved names, a word filter in 9 languages, a 90-day hold after a note is deleted) are handled in `internal/app/names.go`.

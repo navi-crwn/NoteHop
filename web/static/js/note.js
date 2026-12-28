@@ -235,7 +235,8 @@
         var fresh = !S.ready;
         var bodyChanged = data.version !== S.version;
         var checksChanged = JSON.stringify(data.checks || {}) !== JSON.stringify(S.checks);
-        var entriesChanged = d.entries.length !== S.entries.length;
+        var broken = function (l) { return l.filter(function (e) { return e.broken; }).length; };
+        var entriesChanged = d.entries.length !== S.entries.length || broken(d.entries) !== broken(S.entries); // a key came back
         Object.assign(S.meta, data);
         delete S.meta.content; delete S.meta.entries; delete S.meta.checks;
         delete S.meta.votes; delete S.meta.burn_blocks; delete S.meta.signatures;

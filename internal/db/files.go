@@ -172,8 +172,8 @@ func (d *DB) InboxKeys(noteID int64) ([]string, error) {
 	return out, rows.Err()
 }
 
-// AddOldInboxKey gives a note back a pair its inbox had before (found on a
-// device or in a backup), and its fixed copies too. created 1 sorts it after every pair in use.
+// AddOldInboxKey gives a note back a pair its inbox had before, found on a
+// device of its owner, and its fixed copies too. created 1 sorts it after every pair in use.
 func (d *DB) AddOldInboxKey(noteID int64, pub, priv string) (added bool, err error) {
 	res, err := d.Exec(`INSERT OR IGNORE INTO inbox_keys (note_id, pub, priv, created)
 		SELECT id, ?1, ?2, 1 FROM notes WHERE id = ?3 OR (parent_id = ?3 AND frozen = 1)`, pub, priv, noteID)
@@ -182,50 +182,6 @@ func (d *DB) AddOldInboxKey(noteID int64, pub, priv string) (added bool, err err
 	}
 	k, _ := res.RowsAffected()
 	return k > 0, nil
-}
-
-// RescueInboxKeys brings back the pairs in the backup at path that this
-// database no longer has: until inbox_keys came, switching an inbox off or on
-// again deleted them. The keys stay sealed; nothing is read. Only a note that
-// is still here and is the same note (made at the same second) gets its key.
-func (d *DB) RescueInboxKeys(path string) (int, error) {
-	old, err := sql.Open("sqlite", "file:"+path+"?mode=ro&immutable=1")
-	if err != nil {
-		return 0, err
-	}
-	defer old.Close()
-	rows, err := old.Query(`SELECT n.id, n.created, i.pub, i.priv FROM inboxes i JOIN notes n ON n.id = i.note_id`)
-	if err != nil {
-		return 0, err
-	}
-	defer rows.Close()
-	n := 0
-	for rows.Next() {
-		var id, created int64
-		var pub, priv string
-		if err := rows.Scan(&id, &created, &pub, &priv); err != nil {
-			return n, err
-		}
-		cur, err := d.NoteByID(id)
-		if errors.Is(err, ErrNotFound) {
-			continue
-		}
-		if err != nil {
-			return n, err
-		}
-		var had int
-		if err := d.QueryRow(`SELECT COUNT(*) FROM inbox_keys WHERE note_id = ? AND pub = ?`, id, pub).Scan(&had); err != nil {
-			return n, err
-		}
-		if cur.Created != created || had > 0 || cur.Encrypted == (len(priv) > 0 && priv[0] == '{') {
-			continue // another note, nothing missing, or a note that changed type since: its key would not open anything
-		}
-		if _, err := d.AddOldInboxKey(id, pub, priv); err != nil {
-			return n, err
-		}
-		n++
-	}
-	return n, rows.Err()
 }
 
 // BlockInbox switches a note's inbox off for good, or allows one again (the control center's decision, not the owner's).

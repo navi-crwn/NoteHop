@@ -9,7 +9,7 @@ What changed in NoteHop, newest first, written for the people who use it.
 - **Security: a notice when recovery codes may belong to an old username.** If your username changed after you made your codes and NoteHop cannot tell which name they belong to, the Security page says so and asks you to make new ones. The recovery page then has a field for the username you had when you made them.
 - **My notes: import shows how far it is.** Importing an export file shows how many notes are done, takes files with more than 500 notes, and offers to show which ones could not be imported.
 - **Fixed copies: a mark for copies that are not encrypted.** If you encrypted a note after making copies of it, the Share window shows which copies still open without the key.
-- **Installing on your own server: rescue-inbox.** This command takes lost inbox keys from a backup, so messages open again. See the self-hosting guide.
+- **Installing on your own server: rescue-inbox.** This command takes lost inbox keys from a backup, so messages open again. With -dry-run it only says what it would do. See the self-hosting guide.
 - **Installing on your own server: --no-backup.** update.sh has this option for people who keep their own copy of the database.
 
 ### Changed

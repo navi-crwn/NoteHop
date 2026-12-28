@@ -139,32 +139,108 @@ func TestInboxKeysAreKept(t *testing.T) {
 	}
 }
 
+func mainFile(d *DB) (path string) {
+	d.QueryRow(`SELECT file FROM pragma_database_list WHERE name = 'main'`).Scan(&path)
+	return path
+}
+
 func TestRescueInboxKeys(t *testing.T) {
-	dir := t.TempDir()
-	cur, err := Open(filepath.Join(dir, "cur.db"))
+	cur, err := Open(filepath.Join(t.TempDir(), "cur.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer cur.Close()
 	u, _ := cur.CreateUser("u", "h")
 	a, b := newOwnedNote(t, cur, u.ID, "note-a"), newOwnedNote(t, cur, u.ID, "note-b")
+	turned, orphan := newOwnedNote(t, cur, u.ID, "turned"), newOwnedNote(t, cur, u.ID, "orphan")
+	exec(t, cur.DB, `UPDATE notes SET encrypted = 1 WHERE id = ?`, turned.ID)
+	exec(t, cur.DB, `UPDATE notes SET admin_hash = 'own' || id`)
+	exec(t, cur.DB, `UPDATE notes SET frozen = 1, admin_hash = 'gone' WHERE id = ?`, orphan.ID) // the copy of a deleted note
+	if err := cur.SetInbox(Inbox{Token: "now", NoteID: a.ID, Pub: "new", Priv: `{"jwk":"new"}`}, false); err != nil {
+		t.Fatal(err)
+	}
+	exec(t, cur.DB, `INSERT INTO entries (note_id, content, created) VALUES (?, 'x1.a.b', 50), (?, 'x1.a.b', 60)`, a.ID, b.ID)
 	backup := openBefore(t, func(o *sql.DB) {
-		exec(t, o, `INSERT INTO notes (id, encrypted, content, admin_hash, write_hash, created, updated) VALUES (?, 0, 'c', 'a', 'w', ?, 1), (?, 0, 'c', 'a', 'w', ?, 1)`, a.ID, a.Created, b.ID, b.Created-99)
-		exec(t, o, `INSERT INTO inboxes (token, note_id, pub, priv, created) VALUES ('x', ?, 'old', '{"jwk":1}', 1), ('y', ?, 'other', '{"jwk":2}', 1)`, a.ID, b.ID)
+		note := func(id, created int64, admin string) {
+			exec(t, o, `INSERT INTO notes (id, encrypted, content, admin_hash, write_hash, created, updated) VALUES (?, 0, 'c', ?, 'w', ?, 1)`, id, admin, created)
+			exec(t, o, `INSERT INTO inboxes (token, note_id, pub, priv, created) VALUES (?, ?, 'old', '{"jwk":1}', 40)`, "t"+itoa(id), id)
+		}
+		note(a.ID, a.Created, "own"+itoa(a.ID))
+		note(b.ID, b.Created-99, "x") // another note that had this number
+		note(turned.ID, turned.Created, "own"+itoa(turned.ID))
+		note(900, 5, "gone")
 	})
-	var path string
-	backup.QueryRow(`SELECT file FROM pragma_database_list WHERE name = 'main'`).Scan(&path)
+	path := mainFile(backup)
 	backup.Close()
-	for i, want := range []int{1, 0} { // the second run finds nothing missing
-		if n, err := cur.RescueInboxKeys(path); err != nil || n != want {
-			t.Fatalf("run %d: %d %v", i, n, err)
+	left := func() int {
+		t.Helper()
+		_, m, err := cur.InboxMessagesWithoutKey()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m
+	}
+	rows := func() (n int) { cur.QueryRow(`SELECT COUNT(*) FROM inbox_keys`).Scan(&n); return n }
+	if left() != 2 {
+		t.Fatalf("messages without a key: %d", left())
+	}
+	// A dry run counts and changes nothing; the second real run finds nothing to do.
+	for i, x := range []struct {
+		dry        bool
+		want, rows int
+	}{{true, 2, 1}, {false, 2, 3}, {false, 0, 3}, {true, 0, 3}} {
+		if n, err := cur.RescueInboxKeys(path, x.dry); err != nil || n != x.want || rows() != x.rows {
+			t.Fatalf("run %d: %d notes, %d keys, %v", i, n, rows(), err)
 		}
 	}
-	if k, _ := cur.InboxKeys(a.ID); len(k) != 1 || k[0] != `{"jwk":1}` {
-		t.Fatalf("rescued: %v", k)
+	// The pair in use stays the first one: new messages are sealed to it.
+	if k, _ := cur.InboxKeys(a.ID); len(k) != 2 || k[0] != `{"jwk":"new"}` || k[1] != `{"jwk":1}` {
+		t.Fatalf("keys of the note: %v", k)
 	}
-	if k, _ := cur.InboxKeys(b.ID); len(k) != 0 {
-		t.Fatalf("another note with the same number got a key: %v", k)
+	if k, _ := cur.InboxKeys(orphan.ID); len(k) != 1 {
+		t.Fatalf("the copy of a deleted note got no key: %v", k)
+	}
+	for _, id := range []int64{b.ID, turned.ID} {
+		if k, _ := cur.InboxKeys(id); len(k) != 0 {
+			t.Fatalf("note %d got a key that is not its own: %v", id, k)
+		}
+	}
+	if left() != 1 {
+		t.Fatalf("messages without a key after: %d", left())
+	}
+}
+
+// The command never creates or upgrades a database, and a dry run cannot write to one.
+func TestOpenForRescue(t *testing.T) {
+	dir := t.TempDir()
+	gone := filepath.Join(dir, "typo.db")
+	if _, err := OpenForRescue(gone, true); err == nil {
+		t.Fatal("a database that is not there was opened")
+	}
+	if m, _ := filepath.Glob(gone + "*"); len(m) != 0 {
+		t.Fatal("a wrong path made an empty database")
+	}
+	path := filepath.Join(dir, "cur.db")
+	d, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close() // the service keeps running beside the command
+	ro, err := OpenForRescue(path, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ro.CreateUser("u", "h"); err == nil {
+		t.Fatal("the dry run can write")
+	}
+	ro.Close()
+	exec(t, d.DB, `PRAGMA user_version = 20`)
+	if _, err := OpenForRescue(path, true); err == nil || !strings.Contains(err.Error(), "start NoteHop") {
+		t.Fatalf("an older database: %v", err)
+	}
+	var v int
+	if d.QueryRow(`PRAGMA user_version`).Scan(&v); v != 20 {
+		t.Fatal("the command upgraded the database")
 	}
 }
 
