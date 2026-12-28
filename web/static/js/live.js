@@ -126,7 +126,12 @@
         location.reload();
         break;
       case 'saved':
-        open(m.d).then(function (o) { alone = 0; if (synced) N.savedBy(o); }, function () {});
+        open(m.d).then(function (o) {
+          if (!synced) return;
+          if (o.behind) { if (leader() === me && N.editor() && o.behind > S.version) N.catchUp(); return; }
+          alone = 0;
+          N.savedBy(o);
+        }, function () {});
         break;
     }
     drawPeers();
@@ -173,8 +178,12 @@
     if (ed) {
       last.body = ybody.toString(); last.title = ytitle.toString();
       // What was written here without a connection goes into the shared text, next to what the others wrote.
-      if (state) N.joined(version, last.title, last.body);
-      if (ed.value !== last.body || $('#n-title-input').value !== last.title) N.edited();
+      if (state) {
+        var mine = S.version;
+        N.joined(version, last.title, last.body);
+        if (mine > S.version) { behind(mine); if (leader() === me) N.catchUp(); }
+      }
+      if (S.dirty || ed.value !== last.body || $('#n-title-input').value !== last.title) N.edited();
       bindCursor(ed);
     } else {
       N.showBody(ytitle.toString(), ybody.toString());
@@ -255,6 +264,9 @@
     if (leader() === me) N.edited();
     drawCarets();
   }
+
+  // Tell the room that version v is saved and not in the shared text: the tab that saves takes it in.
+  function behind(v) { send('saved', { behind: v }); }
 
   // ---------- presence and carets ----------
   function announce() {
@@ -430,6 +442,7 @@
   window.NHLive = {
     edited: edited,
     active: function () { return synced; },
+    behind: behind,
     wanted: function () { return started && !closed; }, // live, or about to be again
     // A tab that should not be the one that saves had to: when that happens again, its connection may be dead without a
     // word. Join anew, which puts the texts together.
