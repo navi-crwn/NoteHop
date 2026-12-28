@@ -269,7 +269,7 @@
         acts.appendChild(copy);
       }
       if (!n.encrypted && !n.frozen) {
-        var ownerHref = r.k && r.a ? NH.noteURL(n.token, { k: r.k, a: r.a }) : null;
+        var ownerHref = r.k && r.a ? NH.noteURL(n.token, { k: r.k, a: r.a, edit: '1' }) : null;
         var edit = ownerHref ? h('a.btn.sm', { href: ownerHref }, NH.icon('edit'), NH.t('dash.edit')) : h('button.btn.sm', { type: 'button' }, NH.icon('edit'), NH.t('dash.edit'));
         if (!ownerHref) edit.addEventListener('click', function () { takeover(r, edit); });
         acts.appendChild(edit);
@@ -490,7 +490,7 @@
     return sealed.then(function () {
       // The note page asks for the password; hand it over without putting it in the address.
       if (pw) try { sessionStorage.setItem('nh_pw_' + n.token, pw); } catch (x) {}
-      location.href = NH.noteURL(n.token, { k: k, a: admin });
+      location.href = NH.noteURL(n.token, { k: k, a: admin, edit: '1' });
     });
   }
   function takeoverLocked(r, btn) {

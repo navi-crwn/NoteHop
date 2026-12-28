@@ -30,7 +30,7 @@ const val = (p, id) => p.$eval('#' + id + ' .pick-val', e => e.textContent.trim(
     const ed = document.querySelector('.editor-card').getBoundingClientRect();
     return ed.width >= document.getElementById('compose').getBoundingClientRect().width - 2 && !document.querySelector('aside.options');
   }));
-  ok('bar shows the chosen options', await val(p, 'opt-who') === 'Readers: View only' && await val(p, 'opt-kind') === 'Type: Encrypted' && await val(p, 'opt-password') === 'Password: none' && await val(p, 'opt-until') === 'Delete: never' && await val(p, 'opt-opens') === 'Opens: no limit',
+  ok('bar shows the chosen options', await val(p, 'opt-who') === 'People with the link can: View only' && await val(p, 'opt-kind') === 'Who can read it: only people with the link' && await val(p, 'opt-password') === 'Password: none' && await val(p, 'opt-until') === 'Deleted automatically: never' && await val(p, 'opt-opens') === 'Can be opened: no limit',
     [await val(p, 'opt-who'), await val(p, 'opt-kind'), await val(p, 'opt-password'), await val(p, 'opt-until'), await val(p, 'opt-opens')].join('/'));
   ok('menus start closed', !(await isOpen(p, 'opt-who')) && !(await isOpen(p, 'adv')));
 
@@ -45,7 +45,7 @@ const val = (p, id) => p.$eval('#' + id + ' .pick-val', e => e.textContent.trim(
   ok('Escape closes the menu', !(await isOpen(p, 'opt-password')));
 
   await p.click('#opt-who > summary'); await p.click('label:has(input[name=mode][value=edit])');
-  ok('a choice closes its menu and updates the button', !(await isOpen(p, 'opt-who')) && await val(p, 'opt-who') === 'Readers: Can write');
+  ok('a choice closes its menu and updates the button', !(await isOpen(p, 'opt-who')) && await val(p, 'opt-who') === 'People with the link can: Can write');
   ok('button icon follows the choice', await p.$eval('#opt-who .pick-ico use', u => u.getAttribute('href')) === '#i-edit');
 
   await p.click('#opt-password > summary'); await p.click('label:has(input[data-feature=password])');
@@ -57,7 +57,7 @@ const val = (p, id) => p.$eval('#' + id + ' .pick-val', e => e.textContent.trim(
   await p.click('#opt-until > summary'); await p.click('label:has(input[name=until][value=other])');
   ok('"Other…" asks for a duration', await isOpen(p, 'opt-until') && await p.isVisible('#expires'));
   await p.selectOption('#expires', '3600');
-  ok('the button names the duration', await val(p, 'opt-until') === 'Delete: 1 hour', await val(p, 'opt-until'));
+  ok('the button names the duration', await val(p, 'opt-until') === 'Deleted automatically: 1 hour', await val(p, 'opt-until'));
   await p.keyboard.press('Escape');
 
   ok('More has no counter yet', await p.$eval('#adv-count', e => e.classList.contains('hide')));
@@ -76,7 +76,7 @@ const val = (p, id) => p.$eval('#' + id + ' .pick-val', e => e.textContent.trim(
   // a starter sets the bar and says what it is
   await p.click('#start-more > summary');
   await p.click('[data-starter=secret]');
-  ok('starter "Secret message" sets one view and encrypts', await val(p, 'opt-opens') === 'Opens: 1×' && await val(p, 'opt-kind') === 'Type: Encrypted' && await val(p, 'opt-who') === 'Readers: View only');
+  ok('starter "Secret message" sets one view and encrypts', await val(p, 'opt-opens') === 'Can be opened: 1×' && await val(p, 'opt-kind') === 'Who can read it: only people with the link' && await val(p, 'opt-who') === 'People with the link can: View only');
   ok('starter description shown', /once/i.test(await p.textContent('[data-starter=secret] small')), await p.textContent('[data-starter=secret] small'));
   await p.click('#start-more > summary');
   await p.click('[data-starter=signoff]');
@@ -110,7 +110,7 @@ const val = (p, id) => p.$eval('#' + id + ' .pick-val', e => e.textContent.trim(
   }));
   ok('phone: chips are finger-sized and say their value', await m.evaluate(() =>
     [...document.querySelectorAll('.pick > summary')].every(s => s.getBoundingClientRect().height >= 44) &&
-    document.querySelector('#opt-who .pick-val').textContent.trim() === 'Readers: View only'));
+    document.querySelector('#opt-who .pick-val').textContent.trim() === 'People with the link can: View only'));
   ok('phone: no sideways scroll', await m.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await m.tap('#opt-opens > summary'); await m.waitForTimeout(200);
   ok('phone: menu opens as a sheet', await m.evaluate(() => {

@@ -130,9 +130,20 @@ func TestOwnerReadsFirst(t *testing.T) {
 		"the owner starts in the readers' mode": "S.mode = m.mode;\n      $('#act-edit').classList.remove('hide');",
 		"a new note still opens in the editor":  "!isNew && !editNow",
 		"Edit reloads into the editor":          "sessionStorage.setItem('nh_edit', token);",
+		"Edit in My notes is the editor":        "var editNow = wantsEdit;",
+		"the wish is not kept in the address":   "frag.delete('edit');",
+		"a renamed note stays in the editor":    "edit: S.mode === 'edit' && A ? '1' : ''",
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("note.js: %s (missing %q)", what, want)
+		}
+	}
+	if b, err = fs.ReadFile(web.Static, "static/js/dashboard.js"); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"{ k: r.k, a: r.a, edit: '1' }", "{ k: k, a: admin, edit: '1' }"} {
+		if !strings.Contains(string(b), want) {
+			t.Errorf("dashboard.js: Edit opens the reading view (missing %q)", want)
 		}
 	}
 	tpl, err := fs.ReadFile(web.Templates, "templates/note.html")
