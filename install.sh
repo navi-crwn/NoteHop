@@ -214,7 +214,12 @@ hub_join_check() {
   JOINING=1
 }
 hub_join_backup() {
-  [ "${JOINING:-0}" = 1 ] && [ "$DRY" = 0 ] && [ -n "${JOIN_DB:-}" ] && [ -f "$JOIN_DB" ] || return 0
+  [ "${JOINING:-0}" = 1 ] && [ "$DRY" = 0 ] && [ -n "${JOIN_DB:-}" ] || return 0
+  [ "${JOIN_UNSEEN:-0}" = 0 ] || die "The database is at $JOIN_DB inside the container, and compose.local.yml does not say which folder that is, so it cannot be copied first. $APP did not join the hub."
+  if [ ! -f "$JOIN_DB" ]; then
+    if [ -d "$(dirname "$JOIN_DB")" ] && [ -x "$(dirname "$JOIN_DB")" ]; then warn "There is no database at $JOIN_DB yet, so there is nothing to copy."; return 0; fi
+    die "The database at $JOIN_DB cannot be reached from here, so it cannot be copied first. $APP did not join the hub."
+  fi
   mkdir -p backups && chmod 700 backups || die "The folder backups/ cannot be made or changed, so the database cannot be copied first."
   local out done=0; out="backups/$HOP_SLUG-before-hub-$(date +%Y%m%d-%H%M%S).db"
   # without a copy there is no way back, so a failed one stops here (the -wal file holds what was saved last)
@@ -379,9 +384,17 @@ URL="${URL%/}"
 ask DATA "Where should the database and files live?" "$DIR/data"
 hub_questions
 hub_join_check   # an install that ran on its own: say what changes when it joins
-JOIN_DB=""; [ "$JOINING" = 1 ] && JOIN_DB="$(get_env "$DIR/.env" NOTEHOP_DB)"
+JOIN_DB=""; JOIN_UNSEEN=0
+if [ "$JOINING" = 1 ]; then
+  JOIN_DB="$(get_env "$DIR/.env" NOTEHOP_DB)"
+  [ -n "$JOIN_DB" ] || { if [ -f "$DIR/compose.local.yml" ]; then JOIN_DB=/data/notehop.db; else JOIN_DB=notehop.db; fi; }
+fi
 # in docker the .env has the path inside the container; the file itself is in the folder that is mounted there
-case "$JOIN_DB" in /data/*) JOIN_DB="$(sed -n 's#.*"\(.*\):/data".*#\1#p' "$DIR/compose.local.yml" 2>/dev/null | head -1)/${JOIN_DB#/data/}" ;; esac
+case "$JOIN_DB" in /data/*)
+  MNT="$(sed -n 's#.*"\(.*\):/data".*#\1#p' "$DIR/compose.local.yml" 2>/dev/null | head -1 || true)"
+  if [ -n "$MNT" ]; then JOIN_DB="$MNT/${JOIN_DB#/data/}"; elif [ -f "$DIR/compose.local.yml" ] || [ ! -f "$JOIN_DB" ]; then JOIN_UNSEEN=1; fi ;;
+esac
+case "$JOIN_DB" in ''|/*) ;; *) JOIN_DB="$DIR/${JOIN_DB#./}" ;; esac
 RUN_DEFAULT=foreground
 choose RUN "How will it run?" "$RUN_DEFAULT" foreground systemd docker none
 if [ "$RUN" = docker ] && [ "$HAVE_DOCKER" = 0 ]; then die "Docker is not available here. Choose foreground or systemd, or install Docker."; fi

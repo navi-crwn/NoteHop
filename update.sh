@@ -173,8 +173,15 @@ if [ -n "$(git status --porcelain --untracked-files=no)" ] && [ "$FORCE" = 0 ]; 
 fi
 confirm "Update now? (a copy of the database is saved first)" y || { say "Nothing was changed."; exit 0; }
 
-DBF="$(get_env .env NOTEHOP_DB)"; [ -n "$DBF" ] || DBF="$(get_env .env NOTEHOP_DATA)/notehop.db"
-case "$DBF" in /data/*) DBF="$(sed -n 's#.*"\(.*\):/data".*#\1#p' compose.local.yml 2>/dev/null | head -1)/${DBF#/data/}" ;; esac
+DBF="$(get_env .env NOTEHOP_DB)"; DATADIR="$(get_env .env NOTEHOP_DATA)"
+if [ -z "$DBF" ]; then if [ -n "$DATADIR" ]; then DBF="$DATADIR/notehop.db"; elif [ "$DOCKER" = 1 ]; then DBF=/data/notehop.db; else DBF=notehop.db; fi; fi
+# /data is the path inside the container: the file is in the folder mounted there. When compose.local.yml does not name
+# that folder, the database exists but cannot be seen from here, which is not the same as having none.
+UNSEEN=0
+case "$DBF" in /data/*)
+  MNT="$(sed -n 's#.*"\(.*\):/data".*#\1#p' compose.local.yml 2>/dev/null | head -1 || true)"
+  if [ -n "$MNT" ]; then DBF="$MNT/${DBF#/data/}"; elif [ "$DOCKER" = 1 ] || [ ! -f "$DBF" ]; then UNSEEN=1; fi ;;
+esac
 no_backup() {
   # $1 = what went wrong. Without a copy only a person at the keyboard may say "go on".
   warn "$1"
@@ -201,6 +208,8 @@ if [ "$DRY" = 1 ]; then
   say "   (dry run) database copy skipped"
 elif [ "$NOBACKUP" = 1 ]; then
   no_backup "Database copy skipped."
+elif [ "$UNSEEN" = 1 ]; then
+  no_backup "The database is at $DBF inside the container, and compose.local.yml does not say which folder that is."
 elif [ -f "$DBF" ]; then
   backup_db "$DBF"
 elif [ -d "$(dirname "$DBF")" ] && [ -x "$(dirname "$DBF")" ]; then

@@ -3,7 +3,7 @@
 # -wal file along. install.sh must do the same before an app joins a hub. Runs in a temporary folder with stand-ins for git, go and sqlite3.
 set -uo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"; t="$(mktemp -d)"; trap 'rm -rf "$t"' EXIT; bad=0
-check() { if eval "$2"; then echo "PASS $1"; else echo "FAIL $1"; bad=1; fi; }
+check() { if eval "$2"; then echo "PASS $1"; else echo "FAIL $1"; bad=1; [ -n "${VERBOSE:-}" ] && sed 's/^/     | /' "$t/out"; fi; }
 run() { # $1 = what sqlite3 does (ok, fails, broken copy, missing); the rest = options
   local mode="$1"; shift
   rm -rf "$t/app" "$t/bin"; mkdir -p "$t/app/.git" "$t/app/data" "$t/bin"
@@ -19,6 +19,7 @@ case "\$2" in
 esac
 STUB
   chmod +x "$t"/bin/git "$t"/bin/go "$t/bin/sqlite3"; [ "$mode" = missing ] && rm "$t/bin/sqlite3"
+  eval "${SETUP:-:}"
   (cd "$t/app" && PATH="$t/bin" bash ./update.sh --yes "$@" </dev/null >"$t/out" 2>&1); code=$?
 }
 run ok;            check "a good copy: updated"                          '[ $code = 0 ] && [ -f "$t/app/pulled" ] && ls "$t"/app/backups/*.db >/dev/null'
@@ -27,17 +28,36 @@ run broken;        check "the copy is damaged: stopped, nothing changed" '[ $cod
 run fails --no-backup; check "--no-backup goes on"                       '[ $code = 0 ] && [ -f "$t/app/pulled" ]'
 run missing;       check "without sqlite3 the -wal file comes along"     '[ $code = 0 ] && ls "$t"/app/backups/*.db-wal >/dev/null'
 
+# "Nothing to copy" only when there really is no database: with Docker .env has the path inside the container.
+inside='echo NOTEHOP_DB=/data/notehop.db >"$t/app/.env"; printf "#!/usr/bin/env bash\nexit 0\n" >"$t/bin/docker"; chmod +x "$t/bin/docker"'
+mount='printf "services:\n  notehop:\n    volumes:\n      - \"%s/app/data:/data\"\n" "$t" >"$t/app/compose.local.yml"'
+stopped='[ $code != 0 ] && [ ! -f "$t/app/pulled" ] && grep -q "No database copy could be made" "$t/out"'
+SETUP="$inside; $mount" run ok;                 check "docker: the database in the mounted folder is copied" '[ $code = 0 ] && ls "$t"/app/backups/*.db >/dev/null'
+SETUP="$inside; echo services: >\$t/app/compose.local.yml" run ok; check "docker, compose.local.yml does not name the folder: stopped" "$stopped"
+SETUP="$inside" run ok;                         check "docker, no compose.local.yml: stopped"                "$stopped"
+SETUP="$inside" run ok --no-backup;             check "  and --no-backup goes on"                            '[ $code = 0 ] && [ -f "$t/app/pulled" ]'
+SETUP='rm "$t"/app/data/*' run ok;              check "no database yet: says so and goes on"                 '[ $code = 0 ] && [ -f "$t/app/pulled" ] && grep -q "nothing to copy" "$t/out"'
+SETUP='rm -r "$t/app/data"' run ok;             check "the folder of the database is missing: stopped"       "$stopped"
+SETUP='mv "$t"/app/data/* "$t/app/"; : >"$t/app/.env"' run ok; check "no path in .env: the default file is copied" '[ $code = 0 ] && ls "$t"/app/backups/*.db >/dev/null'
+
 # install.sh: the part that copies the database before joining a hub, on its own
 join() { # $1 = what sqlite3 does
   run "$1" >/dev/null; rm -rf "$t/app/backups"
   { sed -n '/^hub_join_backup() {/,/^}/p' "$root/install.sh"
-    echo 'have() { command -v "$1" >/dev/null; }; die() { echo "$1"; exit 1; }; ok() { :; }; get_env() { echo /data/notehop.db; }; JOINING=1; DRY=0; HOP_SLUG=notehop; DIR=.'
-    sed -n '/^JOIN_DB=""; /,/^case "$JOIN_DB"/p' "$root/install.sh"; echo 'hub_join_backup; touch joined'; } >"$t/app/join.sh"
+    echo 'have() { command -v "$1" >/dev/null; }; die() { echo "$1"; exit 1; }; ok() { :; }; get_env() { echo "${INENV-/data/notehop.db}"; }; warn() { echo "$1"; }; APP=NoteHop; JOINING=1; DRY=0; HOP_SLUG=notehop; DIR=$PWD'
+    sed -n '/^JOIN_DB=""; /,/^case "$JOIN_DB" in .*DIR/p' "$root/install.sh"; echo 'hub_join_backup; touch joined'; } >"$t/app/join.sh"
   printf 'services:\n  notehop:\n    volumes:\n      - "%s/app/data:/data"\n' "$t" >"$t/app/compose.local.yml"
+  eval "${SETUP2:-:}"
   (cd "$t/app" && PATH="$t/bin" bash -e ./join.sh >"$t/out" 2>&1)
 }
 join ok;      check "joining a hub (docker): the database is copied"  '[ -f "$t/app/joined" ] && ls "$t"/app/backups/*.db >/dev/null'
 join fails;   check "joining a hub: a failed copy stops it"            '[ ! -f "$t/app/joined" ]'
 join broken;  check "joining a hub: a damaged copy stops it"           '[ ! -f "$t/app/joined" ]'
 join missing; check "joining a hub: without sqlite3 the -wal file too" '[ -f "$t/app/joined" ] && ls "$t"/app/backups/*.db-wal >/dev/null'
+nojoin='[ ! -f "$t/app/joined" ] && grep -q "did not join the hub" "$t/out"'
+SETUP2='echo services: >"$t/app/compose.local.yml"' join ok; check "joining a hub: compose.local.yml does not name the folder: stopped" "$nojoin"
+SETUP2='rm "$t/app/compose.local.yml"' join ok;              check "joining a hub: no compose.local.yml: stopped"                       "$nojoin"
+SETUP2='rm "$t"/app/data/*' join ok;                         check "joining a hub: no database yet: says so and goes on"               '[ -f "$t/app/joined" ] && grep -q "nothing to copy" "$t/out"'
+export INENV=data/notehop.db
+join ok;                                                     check "joining a hub: a path within the folder is found"                  '[ -f "$t/app/joined" ] && ls "$t"/app/backups/*.db >/dev/null'
 exit $bad
