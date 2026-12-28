@@ -118,8 +118,119 @@
     timestamps(root);
   }
 
+  // ---------- photos: no hidden data ----------
+  // A phone writes the place, the time and more into a photo. bare() takes that out of the bytes and leaves the picture
+  // as it is, however the photo was added. What is a photo shows in its first bytes; names and types are often missing.
+  function ascii(b, at, n) { return String.fromCharCode.apply(null, b.subarray(at, at + n)); }
+  function join(parts) {
+    var n = parts.reduce(function (s, p) { return s + p.length; }, 0), out = new Uint8Array(n), at = 0;
+    parts.forEach(function (p) { out.set(p, at); at += p.length; });
+    return out;
+  }
+  // Exif is a small TIFF file. Calls each(tag, position) for the entries of the list at `at`; false when it is none.
+  function tiffList(v, base, at, le, each) {
+    if (base + at + 2 > v.byteLength) return false;
+    var n = v.getUint16(base + at, le), p = base + at + 2;
+    if (!n || n > 200 || p + n * 12 > v.byteLength) return false;
+    for (var i = 0; i < n; i++) { var type = v.getUint16(p + i * 12 + 2, le); if (!type || type > 13) return false; }
+    for (i = 0; i < n; i++) each(v.getUint16(p + i * 12, le), p + i * 12);
+    return true;
+  }
+  function tiffAt(b, i) {
+    return b[i] === 73 && b[i + 1] === 73 && b[i + 2] === 42 && !b[i + 3] || b[i] === 77 && b[i + 1] === 77 && !b[i + 2] && b[i + 3] === 42;
+  }
+  function turned(b, i) { // how far the picture is turned (1 to 8)
+    var v = new DataView(b.buffer, b.byteOffset, b.byteLength), o = 1, le = b[i] === 73;
+    if (tiffAt(b, i) && i + 8 <= b.length) tiffList(v, i, v.getUint32(i + 4, le), le, function (tag, p) { if (tag === 0x112) o = v.getUint16(p + 8, le); });
+    return o > 1 && o < 9 ? o : 1;
+  }
+  // Exif with nothing in it but that. Without it, a photo taken upright would lie on its side.
+  function turnOnly(o) { return new Uint8Array([77, 77, 0, 42, 0, 0, 0, 8, 0, 1, 1, 18, 0, 3, 0, 0, 0, 1, 0, o, 0, 0, 0, 0, 0, 0]); }
+
+  function bareJPEG(b) {
+    var parts = [b.subarray(0, 2)], at = 2, o = 1, slot = 1;
+    while (at + 4 <= b.length) {
+      if (b[at] !== 255) return null;
+      var m = b[at + 1], start = at;
+      if (m === 255) { at++; continue; }
+      if (m === 0xD9) break;
+      at += 2 + (b[at + 2] << 8 | b[at + 3]);
+      if (at > b.length) return null;
+      if (m === 0xE1 && ascii(b, start + 4, 4) === 'Exif') { o = turned(b, start + 10); continue; }
+      // Kept: the JFIF and Adobe headers and the colour profile. The other application blocks and comments go.
+      if (m === 0xE0 && ascii(b, start + 4, 4) === 'JFIF') slot = 2;
+      else if (m === 0xFE || m > 0xDF && m < 0xF0 && m !== 0xEE && !(m === 0xE2 && ascii(b, start + 4, 11) === 'ICC_PROFILE')) continue;
+      if (m === 0xDA) // the picture itself runs up to the next marker
+        while (at + 1 < b.length && !(b[at] === 255 && b[at + 1] && b[at + 1] !== 255 && (b[at + 1] < 0xD0 || b[at + 1] > 0xD7))) at++;
+      parts.push(b.subarray(start, at));
+    }
+    if (o > 1) parts.splice(slot, 0, new Uint8Array([255, 0xE1, 0, 34, 69, 120, 105, 102, 0, 0]), turnOnly(o));
+    parts.push(new Uint8Array([255, 0xD9])); // what some phones put after the end (a second picture, a short film) goes too
+    return join(parts);
+  }
+  function barePNG(b) {
+    var parts = [b.subarray(0, 8)], at = 8, v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+    while (at + 12 <= b.length) {
+      var end = at + 12 + v.getUint32(at), t = ascii(b, at + 4, 4);
+      if (end > b.length) return null;
+      if (!/^(eXIf|tEXt|zTXt|iTXt|tIME)$/.test(t)) parts.push(b.subarray(at, end));
+      if (t === 'IEND') return join(parts);
+      at = end;
+    }
+    return null;
+  }
+  function bareWebP(b) {
+    var parts = [b.slice(0, 12)], at = 12, v = new DataView(b.buffer, b.byteOffset, b.byteLength), head = null, o = 1;
+    while (at + 8 <= b.length) {
+      var n = v.getUint32(at + 4, true), end = Math.min(at + 8 + n + n % 2, b.length), t = ascii(b, at, 4);
+      if (at + 8 + n > b.length) return null;
+      if (t === 'EXIF') o = turned(b, at + (ascii(b, at + 8, 4) === 'Exif' ? 14 : 8));
+      else if (t !== 'XMP ') {
+        var chunk = b.slice(at, end);
+        if (t === 'VP8X') head = chunk;
+        parts.push(chunk);
+      }
+      at = end;
+    }
+    if (head) head[8] &= ~12;
+    if (head && o > 1) { head[8] |= 8; parts.push(new Uint8Array([69, 88, 73, 70, 26, 0, 0, 0]), turnOnly(o)); }
+    var out = join(parts);
+    new DataView(out.buffer).setUint32(4, out.length - 8, true);
+    return out;
+  }
+  // HEIC, AVIF, TIFF and raw photos: the block with the place is filled with zeros where it stands.
+  function blankPlace(b) {
+    b = b.slice();
+    var v = new DataView(b.buffer);
+    for (var i = 0; i + 8 < b.length; i++) if (tiffAt(b, i)) {
+      var le = b[i] === 73, places = [];
+      tiffList(v, i, v.getUint32(i + 4, le), le, function (tag, p) { if (tag === 0x8825) places.push(p); });
+      places.forEach(function (p) {
+        var at = v.getUint32(p + 8, le), wipe = [];
+        tiffList(v, i, at, le, function (tag, q) {
+          var size = v.getUint32(q + 4, le) * [0, 1, 1, 2, 4, 8, 1, 1, 2, 4, 8, 4, 8, 4][v.getUint16(q + 2, le)];
+          if (size > 4) wipe.push([i + v.getUint32(q + 8, le), size]);
+          wipe.push([q, 12]);
+        });
+        if (wipe.length) { wipe.push([i + at, 2]); b.fill(0, p, p + 12); }
+        wipe.forEach(function (w) { b.fill(0, w[0], w[0] + w[1]); });
+      });
+    }
+    return b;
+  }
+  function bare(b) {
+    var clean = null;
+    try {
+      if (b[0] === 255 && b[1] === 0xD8) clean = bareJPEG(b) || blankPlace(b);
+      else if (b[0] === 0x89 && ascii(b, 1, 3) === 'PNG') clean = barePNG(b) || blankPlace(b);
+      else if (ascii(b, 0, 4) === 'RIFF' && ascii(b, 8, 4) === 'WEBP') clean = bareWebP(b) || blankPlace(b);
+      else if (tiffAt(b, 0) || ascii(b, 4, 4) === 'ftyp' && /^(hei|hev|mif|msf|avi)/.test(ascii(b, 8, 4))) clean = blankPlace(b);
+    } catch (e) { clean = null; }
+    return clean || b;
+  }
+
   // Images are re-encoded as WebP (max 2560px) when that makes them smaller:
-  // screenshots shrink a lot, and EXIF (location!) is dropped on the way.
+  // screenshots shrink a lot.
   function webp(file) {
     if (!/^image\/(png|jpeg|bmp)$/.test(file.type) || !window.createImageBitmap) return Promise.resolve(file);
     return createImageBitmap(file).then(function (img) {
@@ -139,7 +250,11 @@
     var name = file.name || (pasted ? 'pasted' : 'file');
     if (pasted && /^image\//.test(file.type) && !file.name) name = 'image-' + new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '');
     return (pasted ? webp(new File([file], name, { type: file.type })) : Promise.resolve(file)).then(function (f) {
-      return f.arrayBuffer().then(function (buf) { return NHC.fileSeal(new Uint8Array(buf), f.name || name, f.type || 'application/octet-stream'); })
+      return f.arrayBuffer().then(function (buf) {
+        var bytes = bare(new Uint8Array(buf));
+        f = new File([bytes], f.name || name, { type: f.type });
+        return NHC.fileSeal(bytes, f.name, f.type || 'application/octet-stream');
+      })
         .then(function (sealed) {
           return NH.api('POST', target.url, sealed.data, target.headers).then(function (r) {
             var inline = /^(image|audio|video)\//.test(f.type);
@@ -150,5 +265,5 @@
     });
   }
 
-  window.NHFiles = { preprocess: preprocess, render: render, upload: upload, stamp: stamp };
+  window.NHFiles = { preprocess: preprocess, render: render, upload: upload, stamp: stamp, bare: bare };
 })();
