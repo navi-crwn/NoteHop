@@ -22,8 +22,11 @@ What changed in NoteHop, newest first, written for the people who use it.
 
 ### Fixed
 
+- **Editing together: text typed without a connection is no longer lost.** If your connection dropped while somebody else was writing in the same note, NoteHop replaced what you had typed meanwhile with their text once you were back. Now both are put together, and where two people wrote at the same spot both texts stay. The same goes for a version saved from another app or from a tab without the live connection.
 - **Editing together: "Saved together" is now only shown when it is true.** With the same note open in another tab that only showed it, your changes could stay unsaved while the page said they were saved, and were lost when you closed it. Only a tab with the editor open saves for the others now. The others say "Not saved" until it is done and save by themselves after a few seconds if needed.
 - **Editing: a save that failed is tried again by itself.** Before, nothing happened until you typed the next letter. On a phone the note is also saved when you switch to another app.
+- **My notes: Edit opens the editor.** Since 1.7.0 it opened the note for reading, and you had to press Edit again. You also stay in the editor now after changing the link name or the type of a note.
+- **Nearby devices: no endless "connecting…".** When a device cannot be reached directly, for example because a VPN is on, the page says so after 20 seconds.
 - **Checklists: ticks from others stay.** Ticks that people set while the owner was writing were lost at the next save.
 - **Recovery codes work after a new username.** Changing your HOP ID username, or linking a HOP ID, could make all your recovery codes useless without a word. New codes no longer depend on the name, and codes you already have work again wherever the old name is known.
 - **Your public page never shows your e-mail address in its name.** For some accounts the username was made from the part before the @. Those get their HOP ID name at the next sign-in, or a neutral one.
@@ -34,7 +37,8 @@ What changed in NoteHop, newest first, written for the people who use it.
 - **Import with a locked vault.** NoteHop now asks you to unlock the vault first. Before, encrypted notes from the file could not be opened afterwards.
 - **Counts in every language.** "1 note", "2 notes" and their forms in the other languages replace "note(s)".
 - **Signing out.** A picture or a link on another site can no longer sign you out.
-- **Installing on your own server: no update without a copy of the database.** update.sh and joining a HOP hub went on when the copy failed. They stop now, check the copy, and include what was written last.
+- **Installing on your own server: no update without a copy of the database.** update.sh and joining a HOP hub went on when the copy failed. They stop now, check the copy, and include what was written last. They say that there is nothing to copy only when that is certain, also when the database is in a Docker volume.
+- **Installing with Docker: the server starts.** A new install could not write to its data folder and stopped at once with "unable to open database file". It now runs as the owner of that folder. If yours does not start, run install.sh again.
 
 ## [1.7.0] - 2026-12-27 - Folders and tags, a QR code for each note and Undo after deleting
 
@@ -53,7 +57,7 @@ You can sort notes into folders and tags, show a note as a QR code, link your HO
 - **Your own notes open for reading.** When you open a note you own, you now see it the way people with the link see it, with an Edit button in the bar (in the bottom bar on phones). A note you just made, an empty note, and a note everyone may edit still open straight in the editor.
 - **Writing on a phone.** When the screen gets narrow after the page has loaded (a phone turned upright, a smaller window), the editor switches from Side by side to Write, so the text box is no longer squeezed next to an empty preview. The row of note kinds above the editor now fades at the edge to show that it scrolls.
 - **Undo after deleting.** Deleting a note from its page now takes you back to My notes (or to the list of notes on this device when you are not signed in) with a "Note deleted · Undo" message, instead of the home page. Deleting from My notes offers the same Undo. The note is removed for good after eight seconds, or straight away if you leave the page.
-- **My notes is one list.** Encrypted notes are now listed together with basic notes, each with a small lock. If your vault is locked in this browser, the page says how many private notes are waiting and offers Unlock, instead of "No basic notes yet. Write the first one". A new Private filter shows only the encrypted ones, and the Code, Snapshots and On this device filters are here too. The Vault page still lists only the encrypted notes.
+- **My notes is one list.** Encrypted notes are now listed together with basic notes, each with a small lock. If your vault is locked in this browser, the page says how many private notes are waiting and offers Unlock, instead of "No basic notes yet. Write the first one". A new note started from here is private unless you choose otherwise, as everywhere else. A new Private filter shows only the encrypted ones, and the Code, Snapshots and On this device filters are here too. The Vault page still lists only the encrypted notes.
 - **Sort.** My notes can be sorted by recently changed, newest, recently opened or title. The choice is kept in this browser.
 - **Export.** Export now includes your encrypted notes when the vault is open. When it is locked, the message says how many were left out and that unlocking the vault includes them.
 - **Unlocking with a NoteHop password.** If you signed in with a NoteHop username and your notes are locked in this browser, Unlock now opens a short card that asks only for your password and brings you back. Before, you landed on the same Sign in page a visitor sees, next to your own avatar.

@@ -858,7 +858,6 @@
   "live.chat": "チャット",
   "live.chat_hint": "暗号化され、保存されません",
   "live.chat_input": "ここにいる全員にメッセージ",
-  "live.draft_copied": "未保存の下書きをクリップボードにコピーしました。共有版を表示しています。",
   "live.follow": "{name} をフォロー",
   "live.following": "{name} をフォロー中",
   "live.guest": "ゲスト {n}",

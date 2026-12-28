@@ -17,7 +17,7 @@ const guard = async (name, f) => { try { await f(); } catch (e) { ok(name + ': c
   require('./e2e-dialogs')(p);
   const errs = []; p.on('pageerror', e => errs.push(e.message));
   const user = 'bas' + Date.now().toString(36);
-  const slug = 'basic-' + Date.now().toString(36);
+  let slug = 'basic-' + Date.now().toString(36);
   let oldAdmin = '';
 
   await guard('setup', async () => {
@@ -56,6 +56,17 @@ const guard = async (name, f) => { try { await f(); } catch (e) { ok(name + ': c
     const newAdmin = new URLSearchParams(p.url().split('#')[1]).get('a');
     ok('Edit opened the note as its owner with a new owner link', !!newAdmin && newAdmin !== oldAdmin);
     ok('the editor is there', await p.locator('.ed-src, [data-editor]').first().isVisible());
+    // the owner stays in the editor when the page has to load again: a new link name, another note type
+    const inEditor = async () => { await p.waitForTimeout(2500); return p.locator('.ed-src').first().isVisible(); };
+    slug += '-b';
+    await p.click('#act-share'); await p.locator('.link-row button:has(use[href="#i-edit"])').first().click();
+    await p.fill('.link-rename input', slug); await p.click('.link-rename button[type=submit]'); await p.waitForURL(new RegExp('/' + slug), { timeout: 10000, waitUntil: 'commit' });
+    ok('after a new link name the editor is still open', await inEditor(), p.url().replace(/#.*/, ''));
+    ok('the address does not keep the wish to edit', !/edit=/.test(p.url()));
+    for (const to of ['encrypted', 'basic']) {
+      await p.click('#act-share'); await p.click('#kind-switch'); await p.waitForTimeout(1500);
+      ok('after changing the note to ' + to + ' the editor is still open', await inEditor() && (await p.evaluate(() => NHNote.encrypted())) === (to === 'encrypted'));
+    }
     const st = await p.evaluate(async (a) => { const r = await fetch(location.pathname.replace(/^\//, '/api/n/'), { headers: { 'X-Admin': a } }); return (await r.json()).admin; }, newAdmin);
     const old = await p.evaluate(async (a) => { const r = await fetch(location.pathname.replace(/^\//, '/api/n/'), { headers: { 'X-Admin': a } }); return (await r.json()).admin; }, oldAdmin);
     ok('the new key is the owner key and the old owner link no longer is', st === true && old !== true, `new ${st} old ${old}`);
@@ -81,6 +92,7 @@ const guard = async (name, f) => { try { await f(); } catch (e) { ok(name + ': c
     await p.goto(BASE + '/dashboard?lang=en'); await p.waitForTimeout(1000);
     await p.locator('#mine .note-row', { hasText: 'Shopping list' }).locator('button[aria-label]').last().click(); await p.waitForTimeout(1200);
     ok('Delete works from the row, without the vault', (await p.locator('#mine .note-row', { hasText: 'Shopping list' }).count()) === 0);
+    await p.goto(BASE + '/about'); await p.waitForTimeout(800); // the note goes when the page with Undo is left
     const r = await p.goto(BASE + '/' + slug); ok('its link is gone', r.status() === 404 || r.status() === 410, String(r.status()));
     ok('no script errors', errs.length === 0, errs.join(' | '));
   });

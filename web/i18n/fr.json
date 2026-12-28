@@ -858,7 +858,6 @@
   "live.chat": "Discussion",
   "live.chat_hint": "Chiffrée, jamais enregistrée",
   "live.chat_input": "Écrire à tous les présents",
-  "live.draft_copied": "Votre brouillon non enregistré a été copié dans le presse-papiers ; la version partagée est affichée.",
   "live.follow": "Suivre {name}",
   "live.following": "Vous suivez {name}",
   "live.guest": "Invité {n}",

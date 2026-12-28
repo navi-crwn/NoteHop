@@ -35,6 +35,12 @@ async function page(b) {
     const size = require('fs').statSync(await dl.path()).size;
     ok('file: received intact size', size === data.length, String(size));
     ok('server never saw pad text', !viaServer.includes('rahasia123'));
+    // a device that is there and never answers: said after a while, not "connecting" for ever
+    await z.evaluate(() => { const w = new WebSocket(location.origin.replace('http', 'ws') + '/api/nearby?code=428613'); w.onopen = () => w.send(JSON.stringify({ t: 'hi', name: 'Mute', device: 'phone' })); window.mute = w; });
+    const mute = x.locator('#nb-list .nearby-peer', { hasText: 'Mute' });
+    await mute.waitFor({ timeout: 5000 });
+    await mute.filter({ hasText: /directly \(another network/ }).waitFor({ timeout: 25000 });
+    ok('a device that cannot be reached is said to be so', true);
   } catch (e) {
     ok('FATAL', false, e.message.split('\n').slice(0, 3).join(' | '));
   } finally {
