@@ -215,8 +215,8 @@ main { flex: 1; padding: 28px 0 64px; }
   .nav-links a { padding-inline: 6px; font-size: .84rem; }
 }
 /* the two narrowest stretches: the links stay on the page with a wide font too (the family's own font may not have loaded) */
-@media (min-width: 761px) and (max-width: 800px), (min-width: 961px) and (max-width: 1000px) { .nav-links a { padding-inline: 3px; } }
-@media (min-width: 761px) and (max-width: 775px) { .nav .wrap { gap: 6px; } .nav-links a { font-size: .78rem; } }
+@media (min-width: 761px) and (max-width: 820px), (min-width: 961px) and (max-width: 1000px) { .nav-links a { padding-inline: 3px; } }
+@media (min-width: 761px) and (max-width: 800px) { .nav .wrap { gap: 6px; } .nav-links a { font-size: .78rem; } }
 @media (max-width: 760px) {
   .nav-links { display: none; position: absolute; top: 60px; left: 0; right: 0; flex-direction: column; background: var(--panel);
     border-bottom: 1px solid var(--line); padding: 10px 16px 14px; margin: 0; }

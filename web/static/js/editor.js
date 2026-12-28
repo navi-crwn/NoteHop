@@ -513,8 +513,15 @@
 
     ta.addEventListener('input', function () { changed(); checkSlash(); });
     ta.addEventListener('click', checkSlash);
-    ta.addEventListener('blur', function () { setTimeout(closeSlash, 100); });
-    ta.addEventListener('scroll', closeSlash);
+    ta.addEventListener('blur', function () { setTimeout(function () { if (document.activeElement !== ta) closeSlash(); }, 100); });
+    // Typing the command itself can scroll the text (a new last line), and the event comes later: the menu goes along
+    // and closes only when its line has left the box.
+    ta.addEventListener('scroll', function () {
+      if (!slash) return;
+      var y = caretXY(ta, slash.start).y - ta.scrollTop;
+      if (y < 0 || y > ta.clientHeight) return closeSlash();
+      menu.style.top = (y + ta.offsetTop + 4) + 'px';
+    });
     ta.addEventListener('paste', function (e) {
       var cd = e.clipboardData;
       if (!cd) return;
