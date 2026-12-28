@@ -645,8 +645,9 @@ details.spoiler[open] { padding-bottom: 4px; }
 .calc-res { text-align: end; font-weight: 700; white-space: nowrap; }
 .calc-note td { color: var(--faint); font-style: italic; }
 .calc-err { color: var(--red); }
-.mermaid-box { margin: 0 0 1em; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; text-align: center; overflow-x: auto; }
-.mermaid-box img { max-width: 100%; height: auto; }
+.mermaid-box { margin: 0 0 1em; padding: 12px; border: 1px solid var(--line); border-radius: 12px; text-align: center; overflow-x: auto; }
+.mermaid-box.drawn { background: #fff; }
+.mermaid-box img { max-width: 100%; height: auto; margin: 0 auto; }
 
 /* ---------- more menu, overlays (slides, teleprompter) ---------- */
 .more-menu .menu-list { min-width: 240px; top: 38px; }
