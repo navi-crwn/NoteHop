@@ -428,6 +428,11 @@ func (a *App) meta(r *http.Request, x access) metaResp {
 	if u := a.currentUser(r); u != nil && n.OwnerID.Valid && n.OwnerID.Int64 == u.ID {
 		m.Owned = true
 	}
+	// What the link allows is part of what the password protects: a decoy opens as view only (asReader), and next to a
+	// link that says "can write" everybody could tell.
+	if n.Password && n.Encrypted && !x.write && !x.admin && !m.Owned {
+		m.Mode = modeRead
+	}
 	m.ContentWarning = n.ContentWarning
 	m.WarningReason = n.WarningReason
 	m.GatePassed = !n.HasWarning() || a.hasGatePassed(r, x.link.Token) || x.admin || m.Owned

@@ -71,6 +71,8 @@ What changed in NoteHop, newest first, written for the people who use it.
 - **Names in Japanese, Russian and other scripts are not cut in the middle of a letter.** A long name from your HOP ID ended in a broken character.
 - **Mock API: errors are sentences.** A note that opens later or allows other networks only answered with an internal name.
 - **Installing on your own server: signing out only leads to your own domain.** With a hub on a domain like example.co.uk, a prepared link could send people to any other .co.uk site afterwards.
+- **Second password: it no longer gives itself away.** The page with the fake text had no live bar, and kept trying to connect. What a link allows is now shown only after the real password, because the fake text always opens as view only.
+- **FAQ: what the server knows about a second password.** It said that the server cannot tell the real text from the fake one. The server can read neither, but it does know that a note has a second password and how often it was used.
 - **Installing on your own server: running install.sh again keeps everything.** It started to install a second hub, and it did not read some values in .env back the way it wrote them. Now the hub, name, address, port, data and the way NoteHop runs stay as they are. It never starts with an empty database next to an existing one without asking.
 - **Installing on your own server: a site name may have any character.** With an apostrophe or an ampersand in the name the server did not start.
 - **Installing on your own server: deploy/install.sh stops when the database cannot be copied.** It went on and restarted with the new version. Its messages are in English now.

@@ -89,5 +89,6 @@ func (a *App) apiTakeover(w http.ResponseWriter, r *http.Request) {
 	a.pwTries.forget(n.ID) // a new password: the old guesses no longer mean anything
 	// Whoever was editing live with the old keys is cut off; the owner's page reconnects with the new ones.
 	a.live.closePeers(n.ID, nil)
+	a.live.closePeers(decoyRoom(n.ID), nil)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }

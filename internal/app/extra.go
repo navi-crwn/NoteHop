@@ -95,13 +95,17 @@ func (a *App) openDecoy(w http.ResponseWriter, r *http.Request, x access, poll b
 // even when the request carries the owner link or the owner's session:
 // whoever forces the owner to open the note on the owner's own device must
 // not see an Owner badge, an editor, the link list or "someone opened the
-// decoy", or the decoy has given itself away.
+// decoy", or the decoy has given itself away. It can only be read, whatever
+// the link allows: what somebody wrote there would have nowhere to go. That
+// does not show, because the link says what it allows only to the real
+// password (see meta). Signing is left out for the same reason.
 func (m metaResp) asReader() metaResp {
 	m.Mode = modeRead
 	m.Admin, m.Owned = false, false
 	m.Links, m.Snapshots, m.Parent = nil, nil, ""
 	m.IPAllow, m.LastOpen, m.Suggestions, m.Decoy = nil, 0, 0, nil
 	m.Watch, m.WatchKey, m.Inbox = "", "", ""
+	m.SignOff = false
 	return m
 }
 
@@ -129,6 +133,7 @@ func (a *App) apiSetDecoy(w http.ResponseWriter, r *http.Request) {
 		apiErr(w, http.StatusInternalServerError, "err.save_failed")
 		return
 	}
+	a.live.closePeers(decoyRoom(x.note.ID), nil)
 	writeJSON(w, http.StatusOK, a.meta(r, x))
 }
 
@@ -141,6 +146,7 @@ func (a *App) apiDeleteDecoy(w http.ResponseWriter, r *http.Request) {
 		apiErr(w, http.StatusInternalServerError, "err.delete_failed")
 		return
 	}
+	a.live.closePeers(decoyRoom(x.note.ID), nil)
 	writeJSON(w, http.StatusOK, a.meta(r, x))
 }
 

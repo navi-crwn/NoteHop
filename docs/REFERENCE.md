@@ -146,7 +146,7 @@ Everything is JSON. Headers: `X-Admin` (owner token), `X-Write` (proof of the ke
 | `POST /api/n/{token}/signatures` | X-Write, notes with `sign_off` | Sign `{name}`; the first signature on a version makes a frozen copy, with the limits of the note |
 | `POST /api/n/{token}/votes` | X-Write | `{poll, option, voter}` for `:::poll` blocks; `voter` is a random browser ID, one vote per voter (can be changed), at most 20 new voters per network |
 | `POST /api/n/{token}/burns` · `…/burns/{id}/reveal` | owner / X-Write | `:::burn` blocks: the block's key is stored apart, opened once, then deleted |
-| `PUT` · `DELETE /api/n/{token}/decoy` | owner | Decoy password: a second ciphertext (encrypted notes only); its openings are logged for the owner |
+| `PUT` · `DELETE /api/n/{token}/decoy` | owner | Decoy password: a second ciphertext (encrypted notes only); its openings are counted for the owner. It opens as view only and has a live room of its own. Before the password is given, `GET /api/n/{token}` answers `mode: "read"` for every link of an encrypted note with a password |
 | `POST /api/n/{token}/claim` | account owner + X-Admin | Move a guest note and its frozen copies into the account, or seal the key of a note already in this account whose `owner_blob` is empty (made while the vault was closed); 409 for a note in another account |
 | `POST /api/n/{token}/links` · `DELETE …/links/{t}` | owner | Add / turn off a link |
 | `PUT /api/n/{token}/links/{link}` | owner, basic notes | Rename a link `{slug}`; the old name is held for the owner for 90 days |
