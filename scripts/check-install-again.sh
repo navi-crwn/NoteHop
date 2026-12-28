@@ -105,6 +105,15 @@ for f in install.sh update.sh uninstall.sh; do
   { echo 'set -eu; set -o pipefail; die() { echo "$*" >&2; exit 1; }'; sed -n '/^get_env() {/,/}$/p' "$root/$f"; echo 'v="$(get_env "$1" KEY)"; echo "[$v]"'; } >"$tmp/get.sh"
   check "$f: a settings file that is not there gives nothing, and the script goes on" "$([ "$(bash "$tmp/get.sh" "$tmp/no/.env" 2>&1)" = '[]' ] && echo 1 || echo 0)"
 done
+# A sentence about a setting is not the setting, and a value comes back as it was written
+for f in install.sh update.sh uninstall.sh; do
+  { echo 'set -eu; set -o pipefail; _ENV_TMP=""; die() { echo "$*" >&2; exit 1; }'; sed -n '/^cleanup_env_tmp() /p; /^set_env() {/,/^}/p; /^get_env() {/,/^}/p' "$root/$f"
+    echo 'set_env "$1" KEY "$2"; get_env "$1" KEY'; } >"$tmp/set.sh"
+  printf '# KEY=off goes without it\nKEY=true\nOTHER=1\n' >"$tmp/set.env"; out="$(bash "$tmp/set.sh" "$tmp/set.env" false 2>&1)" || true
+  check "$f: a new value goes to the line in use, not over the comment above it" "$([ "$out" = false ] && [ "$(cat "$tmp/set.env")" = "$(printf '# KEY=off goes without it\nKEY=false\nOTHER=1')" ] && echo 1 || echo 0)"
+  printf 'A=1\n#KEY=example\nB=2\n' >"$tmp/set.env"; out="$(bash "$tmp/set.sh" "$tmp/set.env" 'a "b" \n $c' 2>&1)" || true
+  check "$f:   a setting that is only there behind a # is switched on in its place" "$([ "$out" = 'a "b" \n $c' ] && [ "$(sed -n '1p;3p' "$tmp/set.env" | tr '\n' ' ')" = 'A=1 B=2 ' ] && [ "$(. "$tmp/set.env"; echo "$KEY")" = "$out" ] && echo 1 || echo 0)"
+done
 if [ "$(id -u)" != 0 ]; then
   fresh; chmod 000 "$hub/.env"; inst $join --run foreground --port 18931; chmod 600 "$hub/.env"
   check "the hub's .env belongs to another user: says so and stops" "$([ "$rc" != 0 ] && is grep -q 'hub/.env cannot be read' "$tmp/log" || echo 0)"
