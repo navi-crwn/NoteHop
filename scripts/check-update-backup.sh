@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # update.sh must stop when the copy of the database fails, before anything is changed, and a plain copy must take the
-# -wal file along. Runs in a temporary folder with stand-ins for git, go and sqlite3.
+# -wal file along. install.sh must do the same before an app joins a hub. Runs in a temporary folder with stand-ins for git, go and sqlite3.
 set -uo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"; t="$(mktemp -d)"; trap 'rm -rf "$t"' EXIT; bad=0
 check() { if eval "$2"; then echo "PASS $1"; else echo "FAIL $1"; bad=1; fi; }
@@ -26,4 +26,18 @@ run fails;         check "the copy failed: stopped, nothing changed"     '[ $cod
 run broken;        check "the copy is damaged: stopped, nothing changed" '[ $code != 0 ] && [ ! -f "$t/app/pulled" ] && ! ls "$t"/app/backups/*.db 2>/dev/null'
 run fails --no-backup; check "--no-backup goes on"                       '[ $code = 0 ] && [ -f "$t/app/pulled" ]'
 run missing;       check "without sqlite3 the -wal file comes along"     '[ $code = 0 ] && ls "$t"/app/backups/*.db-wal >/dev/null'
+
+# install.sh: the part that copies the database before joining a hub, on its own
+join() { # $1 = what sqlite3 does
+  run "$1" >/dev/null; rm -rf "$t/app/backups"
+  { sed -n '/^hub_join_backup() {/,/^}/p' "$root/install.sh"
+    echo 'have() { command -v "$1" >/dev/null; }; die() { echo "$1"; exit 1; }; ok() { :; }; get_env() { echo /data/notehop.db; }; JOINING=1; DRY=0; HOP_SLUG=notehop; DIR=.'
+    sed -n '/^JOIN_DB=""; /,/^case "$JOIN_DB"/p' "$root/install.sh"; echo 'hub_join_backup; touch joined'; } >"$t/app/join.sh"
+  printf 'services:\n  notehop:\n    volumes:\n      - "%s/app/data:/data"\n' "$t" >"$t/app/compose.local.yml"
+  (cd "$t/app" && PATH="$t/bin" bash -e ./join.sh >"$t/out" 2>&1)
+}
+join ok;      check "joining a hub (docker): the database is copied"  '[ -f "$t/app/joined" ] && ls "$t"/app/backups/*.db >/dev/null'
+join fails;   check "joining a hub: a failed copy stops it"            '[ ! -f "$t/app/joined" ]'
+join broken;  check "joining a hub: a damaged copy stops it"           '[ ! -f "$t/app/joined" ]'
+join missing; check "joining a hub: without sqlite3 the -wal file too" '[ -f "$t/app/joined" ] && ls "$t"/app/backups/*.db-wal >/dev/null'
 exit $bad

@@ -125,7 +125,7 @@ Options:
       --url URL         Public address (default http://localhost:PORT)
       --port N          Port for the built-in server (default $PORT_DEFAULT)
       --run MODE        $RUN_MODES
-      --hub MODE        existing | new | standalone$HUB_NOTE
+      --hub MODE        existing | new$HUB_NOTE
       --hub-url URL     Address of the HOP ID hub (with --hub existing)
       --hub-secret S    Shared app secret (or set HOP_SSO_SECRET in the environment)
       --star / --no-star
@@ -153,7 +153,8 @@ FORCE=0; NOBACKUP=0
 while [ $# -gt 0 ]; do
   case "$1" in
     -y|--yes) YES=1 ;; --dry-run) DRY=1 ;; --force) FORCE=1 ;; --no-backup) NOBACKUP=1 ;;
-    -h|--help) say "Usage: ./update.sh [--yes] [--force] [--no-backup] [--dry-run]"; exit 0 ;;
+    -h|--help) say "Usage: ./update.sh [--yes] [--force] [--no-backup] [--dry-run]"
+      say "  --no-backup   go on when no copy of the database can be made (then keep your own copy)"; exit 0 ;;
     *) bad "Unknown option: $1"; exit 2 ;;
   esac; shift
 done
@@ -202,8 +203,10 @@ elif [ "$NOBACKUP" = 1 ]; then
   no_backup "Database copy skipped."
 elif [ -f "$DBF" ]; then
   backup_db "$DBF"
+elif [ -d "$(dirname "$DBF")" ] && [ -x "$(dirname "$DBF")" ]; then
+  say "   No database at $DBF yet, so there is nothing to copy."
 else
-  no_backup "The database was not found at ${DBF}."
+  no_backup "The database $DBF cannot be reached from this account."
 fi
 
 git symbolic-ref -q HEAD >/dev/null || die "This checkout is not on a branch. Run:  git checkout main  and try again."
