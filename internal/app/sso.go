@@ -474,19 +474,55 @@ func (a *App) hubLogoutURL() string {
 // ssoLogout is a step of the account server's chained logout: signing out
 // there (or in another app of the family) sends the browser through every
 // app's logout address in turn, so a session here does not outlive the others.
-// It ends this session and goes on to ?next=, but only to an https address on
-// the account server's own domain (hub.hel.ink -> hel.ink and its subdomains).
+// It goes on to ?next=, but only to an https address on the account server's
+// own domain (hub.hel.ink -> hel.ink and its subdomains).
+//
+// The address is a plain GET, so anybody can link to it. What the browser says
+// about the request (Sec-Fetch-*) decides what it may do:
+//   - an image, a frame or a script on another page: nothing at all;
+//   - a step that comes from the family's own domain, as the chain does, or a
+//     browser that does not say: the session ends here;
+//   - anything else (a link on another site, in an e-mail or in a note): the
+//     session is only marked as unconfirmed. The next page asks the account
+//     server, which ends it when the person did sign out there and confirms it
+//     when they did not. A chain that starts on another domain ends up here
+//     too, and still signs out. A password account has no account server to
+//     ask and is not part of the family's sign-out: it stays signed in.
 func (a *App) ssoLogout(w http.ResponseWriter, r *http.Request) {
-	if c, err := r.Cookie(sessionCookie); err == nil {
-		_ = a.db.DeleteSession(hashHex(c.Value))
+	w.Header().Set("Cache-Control", "no-store")
+	if embedded(r) {
+		apiErr(w, http.StatusForbidden, "err.cross_site")
+		return
 	}
-	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: "", Path: "/", MaxAge: -1, HttpOnly: true,
-		Secure: a.cfg.SecureCookies, SameSite: http.SameSiteLaxMode})
+	switch r.Header.Get("Sec-Fetch-Site") {
+	case "", "same-site":
+		a.endSession(w, r)
+	default:
+		if c, err := r.Cookie(sessionCookie); err == nil {
+			if err := a.db.UnverifySession(hashHex(c.Value)); err != nil {
+				log.Printf("sso logout: %v", err)
+			}
+		}
+	}
 	next := "/"
 	if n := r.URL.Query().Get("next"); familyURL(n, a.cfg.SSOURL) {
 		next = n
 	}
 	http.Redirect(w, r, next, http.StatusSeeOther)
+}
+
+// embedded reports whether the browser fetched this address for another page (a picture, a frame, a script, a preload)
+// and not because somebody went there. Sec-Fetch-Mode is the test for most of them: a service worker that passes a
+// page load on changes Sec-Fetch-Dest but keeps the mode.
+func embedded(r *http.Request) bool {
+	if m := r.Header.Get("Sec-Fetch-Mode"); m != "" && m != "navigate" {
+		return true
+	}
+	switch r.Header.Get("Sec-Fetch-Dest") {
+	case "iframe", "frame", "fencedframe", "embed", "object":
+		return true
+	}
+	return strings.HasPrefix(r.Header.Get("Sec-Purpose"), "prefetch")
 }
 
 // familyURL reports whether u is an https address on the domain of the

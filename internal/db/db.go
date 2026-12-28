@@ -797,6 +797,13 @@ func (d *DB) SessionVerifiedAt(tokenHash string) (time.Time, error) {
 	return time.Unix(at, 0), err
 }
 
+// UnverifySession takes the account server's word back: the session is asked about there before it counts again.
+// It means nothing for a password account, whose session never needs that word.
+func (d *DB) UnverifySession(tokenHash string) error {
+	_, err := d.Exec(`UPDATE sessions SET verified_at = 0 WHERE token_hash = ?`, tokenHash)
+	return err
+}
+
 func (d *DB) UserBySession(tokenHash string) (*User, error) {
 	return scanUser(d.QueryRow(`SELECT `+userCols+` FROM sessions s JOIN users u ON u.id = s.user_id
 		WHERE s.token_hash = ? AND s.expires > ?`, tokenHash, now()))
