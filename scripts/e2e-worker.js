@@ -85,7 +85,8 @@ const R = []; const ok = (n, c, i) => R.push((c ? 'PASS' : 'FAIL') + ' | ' + n +
     ok('signed out, no connection: Back shows nothing of the account', !/true/.test(seen), seen);
     hang = false; socks.forEach(s => s.destroy());
 
-    cut = false; await p.goto(B + '/contact');
+    // a step of Back or Forward may still be on its way: it would stop the visit
+    cut = false; await p.waitForTimeout(1500); await p.goto(B + '/contact').catch(async () => { await p.waitForTimeout(1500); await p.goto(B + '/contact'); });
     ok('connection back: the page itself opens', await p.evaluate(() => !/You.re offline/.test(document.body.innerText)));
     ok('no page errors', !errs.length, errs.join(' | '));
   } catch (e) { ok('could not run', false, e.message.split('\n')[0]); }

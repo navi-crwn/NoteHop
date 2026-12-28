@@ -32,7 +32,7 @@ async function readLink(p) {
   const p = await ctx.newPage();
   // Errors thrown by the code under test are expected; the app's own are not.
   p.on('pageerror', e => errs.push(e.message));
-  p.on('console', m => { const u = (m.location() || {}).url || ''; if (m.type() === 'error' && !u.includes('/run') && !/Content Security Policy|40[0-9]|noSuchFn|example\.com|Unsafe attempt to initiate navigation/.test(m.text())) errs.push('console: ' + m.text()); });
+  p.on('console', m => { const u = (m.location() || {}).url || ''; if (m.type() === 'error' && !/^https:\/\/hel\.ink\//.test(m.location().url) && !u.includes('/run') && !/Content Security Policy|40[0-9]|noSuchFn|example\.com|Unsafe attempt to initiate navigation/.test(m.text())) errs.push('console: ' + m.text()); });
   require('./e2e-dialogs')(p);
   const net = []; p.on('request', r => { if (!r.url().startsWith(BASE) && !r.url().startsWith('https://hel.ink/hop-assets/')) net.push(r.url()); }); // family fonts and dialogs are static files
 

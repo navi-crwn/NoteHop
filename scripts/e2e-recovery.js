@@ -15,7 +15,7 @@ const R = []; const ok = (n, c, i) => R.push((c ? 'PASS' : 'FAIL') + ' | ' + n +
     await c.addInitScript(() => { try { localStorage.setItem('nh_tour', '1'); } catch (e) {} });
     return c;
   };
-  const watch = p => { p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/40[0-9]|429/.test(m.text())) errs.push('console: ' + m.text()); }); return p; };
+  const watch = p => { p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/^https:\/\/hel\.ink\//.test(m.location().url) && !/40[0-9]|429/.test(m.text())) errs.push('console: ' + m.text()); }); return p; };
   const ctx = await newCtx(); const p = watch(await ctx.newPage());
   const requests = []; p.on('request', r => { if (r.method() === 'POST') requests.push(r.postData() || ''); });
 

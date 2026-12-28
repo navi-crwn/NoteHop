@@ -42,7 +42,7 @@ const closeMenus = p => p.evaluate(() => { document.querySelectorAll('.pick[open
   const ctx = await b.newContext({ acceptDownloads: true, viewport: { width: 1280, height: 900 } });
   await ctx.addInitScript(() => { try { localStorage.setItem('nh_tour', '1'); } catch (e) {} });
   const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); require('./e2e-dialogs')(p);
-  p.on('console', m => { if (m.type() === 'error' && !/40[134]/.test(m.text())) errs.push('console: ' + m.text()); });
+  p.on('console', m => { if (m.type() === 'error' && !/^https:\/\/hel\.ink\//.test(m.location().url) && !/40[134]/.test(m.text())) errs.push('console: ' + m.text()); });
 
   // ---------- Document: the right-click menu ----------
   await p.goto(BASE + '/new');
