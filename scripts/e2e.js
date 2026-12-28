@@ -192,7 +192,7 @@ const closeMenus = p => p.evaluate(() => { document.querySelectorAll('.pick[open
     await s.waitForSelector('#note:not(.hide)');
     const sv = await s.textContent('#n-view');
     ok('Freeze: snapshot keeps old text', sv.includes('versi satu') && !sv.includes('versi dua'), sv.slice(0, 60));
-    ok('Freeze: snapshot is read-only with banner', (await s.isHidden('#n-edit')) && (await s.textContent('#banner')).includes('Frozen'));
+    ok('Freeze: snapshot is read-only with banner', (await s.isHidden('#n-edit')) && (await s.textContent('#banner')).includes('Fixed copy'));
     const o = await newPage(b); await o.goto(visitorURL(admin)); await o.waitForSelector('#note:not(.hide)');
     ok('Freeze: original has new text', (await o.$eval('.ed-src', t => t.value)) === 'versi dua');
   } catch (e) { ok('QR/freeze flow', false, e.message.split('\n')[0]); }
