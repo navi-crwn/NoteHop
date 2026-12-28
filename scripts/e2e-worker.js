@@ -13,9 +13,10 @@ const R = []; const ok = (n, c, i) => R.push((c ? 'PASS' : 'FAIL') + ' | ' + n +
   let bad = ''; try { new vm.Script(sw); } catch (e) { bad = e.message; }
   ok('sw.js can be read, with its version filled in', !bad && !sw.includes('__VERSION__') && sw.length > 1000, bad);
 
-  const to = new URL(BASE), socks = new Set(); let cut = false;
+  const to = new URL(BASE), socks = new Set(); let cut = false, hang = false;
   const line = net.createServer(c => {
     if (cut) return c.destroy();
+    if (hang) { socks.add(c); c.on('error', () => {}); c.resume(); return; } // the line is there, and nobody answers
     const u = net.connect(+to.port || 80, to.hostname); socks.add(c);
     c.pipe(u); u.pipe(c); [c, u].forEach(s => { s.on('error', () => { c.destroy(); u.destroy(); }); s.on('close', () => { c.destroy(); u.destroy(); socks.delete(c); }); });
   });
@@ -53,6 +54,36 @@ const R = []; const ok = (n, c, i) => R.push((c ? 'PASS' : 'FAIL') + ' | ' + n +
     const text = await p.evaluate(() => document.body.innerText);
     ok('no connection: the note opens and says from when it is', /The train leaves at nine/.test(text) && /Offline: showing the copy saved/.test(text), text.slice(0, 200));
     await p.goto(B + '/contact'); ok('no connection: a page never opened says so', await p.evaluate(() => /You.re offline/.test(document.body.innerText)));
+
+    cut = false; hang = true;
+    const timed = async (url, sel) => { const t = Date.now(); await p.goto('about:blank'); await p.goto(url, { timeout: 15000 }).catch(() => {}); if (sel) await p.waitForSelector(sel, { timeout: 15000 }).catch(() => {}); return Date.now() - t; };
+    let ms = await timed(B + '/faq'); ok('nobody answers: a page opened before is there after some seconds', ms < 9000 && await p.evaluate(() => document.body.dataset.page === 'faq'), ms + ' ms');
+    ms = await timed(plain, '#note:not(.hide)'); ok('nobody answers: the note opens too, without waiting again for each part', ms < 9000 && await p.evaluate(() => /The train leaves at nine/.test(document.body.innerText)), ms + ' ms');
+    await p.goto(B + '/privacy', { timeout: 28000 }).catch(() => {}); ok('nobody answers: a page never opened says so in the end', await p.evaluate(() => /You.re offline/.test(document.body.innerText)));
+    hang = false; socks.forEach(s => s.destroy());
+
+    // Signed in, then out on this device or at the hub: the stored pages of the account are not shown again.
+    const user = 'w' + Date.now().toString(36);
+    await p.goto(B + '/register'); await p.fill('#username', user); await p.fill('#password', 'worker-password-1'); await p.fill('#password2', 'worker-password-1');
+    await p.click('#auth-form button[type=submit]'); await p.waitForURL(/dashboard/, { timeout: 30000 });
+    const signedIn = () => p.evaluate(u => getComputedStyle(document.documentElement).visibility !== 'hidden' && (!!document.body.dataset.user || document.body.innerText.includes(u)), user);
+    for (const x of ['/dashboard', '/faq', '/about']) { await p.goto(B + x); await p.waitForTimeout(400); }
+    await c.addCookies([{ name: 'nh_out', value: '1', url: B }]); // the hub signed the account out while no page was open
+    cut = true; socks.forEach(s => s.destroy()); await p.goto(B + '/dashboard'); await p.waitForTimeout(1500);
+    ok('signed out by the hub, no connection: the stored list is not shown', !await signedIn());
+    cut = false;
+    for (const x of ['/dashboard', '/faq', '/about']) { await p.goto(B + x); await p.waitForTimeout(400); }
+    ok('(signed in again for the next check)', await signedIn());
+    await p.click('#menu > button'); await p.click('#logout'); await p.waitForFunction(() => !document.body.dataset.user); await p.waitForTimeout(500);
+    let seen = '';
+    for (const how of ['cut', 'hang']) {
+      if (how === 'cut') cut = true; else { cut = false; hang = true; }
+      socks.forEach(s => s.destroy());
+      for (let i = 0; i < 3; i++) { await p.goBack({ timeout: 8000, waitUntil: 'commit' }).catch(() => {}); await p.waitForTimeout(600); seen += how + ' ' + p.url().replace(B, '') + ' ' + await signedIn().catch(() => 'loading') + '; '; }
+      for (let i = 0; i < 3; i++) await p.goForward({ timeout: 8000, waitUntil: 'commit' }).catch(() => {});
+    }
+    ok('signed out, no connection: Back shows nothing of the account', !/true/.test(seen), seen);
+    hang = false; socks.forEach(s => s.destroy());
 
     cut = false; await p.goto(B + '/contact');
     ok('connection back: the page itself opens', await p.evaluate(() => !/You.re offline/.test(document.body.innerText)));

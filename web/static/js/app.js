@@ -552,7 +552,13 @@
       }));
     }).catch(function () {});
   }
-  if (/(^|; )nh_out=1/.test(document.cookie)) { document.cookie = 'nh_out=; Path=/; Max-Age=0'; forgetAccount(); }
+  // The page goes from the screen at once: without a connection, or with one that says nothing, loading takes its time.
+  function reloadHidden() { document.documentElement.style.visibility = 'hidden'; location.reload(); }
+  if (/(^|; )nh_out=1/.test(document.cookie)) {
+    document.cookie = 'nh_out=; Path=/; Max-Age=0';
+    var forgot = forgetAccount();
+    if (account) { document.documentElement.style.visibility = 'hidden'; forgot.then(reloadHidden); } // a stored page of the account that was just signed out
+  }
   var opened = Date.now();
   // A page of the account must not stay on the screen: Back may bring it from memory, another tab may still show it.
   // Text nobody has saved stays where it is.
@@ -560,7 +566,7 @@
     if (/(^|; )nh_out=1/.test(document.cookie)) { document.cookie = 'nh_out=; Path=/; Max-Age=0'; forgetAccount(); }
     if (!account || !(NH.store.get('nh_out', 0) > opened)) return;
     if (document.body.dataset.page === 'new' && NH.$$('#title, textarea').some(function (f) { return f.value.trim(); })) return;
-    (NH.finishWork ? NH.finishWork() : Promise.resolve()).then(function () { location.reload(); }, function () {});
+    (NH.finishWork ? NH.finishWork() : Promise.resolve()).then(reloadHidden, function () {});
   }
   window.addEventListener('pageshow', function (e) { if (e.persisted) leaveIfOut(); });
   document.addEventListener('visibilitychange', function () { if (!document.hidden) leaveIfOut(); });
