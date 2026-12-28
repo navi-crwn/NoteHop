@@ -257,7 +257,7 @@ func TestTakedownTakesTheCopies(t *testing.T) {
 	// The reported link is a copy: the note with the same text goes too.
 	n = c.create(map[string]any{"mode": "edit"})
 	one, two = freeze(n), freeze(n)
-	if r := down(one); r["original"] != nil || online(n.token) || online(two) {
+	if r := down(one); r["original_id"] != nil || online(n.token) || online(two) {
 		t.Fatalf("copy of an unchanged note: %v %v %v", r, online(n.token), online(two))
 	}
 
@@ -266,7 +266,8 @@ func TestTakedownTakesTheCopies(t *testing.T) {
 	one, two = freeze(n), freeze(n)
 	c.do("PUT", "/api/n/"+n.token, map[string]any{"content": fakeCipher("other"), "version": 1}, n.adm())
 	three := freeze(n)
-	if r := down(one); !strings.Contains(fmt.Sprint(r["original"]), n.token) || online(two) || !online(n.token) || !online(three) {
+	x, _, _ := d.NoteByLink(n.token)
+	if r := down(one); r["original_id"] != strconv.FormatInt(x.ID, 10) || online(two) || !online(n.token) || !online(three) {
 		t.Fatalf("copy of a changed note: %v, same text %v, note %v, newer copy %v", r, online(two), online(n.token), online(three))
 	}
 }

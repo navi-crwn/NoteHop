@@ -433,9 +433,9 @@ func (a *App) hopSearch(w http.ResponseWriter, r *http.Request, _ []byte) {
 		return
 	}
 	// An exact link token or name.
-	if n, l, err := a.db.NoteByLink(q); err == nil {
+	if n, _, err := a.db.NoteByLink(q); err == nil {
 		out = append(out, map[string]any{"kind": "content", "type": "note", "id": strconv.FormatInt(n.ID, 10),
-			"label": a.noteLabel(n, l.Token), "url": a.noteURL(l.Token)})
+			"label": a.noteLabel(n), "url": a.openURL(n.ID)})
 	}
 	// Public notes by title (never encrypted ones: there is no title to read).
 	if notes, err := a.db.PublicNotesMentioning(q, 20); err == nil {
@@ -444,8 +444,7 @@ func (a *App) hopSearch(w http.ResponseWriter, r *http.Request, _ []byte) {
 			if !strings.Contains(strings.ToLower(title), strings.ToLower(q)) {
 				continue
 			}
-			tok := a.db.FirstToken(n.ID)
-			out = append(out, map[string]any{"kind": "content", "type": "note", "id": strconv.FormatInt(n.ID, 10), "label": title, "url": a.noteURL(tok)})
+			out = append(out, map[string]any{"kind": "content", "type": "note", "id": strconv.FormatInt(n.ID, 10), "label": title, "url": a.openURL(n.ID)})
 		}
 	}
 	if users, err := a.db.ListUsers(strings.ToLower(q), 0, 20); err == nil {
@@ -529,11 +528,15 @@ func publicPreview(n *db.Note) string {
 	return string(r)
 }
 
-func (a *App) noteLabel(n *db.Note, token string) string {
+// noteLabel is a public note's title, else the address of its read-only link, else its number.
+func (a *App) noteLabel(n *db.Note) string {
 	if t := publicTitle(n); t != "" {
 		return t
 	}
-	return notePath(token)
+	if token := a.readToken(n.ID); token != "" {
+		return notePath(token)
+	}
+	return "#" + strconv.FormatInt(n.ID, 10)
 }
 
 var errHopUnknownAction = errors.New("unknown action")

@@ -79,6 +79,8 @@ What changed in NoteHop, newest first, written for the people who use it.
 - **My notes: quick with thousands of notes.** With 5,000 notes the page stood still for almost a second at some letters in the search.
 - **My notes: the details of a note are no longer cut off on a tablet.**
 - **Every page: warnings and small labels are easier to read.** The word "Basic", red messages and the labels in the pictures on the home page were too pale on a light background.
+- **Control center: it no longer gets the names of links that allow changes.** All links of a note share one key, so a moderator who also had the link for reading could have changed the note. The control center now gets the link for reading, and only the kind of the other links.
+- **Control center: it knows when the owner of a note is suspended.** The page of such a note is not found, and until now the control center still linked to it.
 - **My notes: notes you wrote before signing up are offered.** The question whether to add them to your account was only on the Vault page.
 - **Diagrams: one that cannot be drawn no longer blocks the others.** A Gantt chart that excluded every day of the week kept all diagrams after it on "Loading…" and could slow down other tabs.
 - **Notes that are too large say so.** The message was "empty or damaged", also over the API and in the command line tool.

@@ -394,8 +394,8 @@ func takedown(args []string) {
 	if gone > 1 {
 		fmt.Printf("fixed copies deleted with it: %d\n", gone-1)
 	}
-	if original != "" {
-		fmt.Printf("this was a fixed copy; the note it was made from has another text now and is still online: %s\n", original)
+	if original != 0 {
+		fmt.Printf("this was a fixed copy; the note it was made from has another text now and is still online: %s\n", d.FirstToken(original))
 	}
 }
 

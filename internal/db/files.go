@@ -311,31 +311,31 @@ func (d *DB) ReleaseSlug(slug string) {
 // copies) if its text has not changed since. Link names are held for a year for
 // everyone, the owner included, so the same content can't come straight back
 // under the same address. It returns how many notes went, copies included, and
-// a link to the note the copy was made from when that one is still online.
-func (d *DB) Takedown(noteID int64) (gone int64, original string, err error) {
+// the id of the note the copy was made from when that one is still online.
+func (d *DB) Takedown(noteID int64) (gone, original int64, err error) {
 	tx, err := d.Begin()
 	if err != nil {
-		return 0, "", err
+		return 0, 0, err
 	}
 	defer tx.Rollback()
 	// top: the note itself, or the note a copy was made from when both hold the same text.
 	var top, parent int64
 	err = tx.QueryRow(`SELECT n.id, COALESCE(p.id, 0) FROM notes n LEFT JOIN notes p ON p.id = n.parent_id AND n.frozen = 1 WHERE n.id = ?`, noteID).Scan(&top, &parent)
 	if errors.Is(err, sql.ErrNoRows) {
-		return 0, "", ErrNotFound
+		return 0, 0, ErrNotFound
 	}
 	if err != nil {
-		return 0, "", err
+		return 0, 0, err
 	}
 	if parent != 0 {
 		var same bool
 		if err := tx.QueryRow(`SELECT (SELECT content FROM notes WHERE id = ?) = (SELECT content FROM notes WHERE id = ?)`, parent, noteID).Scan(&same); err != nil {
-			return 0, "", err
+			return 0, 0, err
 		}
 		if same {
 			top = parent
-		} else if err := tx.QueryRow(`SELECT token FROM links WHERE note_id = ? ORDER BY rowid LIMIT 1`, parent).Scan(&original); err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return 0, "", err
+		} else {
+			original = parent
 		}
 	}
 	const where = `(n.id = ? OR (n.frozen = 1 AND (n.parent_id = ?
@@ -344,14 +344,14 @@ func (d *DB) Takedown(noteID int64) (gone int64, original string, err error) {
 	if _, err := tx.Exec(`INSERT OR REPLACE INTO slug_holds (slug, owner_id, until)
 		SELECT l.token, NULL, ? FROM links l JOIN notes n ON n.id = l.note_id WHERE `+where+` AND l.token NOT GLOB '*[A-Z]*'`,
 		append([]any{now() + 365*86400}, args...)...); err != nil {
-		return 0, "", err
+		return 0, 0, err
 	}
 	if err := dropNoteFiles(tx, where, args...); err != nil {
-		return 0, "", err
+		return 0, 0, err
 	}
 	res, err := tx.Exec(`DELETE FROM notes WHERE id IN (SELECT n.id FROM notes n WHERE `+where+`)`, args...)
 	if err != nil {
-		return 0, "", err
+		return 0, 0, err
 	}
 	gone, _ = res.RowsAffected()
 	return gone, original, tx.Commit()

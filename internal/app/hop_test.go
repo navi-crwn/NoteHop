@@ -384,7 +384,7 @@ func TestHopContentZeroKnowledge(t *testing.T) {
 	u := ssoUser(t, srv, "9", "dewi@example.com", nil)
 	enc := u.create(map[string]any{"content": fakeCipher("secret body")})
 	pub, _ := json.Marshal(map[string]string{"t": "Rapat Senin", "b": strings.Repeat("agenda ", 50)})
-	open := newClient(t, srv).create(map[string]any{"encrypted": false, "content": string(pub), "mode": "edit"})
+	newClient(t, srv).create(map[string]any{"encrypted": false, "content": string(pub), "mode": "edit"})
 	newClient(t, srv).create(map[string]any{"max_views": 1})
 
 	_, env := call(t, srv, "imperium", "GET", "/hop/content?type=note", nil)
@@ -402,7 +402,7 @@ func TestHopContentZeroKnowledge(t *testing.T) {
 		if m["url"] == "https://note.test/"+enc.token {
 			encRow = m
 		}
-		if m["url"] == "https://note.test/"+open.token {
+		if m["title"] == "Rapat Senin" {
 			pubRow = m
 		}
 	}
@@ -415,7 +415,7 @@ func TestHopContentZeroKnowledge(t *testing.T) {
 	if pubRow == nil || pubRow["encrypted"] != false || pubRow["title"] != "Rapat Senin" || len([]rune(pubRow["preview"].(string))) != 200 || pubRow["owner"] != nil {
 		t.Fatalf("public row: %v", pubRow)
 	}
-	if links := pubRow["links"].([]any); len(links) != 1 || links[0].(map[string]any)["mode"] != "edit" {
+	if links := pubRow["links"].([]any); len(links) != 1 || links[0].(map[string]any)["mode"] != "edit" || pubRow["url"] != "" {
 		t.Fatalf("links: %v", pubRow)
 	}
 	// Filters: status, owner, q by slug prefix and by public title.
