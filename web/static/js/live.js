@@ -87,7 +87,10 @@
         var wasLeader = leader() === me, left = peers[m.id];
         delete peers[m.id];
         // Reading along: the next editor may start a new document from the saved text, so follow whoever is there now.
-        if (!canWrite && left && left.c) resetDoc();
+        if (!canWrite && left && left.c) {
+          if (doc) N.showBody(ytitle.toString(), ybody.toString()); // what just arrived may not be drawn yet
+          resetDoc();
+        }
         if (!synced) need(); // the peer we were waiting on may have left
         // Just became the one who saves: save now, the old leader may not have.
         else if (!wasLeader && leader() === me && N.editor()) N.edited();
@@ -223,7 +226,7 @@
     var ed = N.editor();
     if (!ed) {
       clearTimeout(remoteChange.t);
-      remoteChange.t = setTimeout(function () { N.showBody(ytitle.toString(), ybody.toString()); }, 80);
+      remoteChange.t = setTimeout(function () { if (doc) N.showBody(ytitle.toString(), ybody.toString()); }, 80);
       return;
     }
     // Web notes: the text box holds one file of the shared text, so offsets
