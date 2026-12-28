@@ -351,7 +351,8 @@ type pageData struct {
 	Path          string
 	Asset         string
 	User          *db.User
-	Stale         bool // a HOP ID session the account server has not vouched for lately: the page may re-check once
+	Was           string // names the account had before: a browser may still keep the vault key under one of them
+	Stale         bool   // a HOP ID session the account server has not vouched for lately: the page may re-check once
 	Reg           bool
 	NoIndex       bool
 	Alternates    []langLink     // that page in each language (hreflang)
@@ -425,6 +426,9 @@ func (a *App) render(w http.ResponseWriter, r *http.Request, status int, name st
 			// sessionState already trusts a stale session while the account server is down or cooling
 			d.Stale = true
 		}
+	}
+	if d.User != nil && d.User.SSOID != "" {
+		d.Was = strings.Join(a.db.OldNames(d.User.ID), " ")
 	}
 	// In the shell the sidebar is the way back, so those pages have no "Back to NoteHop" row.
 	d.Dash = d.User != nil && dashPages[name]

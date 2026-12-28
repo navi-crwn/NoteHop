@@ -226,8 +226,8 @@
     vault: function () {
       var v = window.NH && NH.store.get('nh_vault', null);
       var me = document.body.dataset.user;
-      var vid = document.body.dataset.vid || '';
-      if (!v || !v.k || !me || (vid && v.i ? v.i !== vid : v.u !== me)) return null;
+      var vid = document.body.dataset.vid || '', was = (document.body.dataset.was || '').split(' ');
+      if (!v || !v.k || !me || (vid && v.i ? v.i !== vid : v.u !== me && was.indexOf(v.u) < 0)) return null;
       if (vid && !v.i) { v.i = vid; NH.store.set('nh_vault', v); } // kept by an older page, under the name alone
       if ((v.e || 0) !== (+document.body.dataset.epoch || 0)) { NH.store.del('nh_vault'); return null; }
       var keyP = aesKey(unb64u(v.k));

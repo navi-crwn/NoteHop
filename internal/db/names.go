@@ -43,6 +43,23 @@ func (d *DB) RenamedTo(name string) (*User, error) {
 	return scanUser(d.QueryRow(`SELECT `+userCols+` FROM old_names o JOIN users u ON u.id = o.user_id WHERE o.name = ?`, name))
 }
 
+// OldNames lists the names an account gave up and nobody else has taken.
+func (d *DB) OldNames(userID int64) []string {
+	rows, err := d.Query(`SELECT name FROM old_names WHERE user_id = ? ORDER BY at DESC LIMIT 20`, userID)
+	if err != nil {
+		return nil
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var n string
+		if rows.Scan(&n) == nil {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
 // SetUsername renames an account and remembers the old name; ErrTaken when the new one is in use or held for its last
 // owner. Recovery codes are not affected: each set keeps the salt it was made with.
 func (d *DB) SetUsername(userID int64, username string) error {

@@ -345,3 +345,15 @@ func TestInboxStaysOff(t *testing.T) {
 		t.Errorf("after it is allowed again: %d %v", code, m)
 	}
 }
+
+// A page of a renamed account names its earlier usernames, so a browser finds the vault key it kept under one of them.
+func TestRenamedAccountPageNamesTheOldOne(t *testing.T) {
+	h := newHubSide(t)
+	h.ticket(h.e.c, ssoTicket{Sub: "42", Username: "budi", Email: "b@example.com", Status: "active"})
+	h.event("profile.updated", time.Now(), map[string]any{"sub": "42", "username": "budi.baru"})
+	for _, p := range []string{"/dashboard", "/security", "/faq"} {
+		if page := pageOf(t, h.e.c, p); !strings.Contains(page, `data-vid="42" data-was="budi"`) {
+			t.Errorf("%s does not carry the earlier name", p)
+		}
+	}
+}
