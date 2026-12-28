@@ -32,8 +32,13 @@ const (
 
 // checkIn pushes a dead man's switch forward whenever the admin shows up.
 func (a *App) checkIn(x access) {
-	cfg := parseConfig(x.note.Config)
-	if cfg.DMSDays <= 0 {
+	if parseConfig(x.note.Config).DMSDays <= 0 {
+		return
+	}
+	current, unlock, err := a.db.LockConfig(x.note.ID)
+	defer unlock()
+	cfg := parseConfig(current)
+	if err != nil || cfg.DMSDays <= 0 {
 		return
 	}
 	cfg.OpenAt = time.Now().Unix() + int64(cfg.DMSDays)*86400

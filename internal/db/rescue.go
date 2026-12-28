@@ -49,7 +49,7 @@ func OpenForRescue(path string, write bool) (*DB, error) {
 	}
 	s.SetMaxOpenConns(1)
 	if !write {
-		return &DB{s}, nil
+		return &DB{DB: s}, nil
 	}
 	s.Close()
 	return Open(path)
