@@ -3,6 +3,8 @@
 APP='NoteHop'; SLUG='notehop'; HOP_SLUG='notehop'; HUB_KEY='NOTEHOP_SSO_URL'; REPO='NoteHop'; PORT_DEFAULT=8085
 # ---------------------------------------------------------------------------
 # Shared helpers (the same in every HOP installer). Plain bash 3.2+, no extras.
+# With pipefail a reader that stops early (grep -q, head) can make a good pipe fail: the writer is cut off. So the
+# readers here read to the end.
 # ---------------------------------------------------------------------------
 set -eu
 set -o pipefail
@@ -75,7 +77,7 @@ confirm() {
 }
 # proceed "Question": like confirm (default no), but --yes means yes. For steps the person asked for by name.
 proceed() { [ "$YES" = 1 ] && return 0; confirm "$1" n; }
-rand_hex() { if have openssl; then openssl rand -hex "$1"; else LC_ALL=C tr -dc 'a-f0-9' </dev/urandom | head -c $(( $1 * 2 )); fi; }
+rand_hex() { if have openssl; then openssl rand -hex "$1"; else od -An -N"$1" -tx1 /dev/urandom | tr -d ' \n'; fi; }
 
 # set_env FILE KEY VALUE: replace "KEY=", else "#KEY=", else append. A line in use comes before one behind a #: that one
 # can be a sentence about the setting. (A real tab in the pattern: older versions of mawk do not know [[:space:]].)
@@ -104,13 +106,13 @@ set_env() {
 get_env() {
   [ -f "$1" ] || return 0
   [ -r "$1" ] || die "$1 cannot be read by the user $(id -un). Run this as the user it belongs to."
-  sed -n "s/^$2=//p" "$1" 2>/dev/null | head -1 | sed -e "s/^'\(.*\)'\$/\1/" -e '/^"/!b' -e 's/^"//; s/"$//; s/\\\(["$\\`]\)/\1/g'
+  sed -n "/^$2=/{s///p;q;}" "$1" 2>/dev/null | sed -e "s/^'\(.*\)'\$/\1/" -e '/^"/!b' -e 's/^"//; s/"$//; s/\\\(["$\\`]\)/\1/g'
 }
 
 port_free() {
   (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null && return 1   # somebody answers; lsof does not show what other users run
   if have lsof; then ! lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1
-  elif have ss; then ! ss -ltn "sport = :$1" 2>/dev/null | grep -q LISTEN
+  elif have ss; then ! ss -ltn "sport = :$1" 2>/dev/null | grep LISTEN >/dev/null
   else ! (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; fi
 }
 free_port() { local p="$1"; while ! port_free "$p"; do p=$((p + 1)); done; echo "$p"; }
@@ -179,7 +181,7 @@ find_db() {
   FOUND_DB="$(get_env "$1/.env" NOTEHOP_DB)"
   if [ -z "$FOUND_DB" ]; then if [ -f "$1/compose.local.yml" ]; then FOUND_DB=/data/notehop.db; else FOUND_DB=notehop.db; fi; fi   # the server's own defaults
   case "$FOUND_DB" in /data/*)
-    mnt="$(sed -n 's#.*"\(.*\):/data".*#\1#p' "$1/compose.local.yml" 2>/dev/null | head -1)" || mnt=""
+    mnt="$(sed -n '/".*:\/data"/{s#.*"\(.*\):/data".*#\1#p;q;}' "$1/compose.local.yml" 2>/dev/null)" || mnt=""
     if [ -n "$mnt" ]; then FOUND_DB="$mnt/${FOUND_DB#/data/}"; else DB_UNSURE=1; fi ;;
   esac
   case "$FOUND_DB" in /*) ;; *) FOUND_DB="$1/${FOUND_DB#./}" ;; esac
@@ -248,14 +250,14 @@ rmdir_() {
   local rest
   [ "$DRY" = 0 ] && [ -d "$1" ] && [ "$1" != / ] && [ "$1" != "$HOME" ] || return 0
   rest="$(ls -A "$1")"
-  if [ -n "$rest" ]; then warn "$1 stays, with what is not NoteHop's: $(printf '%s\n' "$rest" | head -5 | paste -sd, - | sed 's/,/, /g')$([ "$(printf '%s\n' "$rest" | wc -l)" -le 5 ] || echo ' …')"; STAYS=1
+  if [ -n "$rest" ]; then warn "$1 stays, with what is not NoteHop's: $(printf '%s\n' "$rest" | sed -n 1,5p | paste -sd, - | sed 's/,/, /g')$([ "$(printf '%s\n' "$rest" | wc -l)" -le 5 ] || echo ' …')"; STAYS=1
   elif rmdir "$1" 2>/dev/null; then ok "Removed $1"
   else warn "$1 is empty now, but it could not be removed."; fi
 }
 if [ -f compose.local.yml ] && have docker; then
   if [ "$DRY" = 1 ]; then say "   (dry run) docker compose down"; else docker compose -f compose.local.yml down >/dev/null 2>&1 && ok "Stopped the docker container"; fi
 fi
-if have systemctl && systemctl list-unit-files 2>/dev/null | grep -q '^notehop.service'; then
+if have systemctl && systemctl list-unit-files 2>/dev/null | grep '^notehop.service' >/dev/null; then
   warn "A systemd service named notehop is installed. Remove it yourself:  sudo systemctl disable --now notehop && sudo rm /etc/systemd/system/notehop.service && sudo systemctl daemon-reload"
 fi
 rm_ ${PROGRAM[@]+"${PROGRAM[@]}"}

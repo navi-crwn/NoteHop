@@ -41,6 +41,10 @@ check "--purge, the usual folder: it goes too, as it is empty" "$(both "$(gone "
 line="$(sed -n 's/.*when you are sure: *//p' "$tmp/log")"; eval "set -- ${line:-none}"
 check "  the printed command names this folder and no other" "$([ "$*" = "rm -rf $app" ] && [ $# = 3 ] && echo 1 || echo 0)"
 
+printf '#!/bin/sh\necho "notehop.service enabled"; i=0; while [ $i -lt 6000 ]; do echo "some-other-$i.service enabled"; i=$((i+1)); done\n' >"$tmp/bin/systemctl"
+fresh NOTEHOP_DB=notes.db; run --yes; check "a service among many others: says how to remove it" "$(said 'A systemd service named notehop is installed')"
+printf '#!/bin/sh\nexit 0\n' >"$tmp/bin/systemctl"
+
 fresh NOTEHOP_DB=../other/mine.db; db "$tmp/other/mine.db"; touch "$tmp/other/keep"; run --purge --yes
 check "a relative setting" "$(both "$(gone "$tmp/other/mine.db" "$tmp/other/mine.db-wal")" "$(here "$tmp/other/keep")")"
 fresh ""; db "$app/notehop.db"; echo mine >"$app/data/own.txt"; run --purge --yes
