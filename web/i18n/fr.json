@@ -178,7 +178,7 @@
   "cmd.embed": "Intégrer une note",
   "cmd.embed_keys": "integrer inclure note inserer",
   "cmd.file": "Joindre un fichier",
-  "cmd.file_hint": "chiffré, conservé pour une durée limitée",
+  "cmd.file_hint": "chiffré",
   "cmd.file_keys": "fichier piece jointe image document joindre",
   "cmd.form": "Formulaire",
   "cmd.form_keys": "formulaire questionnaire champs reponses",

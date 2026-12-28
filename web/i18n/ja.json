@@ -178,7 +178,7 @@
   "cmd.embed": "ノートを埋め込む",
   "cmd.embed_keys": "埋め込み 挿入 ノート うめこみ",
   "cmd.file": "ファイルを添付",
-  "cmd.file_hint": "暗号化・保存は期間限定",
+  "cmd.file_hint": "暗号化",
   "cmd.file_keys": "添付 アップロード 画像 写真 音声 動画",
   "cmd.form": "フォーム",
   "cmd.form_keys": "フォーム アンケート 申し込み 質問",

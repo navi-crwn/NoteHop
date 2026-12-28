@@ -178,7 +178,7 @@
   "cmd.embed": "Incrustar nota",
   "cmd.embed_keys": "incrustar insertar nota en vivo",
   "cmd.file": "Adjuntar archivo",
-  "cmd.file_hint": "cifrado, guardado por tiempo limitado",
+  "cmd.file_hint": "cifrado",
   "cmd.file_keys": "adjunto subir imagen foto audio video",
   "cmd.form": "Formulario",
   "cmd.form_keys": "formulario encuesta lista preguntas",

@@ -178,7 +178,7 @@
   "cmd.embed": "Incorporar nota",
   "cmd.embed_keys": "incorporar inserir embutir nota ao vivo",
   "cmd.file": "Anexar arquivo",
-  "cmd.file_hint": "criptografado, guardado por tempo limitado",
+  "cmd.file_hint": "criptografado",
   "cmd.file_keys": "anexo enviar imagem foto audio video",
   "cmd.form": "Formulário",
   "cmd.form_keys": "formulario pesquisa lista perguntas",
