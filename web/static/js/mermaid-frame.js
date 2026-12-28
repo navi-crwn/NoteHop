@@ -13,7 +13,9 @@
       ready = {}; ready[theme] = true;
     }
     window.mermaid.render('m' + d.id, String(d.src)).then(function (r) {
-      e.source.postMessage({ type: 'nh-mermaid', id: d.id, svg: r.svg }, '*');
+      // Mermaid gives HTML text, where <br> and &nbsp; are fine; the picture is read as XML, where they are errors.
+      var svg = new DOMParser().parseFromString(r.svg, 'text/html').querySelector('svg');
+      e.source.postMessage({ type: 'nh-mermaid', id: d.id, svg: new XMLSerializer().serializeToString(svg) }, '*');
     }, function (err) {
       e.source.postMessage({ type: 'nh-mermaid', id: d.id, error: String(err && err.message || err) }, '*');
     });

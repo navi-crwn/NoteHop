@@ -392,8 +392,13 @@
     var j = job;
     clearTimeout(j.timer);
     job = null;
-    if (svg) j.box.replaceChildren(NH.h('img', { src: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg), alt: NH.t('md.diagram') }));
-    else j.box.replaceChildren(NH.h('p.calc-err', NH.t('md.diagram_error')), NH.h('pre', NH.h('code', j.src)));
+    var failed = function () { j.box.replaceChildren(NH.h('p.calc-err', NH.t('md.diagram_error')), NH.h('pre', NH.h('code', j.src))); };
+    if (svg) {
+      var img = NH.h('img', { alt: NH.t('md.diagram') });
+      img.onerror = failed;   // a picture the browser cannot read would be an empty space
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+      j.box.replaceChildren(img);
+    } else failed();
     nextDiagram();
   }
   function nextDiagram() {

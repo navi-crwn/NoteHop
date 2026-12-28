@@ -30,6 +30,7 @@ What changed in NoteHop, newest first, written for the people who use it.
 - **Fixed copies: one name.** Some pages and messages called them snapshots.
 - **Languages: one way of speaking to you.** Indonesian says "kamu" everywhere, Russian "вы", French "vous" and Chinese "你". They were mixed before. Indonesian also uses one word each for link, password and file.
 - **Status page.** The line about the HOP watchdog is shown on hel.ink only, because it does not watch other servers.
+- **Diagrams and text cleaning: newer libraries.** Mermaid 11.16.1 draws the diagrams and DOMPurify 3.5.0 keeps harmful code out of notes.
 
 ### Fixed
 
@@ -87,6 +88,7 @@ What changed in NoteHop, newest first, written for the people who use it.
 - **Control center: it no longer gets the names of links that allow changes.** All links of a note share one key, so a moderator who also had the link for reading could have changed the note. The control center now gets the link for reading, and only the kind of the other links.
 - **Control center: it knows when the owner of a note is suspended.** The page of such a note is not found, and until now the control center still linked to it.
 - **My notes: notes you wrote before signing up are offered.** The question whether to add them to your account was only on the Vault page.
+- **Diagrams: line breaks in a label work.** A diagram with `<br>` or a hard space in the text of a box was an empty space on the page. Diagrams the browser cannot show now say so and show their source.
 - **Diagrams: one that cannot be drawn no longer blocks the others.** A Gantt chart that excluded every day of the week kept all diagrams after it on "Loading…" and could slow down other tabs.
 - **Notes that are too large say so.** The message was "empty or damaged", also over the API and in the command line tool.
 - **Command line: notehop new saves nothing it would change.** A file that is not UTF-8 text lost characters without a word, an empty text became an empty note, and options after the file name were ignored. Each of these is an error now. SSH refuses text that is not UTF-8 too.
