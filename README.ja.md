@@ -167,7 +167,7 @@ Docker で：
 
 ```bash
 docker build -t notehop .
-docker run -d -p 127.0.0.1:8090:8080 -v notehop:/data -e NOTEHOP_BASE_URL=https://note.example.com notehop
+docker run -d -p 127.0.0.1:8090:8080 -v notehop:/data -e NOTEHOP_BASE_URL=https://note.example.com -e NOTEHOP_TRUST_PROXY=1 notehop
 ```
 
 設定はすべて環境変数で、ほとんどが `NOTEHOP_` で始まります。暗号化モデルや API とともに、[docs/REFERENCE.md](docs/REFERENCE.md) に一覧があります。

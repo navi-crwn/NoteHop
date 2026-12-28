@@ -167,7 +167,7 @@ Dengan Docker:
 
 ```bash
 docker build -t notehop .
-docker run -d -p 127.0.0.1:8090:8080 -v notehop:/data -e NOTEHOP_BASE_URL=https://note.example.com notehop
+docker run -d -p 127.0.0.1:8090:8080 -v notehop:/data -e NOTEHOP_BASE_URL=https://note.example.com -e NOTEHOP_TRUST_PROXY=1 notehop
 ```
 
 Setiap pengaturan adalah variabel lingkungan, dan hampir semuanya diawali `NOTEHOP_`. Semuanya tercantum di [docs/REFERENCE.md](docs/REFERENCE.md), bersama model enkripsi dan API.

@@ -167,7 +167,7 @@ Com Docker:
 
 ```bash
 docker build -t notehop .
-docker run -d -p 127.0.0.1:8090:8080 -v notehop:/data -e NOTEHOP_BASE_URL=https://note.example.com notehop
+docker run -d -p 127.0.0.1:8090:8080 -v notehop:/data -e NOTEHOP_BASE_URL=https://note.example.com -e NOTEHOP_TRUST_PROXY=1 notehop
 ```
 
 Toda configuração é uma variável de ambiente, e quase todas começam com `NOTEHOP_`. Elas estão listadas em [docs/REFERENCE.md](docs/REFERENCE.md), junto com o modelo de criptografia e a API.

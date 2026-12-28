@@ -74,8 +74,16 @@ What changed in NoteHop, newest first, written for the people who use it.
 - **Second password: it no longer gives itself away.** The page with the fake text had no live bar, and kept trying to connect. What a link allows is now shown only after the real password, because the fake text always opens as view only.
 - **FAQ: what the server knows about a second password.** It said that the server cannot tell the real text from the fake one. The server can read neither, but it does know that a note has a second password and how often it was used.
 - **Every page: you can see where the keyboard is.** The line around a button, field or tab was too pale, and some boxes cut it off. It is a solid line now, in all three colour sets, light and dark.
+- **Note page: the title field has the whole width while you edit.** It ended after about half the page. The field for a reply does too, and the bar with the buttons shows no loose line on a tablet.
+- **My notes: the details of a note are no longer cut off on a tablet.**
+- **Every page: warnings and small labels are easier to read.** The word "Basic", red messages and the labels in the pictures on the home page were too pale on a light background.
 - **My notes: notes you wrote before signing up are offered.** The question whether to add them to your account was only on the Vault page.
 - **Diagrams: one that cannot be drawn no longer blocks the others.** A Gantt chart that excluded every day of the week kept all diagrams after it on "Loading…" and could slow down other tabs.
+- **Notes that are too large say so.** The message was "empty or damaged", also over the API and in the command line tool.
+- **Command line: notehop new saves nothing it would change.** A file that is not UTF-8 text lost characters without a word, an empty text became an empty note, and options after the file name were ignored. Each of these is an error now. SSH refuses text that is not UTF-8 too.
+- **Command line: takedown in the wrong folder says that there is no database.** It made an empty one and answered "no note".
+- **SSH: a note that opens later says when.** The answer was an internal name.
+- **Installing on your own server: the nginx example sends pages compressed.** The page for a new note is about 220 KB instead of 716.
 - **Installing on your own server: no empty database when a disk is not connected.** When the .env names a database that is not there, install.sh and update.sh say so and ask first. With --yes they stop.
 - **Installing on your own server: a hub whose .env you may not read.** install.sh ended without a word. It says now which file it cannot read.
 - **Installing on your own server: running install.sh again keeps everything.** It started to install a second hub, and it did not read some values in .env back the way it wrote them. Now the hub, name, address, port, data and the way NoteHop runs stay as they are. It never starts with an empty database next to an existing one without asking.

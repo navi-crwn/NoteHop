@@ -60,6 +60,30 @@ const box = (p, sel) => p.$eval(sel, e => { const r = e.getBoundingClientRect();
     }
   });
 
+  await guard('a note with a long title', async () => {
+    const title = 'A trip to the mountains with the whole family in June', whole = sel => p.$eval(sel, e => e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 2);
+    await p.setViewportSize({ width: 1280, height: 900 });
+    await p.goto(BASE + '/new?lang=en'); await p.fill('#title', title); await p.fill('.ed-src', 'a note'); await p.click('#create'); await p.waitForURL(/#k=/);
+    const url = p.url().replace('&edit=1', '');
+    await p.goto('about:blank'); await p.goto(url + '&edit=1'); await p.waitForSelector('.note-title .title-input'); await p.waitForTimeout(700);
+    ok('while editing the title has the whole width, and its weight', (await box(p, '.note-title .title-input')).w >= (await box(p, '.note-title')).w - 2 && await p.$eval('.note-title .title-input', e => +getComputedStyle(e).fontWeight >= 700));
+    await p.waitForSelector('.editor > p.hint:not([hidden])', { timeout: 5000 });
+    ok('the line about attachments stands under the other text, not at the edge', await p.evaluate(() => { const x = e => e.getBoundingClientRect().left + parseFloat(getComputedStyle(e).paddingLeft); return Math.abs(x(document.querySelector('.editor > p.hint')) - x(document.querySelector('.ed-foot'))) < 2; }));
+    const loose = [];
+    for (let w = 1280; w >= 660; w -= 40) {
+      await p.setViewportSize({ width: w, height: 900 }); await p.goto('about:blank'); await p.goto(url); await p.waitForSelector('.note-bar .note-actions'); await p.waitForTimeout(250);
+      if (await p.evaluate(() => { const a = document.querySelector('.note-bar .note-actions'), m = document.querySelector('.note-bar .note-meta'), bar = document.querySelector('.note-bar').getBoundingClientRect(), r = a.getBoundingClientRect(); return (r.top >= m.getBoundingClientRect().bottom && parseFloat(getComputedStyle(a).borderInlineStartWidth) > 0) || bar.right - r.right > 12; })) loose.push(w);
+    }
+    ok('the bar of the note: the buttons stay at its end, no loose line when it needs two rows', !loose.length, loose.join());
+    await p.setViewportSize({ width: 768, height: 900 }); await p.goto(BASE + '/dashboard?lang=en'); await p.waitForSelector('#mine .note-link small');
+    await p.$eval('#mine .note-link small', e => { e.textContent += ' · second password · disappears in 3 weeks · opened 1 of 20 times'; });
+    ok('My notes at 768 px: the details of a note are all there', await whole('#mine .note-link small'));
+    await p.setViewportSize({ width: 360, height: 740 }); const cut = [];
+    for (const l of ['en', 'de', 'ru', 'fr']) { await p.goto(BASE + '/security?lang=' + l); if (await p.locator('.shell-title').isVisible() && !await whole('.shell-title')) cut.push(l); }
+    ok('a phone: no cut title in the bar', !cut.length, cut.join());
+    await p.goto(BASE + '/new?lang=en'); await p.setViewportSize({ width: 1440, height: 900 });
+  });
+
   await guard('web note: divider', async () => {
     await p.goto(BASE + '/new?lang=en'); await p.evaluate(() => localStorage.removeItem('nh_web_split')); await p.reload(); await p.waitForTimeout(500);
     await p.click('.ed-type-btn'); await p.click('.ed-type-list [data-type="web"]'); await p.waitForTimeout(700);
