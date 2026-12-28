@@ -858,7 +858,6 @@
   "live.chat": "Chat",
   "live.chat_hint": "Cifrado, nunca se guarda",
   "live.chat_input": "Mensaje para todos los presentes",
-  "live.draft_copied": "Tu borrador sin guardar se copió al portapapeles; se muestra la versión compartida.",
   "live.follow": "Seguir a {name}",
   "live.following": "Siguiendo a {name}",
   "live.guest": "Invitado {n}",
