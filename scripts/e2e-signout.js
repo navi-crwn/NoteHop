@@ -67,10 +67,24 @@ const PASS = 'signout-password-1';
     // With the vault open the key goes into the account by itself, and the browser lets go of it.
     await p.goto(BASE + '/vault?next=/dashboard'); await p.waitForLoadState('networkidle');
     await p.fill('input[type=password]', PASS); await p.click('form button[type=submit]'); await p.waitForFunction(() => !!localStorage.nh_vault); await p.waitForURL(/dashboard/);
+    // Other tabs: the vault, a note with a change nobody saved yet, and a new note somebody is writing.
+    const tab = async (url, sel) => { const q = await c.newPage(); q.on('pageerror', e => errs.push(e.message + ' ' + q.url())); q.on('dialog', d => d.accept()); await q.goto(url); await q.waitForSelector(sel); return q; };
+    const list1 = await tab(BASE + '/dashboard?view=vault', '#mine .note-link'), half = await tab(BASE + '/new', '.ed-src');
+    await half.fill('.ed-src', 'half a thought');
+    await p.goto(enc.url + '&edit=1'); await p.waitForSelector('#note:not(.hide)');
+    const writing = await tab(enc.url + '&edit=1', '.ed-src'); await writing.waitForTimeout(500);
+    await writing.fill('.ed-src', 'text of locked secret, changed'); // saved by itself after a moment
     await out('/faq'); await p.waitForFunction(() => !document.body.dataset.user);
     s = await kept();
     ok('after Sign out: none of the account\'s notes can be opened from the browser', has(s, enc) + has(s, only) + (s.includes(basic.a) ? 1 : 0) === 0 && !s.includes('nh_vault'), [has(s, enc), has(s, only), s.includes(basic.a)].join());
     ok('after Sign out: guest note and unsaved text stay', has(s, guest) === 3 && s.includes('nh_test_draft'));
+    await writing.waitForURL(/\/login/, { timeout: 12000 }).catch(() => {}); await list1.waitForURL(/\/login/).catch(() => {});
+    ok('other tabs: the list and the note are closed', /login/.test(list1.url()) && /login/.test(writing.url()), list1.url() + ' ' + writing.url());
+    ok('other tabs: a text nobody saved stays', await half.inputValue('.ed-src') === 'half a thought');
+    let seen = '';
+    for (let i = 0; i < 4; i++) { await p.goBack().catch(() => {}); await p.waitForTimeout(700); seen += p.url().replace(BASE, '') + ' ' + await p.evaluate(() => /locked secret|only here/.test(document.body.innerText + [...document.querySelectorAll('input, textarea')].map(x => x.value).join())) + '; '; }
+    ok('Back shows nothing of the account', !/true/.test(seen), seen);
+    s = await kept(); ok('and leaves nothing behind', has(s, enc) + has(s, only) === 0 && !s.includes(user), String(s.includes(user)));
     await p.goto(BASE + '/new'); await p.waitForTimeout(300);
     const list = await p.textContent('#recent-list');
     ok('the new-note page lists the guest note only', list.includes('guest note') && !/secret|only here|basic page/.test(list), list);
@@ -80,6 +94,14 @@ const PASS = 'signout-password-1';
     ok('signed in again: every note is back with its title', mine.includes('locked secret') && mine.includes('only here'), mine.slice(0, 200));
     await p.goto(only.url); await p.waitForSelector('#note:not(.hide)');
     ok('and opens', (await p.textContent('#note')).includes('text of only here'));
+    await p.goto(enc.url); await p.waitForSelector('#note:not(.hide)');
+    ok('the change from the other tab was saved', (await p.textContent('#note')).includes('secret, changed'));
+
+    // Signed out by the hub: the server ends the session and leaves a cookie, no page of ours is open.
+    ok('the vault is open again', await p.evaluate(() => !!localStorage.nh_vault));
+    await c.clearCookies(); await c.addCookies([{ name: 'nh_out', value: '1', url: BASE }]);
+    await p.goto(BASE + '/faq'); await p.waitForTimeout(500);
+    ok('signed out by the hub: the next page forgets the vault key', await p.evaluate(() => !localStorage.nh_vault && !/nh_out=1/.test(document.cookie)));
   } catch (e) { ok('FATAL', false, String(e.stack || e).slice(0, 600)); }
   ok('no page errors', errs.length === 0, errs.slice(0, 3).join(' ; '));
   console.log(R.join('\n'));

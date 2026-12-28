@@ -1116,7 +1116,7 @@
   "privacy.s2_h": "Yang kami simpan",
   "privacy.s3": "Alamat IP-mu dipakai untuk membatasi penyalahgunaan (batas kecepatan dan pembatasan jaringan yang kamu atur) dan tercatat di log server yang berumur pendek. Kami tidak menjual data dan tidak memakai iklan atau pelacak pihak ketiga. Bila situs ini terhubung ke hub HOP ID, server (bukan browsermu) meminta pengumuman publik hub itu kira-kira tiap lima menit; permintaan itu tidak membawa data apa pun tentangmu atau pengunjungmu. Browsermu memuat huruf dan dialog dari hel.ink; situs itu melihat alamat IP-mu, tetapi tidak melihat catatan mana yang kamu buka.",
   "privacy.s3_h": "Alamat IP",
-  "privacy.s4": "Satu cookie menjaga kamu tetap masuk. Yang lain mengingat bahasa, tema dan warna, bahwa kamu sudah menerima peringatan konten, dan selama beberapa menit proses masuk yang sedang berjalan. Browsermu juga menyimpan link pemilik, draf pengaturan, dan salinan offline di perangkat; semuanya bisa kamu hapus kapan saja.",
+  "privacy.s4": "Satu cookie menjaga kamu tetap masuk. Yang lain mengingat bahasa, tema dan warna, bahwa kamu sudah menerima peringatan konten, selama beberapa menit proses masuk yang sedang berjalan, dan setelah kamu keluar lewat aplikasi HOP lain, bahwa browser ini masih harus melupakan kunci brankasmu. Browsermu juga menyimpan link pemilik, draf pengaturan, dan salinan offline di perangkat; semuanya bisa kamu hapus kapan saja.",
   "privacy.s4_h": "Cookie dan perangkatmu",
   "privacy.s5": "Catatan dasar, SSH, API tiruan, kotak masuk, dan bot Telegram berarti server melihat teks itu. Semuanya ditandai di aplikasi dan dijelaskan di <a href=\"/faq\">FAQ</a>.",
   "privacy.s5_h": "Fitur yang membuat server melihat teks",

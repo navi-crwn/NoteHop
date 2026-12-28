@@ -502,6 +502,54 @@
     if (typed) return;
     location.replace('/auth/sso?prompt=none&next=' + encodeURIComponent(location.pathname + location.search));
   })();
+
+  // ---------- signed out: here, in another tab, or at the hub ----------
+  // nh_out is the time this browser last signed out. The hub signs people out of all its apps without opening a page
+  // of this one; the server leaves a cookie then (sso.go), and the next page does the rest.
+  var account = document.body.dataset.vid || document.body.dataset.user || '';
+  function forgetAccount() {
+    NH.store.del('nh_vault');
+    // Passwords on their way from one page to the next.
+    try { Object.keys(sessionStorage).forEach(function (k) { if (k.indexOf('nh_pw_') === 0) sessionStorage.removeItem(k); }); } catch (e) {}
+    NH.store.set('nh_out', Date.now());
+    // The offline worker's copies: pages with this account's name on them, and the account's notes.
+    if (!window.caches) return Promise.resolve();
+    return caches.keys().then(function (names) {
+      return Promise.all(names.map(function (name) {
+        return caches.open(name).then(function (c) {
+          return c.keys().then(function (reqs) {
+            return Promise.all(reqs.map(function (r) {
+              if (/\/(static|i18n)\//.test(r.url)) return null;
+              return c.match(r, { ignoreVary: true }).then(function (res) { return res ? res.text() : ''; }).then(function (t) {
+                if (/<body[^>]* data-user="/.test(t) || /"owned":true/.test(t) && /\/__(open|meta)\//.test(r.url)) return c.delete(r, { ignoreVary: true });
+              });
+            }));
+          });
+        });
+      }));
+    }).catch(function () {});
+  }
+  if (/(^|; )nh_out=1/.test(document.cookie)) { document.cookie = 'nh_out=; Path=/; Max-Age=0'; forgetAccount(); }
+  var opened = Date.now();
+  // A page of the account must not stay on the screen: Back may bring it from memory, another tab may still show it.
+  // Text nobody has saved stays where it is.
+  function leaveIfOut() {
+    if (/(^|; )nh_out=1/.test(document.cookie)) { document.cookie = 'nh_out=; Path=/; Max-Age=0'; forgetAccount(); }
+    if (!account || !(NH.store.get('nh_out', 0) > opened)) return;
+    if (document.body.dataset.page === 'new' && NH.$$('#title, textarea').some(function (f) { return f.value.trim(); })) return;
+    (NH.finishWork ? NH.finishWork() : Promise.resolve()).then(function () { location.reload(); }, function () {});
+  }
+  window.addEventListener('pageshow', function (e) { if (e.persisted) leaveIfOut(); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) leaveIfOut(); });
+  window.addEventListener('storage', function (e) {
+    if (e.key === 'nh_out') leaveIfOut();
+    else if (e.key === 'nh_vault' && !e.newValue && document.body.dataset.page === 'dashboard') location.reload(); // locked in another tab
+  });
+  // A note of the account whose key the vault has: its full address is in this tab's history, and Back would open it for
+  // whoever comes next. The page marks that entry with the account, and does not open it once that account signed out here.
+  NH.markOwn = function () { if (account && window.NHC && NHC.vault()) history.replaceState(Object.assign({}, history.state, { own: account }), ''); };
+  NH.closedToYou = function () { var own = (history.state || {}).own; return !!own && own !== account && !!NH.store.get('nh_out', 0); };
+
   var logout = document.getElementById('logout');
   if (logout) logout.addEventListener('click', function () {
     logout.disabled = true;
@@ -509,11 +557,11 @@
       return !left.length || NH.confirm({ title: NH.t('out.title'), message: NH.t('out.left', { n: left.length }), ok: NH.t('out.anyway'), danger: true });
     }).then(function (go) {
       if (!go) { logout.disabled = false; return; }
-      NH.store.del('nh_vault');
-      // Passwords on their way from one page to the next.
-      try { Object.keys(sessionStorage).forEach(function (k) { if (k.indexOf('nh_pw_') === 0) sessionStorage.removeItem(k); }); } catch (e) {}
-      NH.api('POST', '/api/logout', {}).then(function (d) { location.href = (d && d.next) || '/'; }, function () { location.href = '/'; });
-    });
+      return NH.api('POST', '/api/logout', {}).then(function (d) {
+        account = ''; // this page is on its way out already
+        return forgetAccount().then(function () { location.href = (d && d.next) || '/'; });
+      });
+    }).catch(function (x) { logout.disabled = false; NH.toast(x.message, 'err'); }); // still signed in: say so
   });
   // The vault in the account menu: the key and the account's notes stay in this browser until Sign out
   // or "Lock"; "Unlock" asks for it again (the vault page for a HOP ID account,

@@ -1116,7 +1116,7 @@
   "privacy.s2_h": "What we store",
   "privacy.s3": "Your IP address is used to limit abuse (rate limits and network limits you set) and appears in short-lived server logs. We don’t sell data and use no ads or third-party trackers. When the site is connected to a HOP ID hub, the server (not your browser) asks that hub for its public announcements about every five minutes; that request carries nothing about you or your visitors. Your browser loads fonts and dialogs from hel.ink; that site sees your IP address, but not which note you open.",
   "privacy.s3_h": "IP addresses",
-  "privacy.s4": "One cookie keeps you signed in. Others remember your language, your theme and colours, that you accepted a content warning, and for a few minutes a sign-in that is in progress. Your browser also keeps your owner links, drafts of settings and offline copies on your device; you can clear them any time.",
+  "privacy.s4": "One cookie keeps you signed in. Others remember your language, your theme and colours, that you accepted a content warning, for a few minutes a sign-in that is in progress, and after you sign out in another HOP app that this browser still has to forget your vault key. Your browser also keeps your owner links, drafts of settings and offline copies on your device; you can clear them any time.",
   "privacy.s4_h": "Cookies and your device",
   "privacy.s5": "Basic notes, SSH, the mock API, the inbox and the Telegram bot mean the server sees that text. They are marked in the app and explained in the <a href=\"/faq\">FAQ</a>.",
   "privacy.s5_h": "Features where the server sees text",
