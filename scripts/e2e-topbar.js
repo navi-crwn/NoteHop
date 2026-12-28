@@ -132,6 +132,18 @@ async function page(b, w, lang, cookie) {
     await p.context().close();
   });
 
+  // ---------- card grids on a desktop screen ----------
+  for (const w of [1100, 1280, 1440]) for (const path of ['/', '/features']) await guard(`grid ${w} ${path}`, async () => {
+    const c = await b.newContext({ viewport: { width: w, height: 900 } });
+    await c.addInitScript(() => { try { localStorage.setItem('nh_tour', '1'); } catch (e) {} });
+    const p = await c.newPage();
+    await p.goto(BASE + path + '?lang=en');
+    const out = await p.$$eval('main .hop-bento', gs => gs.map(g => ({ g: g.getBoundingClientRect(), p: g.parentElement.getBoundingClientRect(), last: Math.max(...[...g.children].map(x => x.getBoundingClientRect().right)) }))
+      .filter(x => x.last > x.p.right + 1).map(x => Math.round(x.last - x.p.right)));
+    ok(`${path} ${w}px: the cards stay inside their page`, !out.length, out.join(', ') + (out.length ? ' px too wide' : ''));
+    await c.close();
+  });
+
   await b.close();
   console.log(R.join('\n'));
   const fails = R.filter(r => r.startsWith('FAIL')).length;
