@@ -68,7 +68,7 @@ func TestSSH(t *testing.T) {
 	if got := run("new", ""); !strings.HasPrefix(got, "error:") {
 		t.Fatalf("empty: %q", got)
 	}
-	if got := run("help", ""); !strings.Contains(got, "public notes only") {
+	if got := run("help", ""); !strings.Contains(got, "basic notes only") {
 		t.Fatalf("help: %q", got)
 	}
 	// The host key survives a restart.
