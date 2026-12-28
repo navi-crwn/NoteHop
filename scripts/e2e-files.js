@@ -50,7 +50,7 @@ function wav(seconds) {
     const v = await ((await b.newContext().then(async c => { await c.addInitScript(() => { try { localStorage.setItem('nh_tour', '1'); } catch (e) {} }); return c; }))).newPage();
     v.on('pageerror', e => errs.push(e.message));
     await v.goto(visitor); await v.waitForSelector('#n-view .attach-image img');
-    ok('reader: image decrypted', await v.$eval('#n-view .attach-image img', i => i.src.startsWith('blob:') && i.naturalWidth > 0));
+    ok('reader: image decrypted', await v.waitForFunction(() => { const i = document.querySelector('#n-view .attach-image img'); return i.src.startsWith('blob:') && i.naturalWidth > 0; }).then(() => true, () => false));
     await v.waitForSelector('#n-view .attach-audio audio');
     await v.$eval('#n-view .attach-audio audio', a => a.muted = true);
     await v.click('#n-view button.ts');
@@ -58,6 +58,30 @@ function wav(seconds) {
     const t = await v.$eval('#n-view audio', a => a.currentTime);
     ok('timestamp: seeks audio to 1:05', t >= 65 && t < 70, String(t));
     ok('reader: download link named', (await v.textContent('#n-view .attach-audio .attach-meta a')) === 'rekaman.wav');
+
+    // A photo as a phone writes it: lying on its side, with the place in it, already small. Added in all three ways.
+    await p.goto(BASE + '/new'); await p.fill('.ed-src', '');
+    await p.evaluate(async () => {
+      const c = document.createElement('canvas'); c.width = 60; c.height = 40;
+      const j = new Uint8Array(await (await new Promise(r => c.toBlob(r, 'image/jpeg', .3))).arrayBuffer());
+      const S = n => [n >> 8, n & 255], L = n => [0, 0].concat(S(n));
+      const tiff = [77, 77, 0, 42].concat(L(8), S(2), S(0x112), S(3), L(1), S(6), S(0), S(0x8825), S(4), L(1), L(38), L(0),
+        S(2), S(1), S(2), L(2), [83, 0, 0, 0], S(2), S(5), L(3), L(68), L(0), L(6), L(1), L(12), L(1), L(3456), L(100));
+      const seg = [255, 0xE1].concat(S(tiff.length + 8), [69, 120, 105, 102, 0, 0], tiff);
+      const photo = n => new File([j.slice(0, 2), new Uint8Array(seg), j.slice(2)], n + '.jpg', { type: 'image/jpeg' });
+      const ta = document.querySelector('.ed-src'), dt = n => { const d = new DataTransfer(); d.items.add(photo(n)); return d; };
+      const until = n => new Promise(r => { const t = setInterval(() => { if (ta.value.includes('[' + n)) { clearInterval(t); setTimeout(r, 300); } }, 50); });
+      ta.focus(); ta.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt('pasted'), bubbles: true, cancelable: true })); await until('pasted');
+      ta.dispatchEvent(new DragEvent('drop', { dataTransfer: dt('dropped'), bubbles: true, cancelable: true })); await until('dropped');
+      const pick = document.querySelector('[data-editor] input[type=file]'); pick.files = dt('chosen').files; pick.dispatchEvent(new Event('change')); await until('chosen');
+    });
+    const got = await p.evaluate(() => Promise.all([...document.querySelector('.ed-src').value.matchAll(/\[([^\]]+)\]\(nh-file:(\w+)#([\w-]+)\)/g)].map(async m => {
+      const f = await NHC.fileOpen(m[3], await (await fetch('/api/files/' + m[2])).arrayBuffer()), b = f.bytes, i = await createImageBitmap(new Blob([b]));
+      let place = false; for (let n = 0; n + 4 < b.length; n++) if (b[n] === 0x88 && b[n + 1] === 0x25 && !b[n + 2] && b[n + 3] === 4) place = true;
+      return { name: m[1], place, upright: i.width === 40 && i.height === 60 };
+    })));
+    ok('photos: no place in them, pasted, dropped or chosen', got.length === 3 && got.every(g => !g.place), JSON.stringify(got));
+    ok('photos: still the right way up', got.every(g => g.upright), JSON.stringify(got));
 
     // A missing file renders as expired, not as a broken image.
     await p.goto(BASE + '/new'); await p.fill('.ed-src', '![x](nh-file:AAAAAAAAAAAAAAAAAAAA#' + 'A'.repeat(43) + ')');
